@@ -25,11 +25,12 @@ Update this section in the same change that finishes a phase or moves the next s
 | Screens, flows, colors, type, spacing, accessibility | `docs/design.md` |
 | Tables, queries, API routes, room messages, deploy steps | `docs/build-reference.md` |
 | Where things stand, known gaps, what waits for the owner | `HANDOFF.md` |
+| A ready prompt that starts a new session | `PROMPT.md` |
 | Putting the site online, releases, backups, the off switch | `DEPLOYMENT.md` |
 | What a finished phase decided, measured and left open | `docs/phase-0.md`, `docs/phase-1.md`, `docs/phase-2.md` |
 | How the screens look now | the `screens` branch, renewed by every push to `main` |
 
-Read only the section you need. If code and docs disagree, find out which is right, then fix both in one change. When a phase ends, bring `HANDOFF.md` up to date.
+Read only the section you need. If code and docs disagree, find out which is right, then fix both in one change. When a phase ends, bring `HANDOFF.md` and `PROMPT.md` up to date.
 
 ## Rules that must not be broken
 
@@ -61,7 +62,7 @@ For smaller choices, pick the option that fits this file, say which one, and car
 | Front end | React single-page app with Vite. No server rendering |
 | API | Hono on one Worker. Only `/api/*` reaches the Worker, so page loads stay free |
 | Rooms | One Durable Object per room, sleeping WebSockets, alarms for every deadline. After each change every player gets one full view, never a small update |
-| Database | D1 with hand-written SQL migrations, because the tables use `WITHOUT ROWID` and checks that Drizzle cannot generate. |
+| Database | D1 with hand-written SQL migrations, because the tables use `WITHOUT ROWID` and checks that Drizzle cannot generate |
 | Packs | Every answer of a pack sits in one `packs` row, rebuilt from `puzzles` by `REBUILD_PACK` after each change. The server cuts it by date |
 | Solo games | Local storage, one key per puzzle (`game:past:1062`), read once and kept in memory. The guesses decide whether a game is finished, not the saved time |
 | Offline | A hand-written service worker keeps the files of one build. The app itself keeps the pack, so the off switch can erase it. An update waits until the player taps Reload |
@@ -270,6 +271,7 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - [ ] Keep the results of a finished room, and show past rooms to signed-in players
 - [ ] A seat for the account, so that a player can change devices during a game
 - [ ] Host controls: remove a player, lock the room
+- [ ] The other room rules of the plan, listed in `HANDOFF.md` under "Start phase 3 here"
 - [ ] A puzzle seen in a room does not count as a normal solo game later
 - [ ] Limits and Turnstile for making rooms
 - [ ] 50 rooms of 8 simulated players with drops, checked for correct scores

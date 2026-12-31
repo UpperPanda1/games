@@ -1,6 +1,6 @@
 # Handoff
 
-For whoever takes over next, a person or a new Claude session. This page says where things stand. [CLAUDE.md](CLAUDE.md) has the rules and the lessons, so read that one before changing code.
+For whoever takes over next, a person or a new Claude session. This page says where things stand. [CLAUDE.md](CLAUDE.md) has the rules and the lessons, so read that one before changing code. To start a new Claude session, paste the prompt in [PROMPT.md](PROMPT.md).
 
 Last updated December 31, 2026, at the end of phase 2. Update it at the end of every phase.
 
@@ -8,7 +8,8 @@ Last updated December 31, 2026, at the end of phase 2. Update it at the end of e
 
 - **What it is:** a website to play every past Wordle since June 19, 2021, alone or in live rooms, with an account for those who want their games on every device. Unofficial, no account needed.
 - **What works:** everything in phases 0, 1 and 2. See the list below.
-- **What does not exist yet:** friends, boards, room history. **Nothing is online yet.**
+- **Rooms already work,** from the lobby to the rematch. Phase 3 adds to them.
+- **What does not exist yet:** past rooms and host controls (phase 3), friends and boards (4), analytics (5). **Nothing is online yet.**
 - **What comes next:** the owner does the first deploy with [DEPLOYMENT.md](DEPLOYMENT.md). Then phase 3, more for rooms.
 
 ```
@@ -25,7 +26,7 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 | --- | --- | --- |
 | Archive | Calendar of every day, filters, jump by number or date, arrow keys | `apps/web/src/archive` |
 | Solo game | Board, keyboard, hard mode, copy result, saved after each guess | `apps/web/src/play` |
-| Live rooms | 2 to 8 players, past puzzles or three word levels, reconnect, rematch | `apps/web/src/room`, `apps/api/src/room.ts`, `packages/core/src/room.ts` |
+| Live rooms | Join by code or link, 2 to 8 players, past puzzles or three word levels, 3 to 10 rounds, 1 to 5 minutes each, hard mode, points, reconnecting, late joiners, rematch. No account needed | `apps/web/src/room`, `apps/api/src/room.ts`, `packages/core/src/room.ts` |
 | Statistics | Streaks, guess spread, years, full months, latest games | `apps/web/src/stats`, `packages/core/src/stats.ts` |
 | Offline | The app and all puzzles stay on the device. Updates wait for the player | `apps/web/sw`, `apps/web/precache.ts`, `apps/web/src/lib/updates.ts` |
 | Owner's page | Add or correct a day, switch the puzzles off, read reports | `apps/web/src/admin`, `apps/api/src/admin.ts` |
@@ -70,11 +71,20 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 | `pnpm e2e` | 28 pass in Chromium on GitHub. One runs on desktop only, so phone skips it |
 | `wrangler deploy --dry-run` | Passed. Nothing has been deployed |
 
-A fresh reader reviewed each phase and found 14, 13 and 17 flaws. All are fixed, each with a test where one was possible. See [docs/phase-0.md](docs/phase-0.md), [docs/phase-1.md](docs/phase-1.md) and [docs/phase-2.md](docs/phase-2.md).
+A fresh reader reviewed each phase and found 14, 13 and 17 flaws, and 8 more when checking the fixes of phase 2. All are fixed, each with a test where one was possible. See [docs/phase-0.md](docs/phase-0.md), [docs/phase-1.md](docs/phase-1.md) and [docs/phase-2.md](docs/phase-2.md).
 
 ## Start phase 3 here
 
 1. Read section 7 (rooms) of [docs/plan.md](docs/plan.md), and "Live room messages" in [docs/build-reference.md](docs/build-reference.md).
-2. The live part exists: lobby, rounds, scoring, reconnecting, rematch. What is missing: results that are kept, a list of past rooms, removing or locking by the host, and limits against floods of rooms.
+2. This is what the plan has and the code does not:
+
+| Missing | Now |
+| --- | --- |
+| Results that are kept, and a list of past rooms | A room erases itself five minutes after everyone has left |
+| Remove a player, lock the room | The host can only start, go on and call a rematch |
+| Signed-in players only, a range of years, skip puzzles that someone here has finished | A room has four options: words, rounds, time, hard mode |
+| The last player's time drops to 30 seconds after 45 seconds of silence | Everyone waits until the time is up |
+| Limits by person, and the check for robots | 10 new rooms a minute from one address |
+
 3. A signed-in player should keep a seat by account, not only by the token of the browser. Rooms are joined over `GET /api/rooms/:code/socket`, where the session cookie arrives too.
 4. A puzzle seen in a room must not count as a normal solo game afterwards (`after_room` in the plan). `results` needs a column for that.

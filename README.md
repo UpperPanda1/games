@@ -22,6 +22,7 @@ The owner's page is at `/admin`, and the local key is in `apps/api/.dev.vars`.
 ## Read more
 
 - [HANDOFF.md](HANDOFF.md): where the project stands and what comes next
+- [PROMPT.md](PROMPT.md): a ready prompt for a new Claude session
 - [DEPLOYMENT.md](DEPLOYMENT.md): putting it online with Cloudflare, step by step
 - [CLAUDE.md](CLAUDE.md): rules, layout and lessons for anyone who changes the code
 - [docs/plan.md](docs/plan.md): features, decisions, costs and build order
