@@ -61,6 +61,14 @@ describe('the calendar filter', () => {
     await waitFor(() => expect(router.state.location.search).toBe('?m=2021-06'))
   })
 
+  it('is still there after opening a day and going back', async () => {
+    const router = open('/?m=2022-02&show=open')
+    fireEvent.click(await screen.findByRole('link', { name: /number 251, not played/ }))
+    await screen.findByRole('group', { name: 'Keyboard' })
+    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Archive' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?m=2022-02&show=open'))
+  })
+
   it('ignores a filter that does not exist', async () => {
     open('/?m=2022-02&show=nonsense')
     const day = await screen.findByRole('link', { name: /number 251, not played/ })
@@ -98,7 +106,49 @@ describe('the statistics page', () => {
   })
 })
 
+describe('a word that was corrected after the game', () => {
+  it('counts a finished game as going on, everywhere', async () => {
+    saveGame(7, { guesses: ['crane'], hard: false, finishedAt: 5 })
+    open('/?m=2021-06')
+    await screen.findByRole('link', { name: /number 7, in progress/ })
+    expect(screen.getByText(/300 to play/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Continue #7' })).toBeTruthy()
+  })
+
+  it('counts an open game as finished, everywhere, and notes when', async () => {
+    saveGame(7, { guesses: ['crane', 'zebra'], hard: false, finishedAt: null })
+    const router = open('/?m=2021-06')
+    await screen.findByRole('link', { name: /number 7, solved in 2/ })
+    expect(screen.getByText(/1 of 300 finished/)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /^Continue/ })).toBeNull()
+    await router.navigate('/play/past/7')
+    await screen.findByRole('heading', { name: 'Solved in 2' })
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem('game:past:7') ?? '').at).toBeGreaterThan(0),
+    )
+    await router.navigate('/stats')
+    expect(await screen.findByText('Games finished')).toBeTruthy()
+  })
+})
+
 describe('settings', () => {
+  it('keeps what another tab chose', async () => {
+    open('/settings')
+    await screen.findByRole('radio', { name: 'High' })
+    localStorage.setItem('settings', '{"contrast":"high","keyboard":"large"}')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'settings' }))
+    expect(document.documentElement.dataset.contrast).toBe('high')
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'High' })).toHaveProperty('checked', true),
+    )
+    fireEvent.click(screen.getByRole('radio', { name: 'Solid' }))
+    expect(JSON.parse(localStorage.getItem('settings') ?? '')).toMatchObject({
+      contrast: 'high',
+      keyboard: 'large',
+      tiles: 'solid',
+    })
+  })
+
   it('puts every choice about looks on the page', async () => {
     open('/settings')
     fireEvent.click(await screen.findByRole('radio', { name: 'Solid' }))
@@ -202,12 +252,18 @@ describe('the owner page', () => {
     )
   })
 
+  it('removes all reports it has shown', async () => {
+    await enter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove all' }))
+    await waitFor(() => expect(calls.at(-1)?.path).toBe('/api/admin/reports?upTo=9'))
+  })
+
   it('adds the next day, and asks again before anything unusual', async () => {
     const normal = answer
     answer = (path, init) => {
       const body = init.body ? JSON.parse(String(init.body)) : null
       if (path === '/api/admin/puzzles' && !body.confirm) {
-        return refusal(409, 'confirm_unlisted', 'Use it anyway?')
+        return refusal(409, 'confirm', 'Use it anyway?')
       }
       return normal(path, init)
     }

@@ -9,13 +9,14 @@ import {
   statusOf,
   type WordList,
 } from '@games/core'
-import { useState } from 'react'
-import { Link, useParams } from 'react-router'
-import { Problem } from '../app/problem.tsx'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
+import { PackProblem, Problem } from '../app/problem.tsx'
 import { longDate } from '../lib/dates.ts'
-import { nextUnplayed, saveGame, useGames } from '../lib/games.ts'
+import { finishedGames, nextUnplayed } from '../lib/finished-games.ts'
+import { saveGame, useGames } from '../lib/games.ts'
 import { problemText } from '../lib/problem-text.ts'
-import { cannotPlay, usePack, useWords } from '../lib/queries.ts'
+import { usePack, useWords } from '../lib/queries.ts'
 import { changeSettings, useSettings } from '../lib/settings.ts'
 import { Board, spokenGuess } from '../ui/board.tsx'
 import controls from '../ui/controls.module.css'
@@ -29,14 +30,12 @@ export function Play() {
   const pack = usePack()
   const words = useWords()
 
-  if (cannotPlay(pack) || words.isError) {
-    const retry = () => {
-      pack.refetch()
-      words.refetch()
-    }
+  if (pack.problem) return <PackProblem pack={pack} />
+  if (words.isError) {
+    // Asking again for the same file fails again if a newer version has replaced it.
     return (
-      <Problem title="The puzzle did not load" retry={retry}>
-        {pack.error?.message ?? 'Check your connection'}.
+      <Problem title="The word list did not load" retry={() => window.location.reload()}>
+        Check your connection.
       </Problem>
     )
   }
@@ -69,6 +68,9 @@ function Puzzle({ no, answer, pack, words }: Props) {
   const settings = useSettings()
   const [unsaved, setUnsaved] = useState(false)
 
+  const { state } = useLocation()
+  const filter = state?.show ? `&show=${state.show}` : ''
+
   const saved = games.get(no)
   const guesses = saved?.guesses ?? NO_GUESSES
   const hard = saved?.hard ?? settings.hard === 'on'
@@ -85,6 +87,13 @@ function Puzzle({ no, answer, pack, words }: Props) {
     return null
   }
 
+  // Only after a word was corrected: the last guess of an open game is now the answer.
+  useEffect(() => {
+    if (saved && saved.finishedAt === null && status !== 'playing') {
+      saveGame(no, { ...saved, finishedAt: Date.now() })
+    }
+  }, [no, saved, status])
+
   const entry = useGuessEntry({ count: guesses.length, open: status === 'playing', submit })
   const settled = entry.shown === guesses.length
   const finished = status !== 'playing' && settled
@@ -95,7 +104,7 @@ function Puzzle({ no, answer, pack, words }: Props) {
     <main className={styles.page}>
       <title>{`#${no}, ${longDate(dayOf(no))}`}</title>
       <div className={styles.top}>
-        <Link className={styles.back} to={`/?m=${dayOf(no).slice(0, 7)}`}>
+        <Link className={styles.back} to={`/?m=${dayOf(no).slice(0, 7)}${filter}`}>
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -147,11 +156,12 @@ function Puzzle({ no, answer, pack, words }: Props) {
       </div>
       {finished ? (
         <Result
+          state={state}
           no={no}
           answer={answer}
           guesses={guesses}
           hard={hard}
-          next={nextUnplayed(games, pack.count, no)}
+          next={nextUnplayed(finishedGames(games, pack), pack.count, no)}
         />
       ) : (
         <Keyboard marks={keyMarks(guesses, marks.slice(0, entry.shown))} onKey={entry.press} />
@@ -167,6 +177,8 @@ function resultText(guesses: readonly string[], answer: string): string {
 }
 
 interface ResultProps {
+  /** The filter of the calendar, for the way back. */
+  state: unknown
   no: number
   answer: string
   guesses: readonly string[]
@@ -174,7 +186,7 @@ interface ResultProps {
   next: number | null
 }
 
-function Result({ no, answer, guesses, hard, next }: ResultProps) {
+function Result({ state, no, answer, guesses, hard, next }: ResultProps) {
   const [shared, setShared] = useState('')
   const older = OLDER_ANSWERS.get(no)
 
@@ -197,7 +209,7 @@ function Result({ no, answer, guesses, hard, next }: ResultProps) {
           Copy result
         </button>
         {next !== null && (
-          <Link className={controls.primary} to={`/play/past/${next}`}>
+          <Link className={controls.primary} to={`/play/past/${next}`} state={state}>
             Next: #{next}
           </Link>
         )}

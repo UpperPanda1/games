@@ -1,16 +1,33 @@
 import { answerAt, type FinishedGame, type Pack, statusOf } from '@games/core'
 import type { Games } from './games.ts'
 
-/** Every finished game, newest first. A game on a puzzle that is not in the pack is left out. */
+/**
+ * Every finished game, newest first. The guesses and the word decide, not the saved time,
+ * so that all screens agree also after a word was corrected.
+ */
 export function finishedGames(games: Games, pack: Pack): FinishedGame[] {
   const finished: FinishedGame[] = []
   for (const [no, { guesses, finishedAt }] of games) {
     const answer = answerAt(pack, no)
-    if (finishedAt === null || answer === null) continue
+    if (answer === null) continue
     const status = statusOf(guesses, answer)
-    // Only possible when a word was corrected after the game.
     if (status === 'playing') continue
-    finished.push({ no, status, n: guesses.length, finishedAt })
+    finished.push({ no, status, n: guesses.length, finishedAt: finishedAt ?? 0 })
   }
   return finished.sort((a, b) => b.finishedAt - a.finishedAt)
+}
+
+/** The next unfinished puzzle after `after`, going round at the end. Null when all are done. */
+export function nextUnplayed(
+  finished: readonly { no: number }[],
+  count: number,
+  after: number | null,
+): number | null {
+  const done = new Set(finished.map(({ no }) => no))
+  const from = after === null ? count - 1 : after + 1
+  for (let i = 0; i < count; i++) {
+    const no = (from + i) % count
+    if (!done.has(no)) return no
+  }
+  return null
 }

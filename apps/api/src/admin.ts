@@ -16,7 +16,6 @@ const PACK = 'past'
 /** A shorter secret could be guessed, so it counts as not set. */
 const SHORTEST_KEY = 20
 const MOST_REPORTS = 200
-const REPORTS_SHOWN = 50
 
 /** The owner's page. Everything here needs the secret key, and answers with a new overview. */
 export const admin = new Hono<App>()
@@ -42,12 +41,10 @@ admin.post('/puzzles', smallBody, async (c) => {
   const count = await storedCount(c.env.DB)
   if (no > count) return fail(c, 409, 'out_of_order', `Add #${count} first`)
   if (no >= begunCount(Date.now())) return fail(c, 409, 'too_early', 'That day has not begun yet')
-  if (!confirm && no < count) {
-    return fail(c, 409, 'confirm_change', `#${no} already has a word. Replace it?`)
-  }
-  if (!confirm && !acceptedWords.has(answer)) {
-    return fail(c, 409, 'confirm_unlisted', 'That word is not in the word list. Use it anyway?')
-  }
+  const doubts: string[] = []
+  if (no < count) doubts.push(`#${no} already has a word, which this replaces.`)
+  if (!acceptedWords.has(answer)) doubts.push(`${answer.toUpperCase()} is not in the word list.`)
+  if (doubts.length > 0 && !confirm) return fail(c, 409, 'confirm', `${doubts.join(' ')} Go on?`)
 
   await c.env.DB.batch([
     c.env.DB.prepare(
@@ -69,6 +66,14 @@ admin.post('/pack', smallBody, async (c) => {
   return overview(c)
 })
 
+/** Only what the owner has seen, because another report may have come in since. */
+admin.delete('/reports', async (c) => {
+  const upTo = Number(c.req.query('upTo'))
+  if (!Number.isInteger(upTo) || upTo < 1) return fail(c, 400, 'bad_request', 'Say up to which one')
+  await c.env.DB.prepare('DELETE FROM reports WHERE id <= ?').bind(upTo).run()
+  return overview(c)
+})
+
 admin.delete('/reports/:id', async (c) => {
   await c.env.DB.prepare('DELETE FROM reports WHERE id = ?').bind(c.req.param('id')).run()
   return overview(c)
@@ -79,9 +84,7 @@ async function overview(c: Context<App>) {
     c.env.DB.prepare('SELECT enabled, length(answers) AS letters FROM packs WHERE pack = ?').bind(
       PACK,
     ),
-    c.env.DB.prepare(
-      'SELECT id, sent_at AS sentAt, page, text FROM reports ORDER BY id DESC LIMIT ?',
-    ).bind(REPORTS_SHOWN),
+    c.env.DB.prepare('SELECT id, sent_at AS sentAt, page, text FROM reports ORDER BY id DESC'),
   ])
   const pack = packs?.results[0] as { enabled: number; letters: number } | undefined
   const count = (pack?.letters ?? 0) / WORD_LENGTH

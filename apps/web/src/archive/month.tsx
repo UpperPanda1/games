@@ -92,6 +92,8 @@ export const Month = memo(function Month(props: Props) {
               <Link
                 className={`${styles.day} ${styles[shown] ?? ''}`}
                 to={`/play/past/${no}`}
+                // The game hands it back, so that the filter is still on afterwards.
+                state={{ show: only }}
                 data-no={no}
                 tabIndex={no === tabStop ? 0 : -1}
                 title={`#${no}, ${text}`}

@@ -45,7 +45,8 @@ export function applySettings() {
 }
 
 export function changeSettings(change: Partial<Settings>) {
-  settings = { ...settings, ...change }
+  // Starts from the saved ones, because another tab may have changed some.
+  settings = { ...load(), ...change }
   applySettings()
   try {
     localStorage.setItem(KEY, JSON.stringify(settings))
@@ -54,6 +55,13 @@ export function changeSettings(change: Partial<Settings>) {
   }
   for (const listener of listeners) listener()
 }
+
+window.addEventListener('storage', ({ key }) => {
+  if (key !== KEY && key !== null) return
+  settings = load()
+  applySettings()
+  for (const listener of listeners) listener()
+})
 
 function subscribe(listener: () => void) {
   listeners.add(listener)

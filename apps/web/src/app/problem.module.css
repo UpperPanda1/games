@@ -6,3 +6,9 @@
   margin: var(--space-48) auto;
   padding: 0 var(--space-16);
 }
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}

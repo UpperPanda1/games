@@ -26,7 +26,7 @@ test('the owner corrects a day and switches the puzzles off and on', async ({
   await page.getByLabel('Word', { exact: true }).fill('cigar')
   await page.getByLabel('The word again').fill('cigar')
   await page.getByRole('button', { name: 'Save #0' }).click()
-  await expect(page.getByText('#0 already has a word. Replace it?')).toBeVisible()
+  await expect(page.getByText('#0 already has a word, which this replaces. Go on?')).toBeVisible()
   await page.getByRole('button', { name: 'Yes, use it' }).click()
   await expect(page.getByText('Saved #0')).toBeVisible()
 
@@ -47,6 +47,7 @@ test('the owner corrects a day and switches the puzzles off and on', async ({
     expect(await visitor.evaluate(() => localStorage.getItem('pack:past'))).toBeNull()
 
     await newcomer.goto('/rooms')
+    await newcomer.getByLabel('Your name').fill('Ana')
     await newcomer.getByRole('button', { name: 'Create room' }).click()
     await expect(newcomer.getByRole('alert')).toBeVisible()
     await newcomer.getByText('Easy words', { exact: true }).click()

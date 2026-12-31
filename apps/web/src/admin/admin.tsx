@@ -108,7 +108,7 @@ function NextDay({ adminKey, overview: { next, due, count }, onAnswer }: PartPro
     onAnswer(answer)
   })
 
-  const unsure = save.error instanceof RequestError && save.error.code.startsWith('confirm_')
+  const unsure = save.error instanceof RequestError && save.error.code === 'confirm'
   const send = (confirm: boolean) => {
     setSaved(null)
     save.mutate({
@@ -251,6 +251,18 @@ function Reports({ adminKey, overview: { reports }, onAnswer }: PartProps) {
   return (
     <section>
       <h2>Reports</h2>
+      {reports[0] && (
+        <button
+          type="button"
+          className={controls.button}
+          disabled={remove.isPending}
+          onClick={() =>
+            remove.mutate({ path: `/reports?upTo=${reports[0]?.id}`, method: 'DELETE' })
+          }
+        >
+          Remove all
+        </button>
+      )}
       {reports.length === 0 && <p className={styles.note}>None.</p>}
       <ErrorText error={remove.error} />
       <ul className={styles.reports}>

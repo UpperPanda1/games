@@ -1,9 +1,10 @@
-import { dayOf, numberOf } from '@games/core'
-import { type KeyboardEvent, type ReactNode, useRef } from 'react'
+import { dayOf, type FinishedGame, numberOf } from '@games/core'
+import { type KeyboardEvent, type ReactNode, useMemo, useRef } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { PackProblem, Problem } from '../app/problem.tsx'
-import { type Games, nextUnplayed, useGames } from '../lib/games.ts'
-import { cannotPlay, usePack } from '../lib/queries.ts'
+import { PackProblem } from '../app/problem.tsx'
+import { finishedGames, nextUnplayed } from '../lib/finished-games.ts'
+import { type Games, useGames } from '../lib/games.ts'
+import { usePack } from '../lib/queries.ts'
 import { SITE_NAME } from '../site.ts'
 import controls from '../ui/controls.module.css'
 import styles from './archive.module.css'
@@ -35,14 +36,18 @@ export function Archive() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const grid = useRef<HTMLDivElement>(null)
+  const finished = useMemo(
+    () => (pack.data ? finishedGames(games, pack.data) : []),
+    [games, pack.data],
+  )
 
-  if (cannotPlay(pack)) {
+  if (pack.problem) {
     return <PackProblem pack={pack} />
   }
   if (!pack.data) return <main className={styles.page} aria-busy="true" />
 
-  const { count } = pack.data
-  if (count === 0) return <Problem title="There are no puzzles yet" retry={() => pack.refetch()} />
+  const { data } = pack
+  const { count } = data
   const lastMonth = monthOf(count - 1)
   const wanted = params.get('m') ?? ''
   const month =
@@ -86,10 +91,10 @@ export function Archive() {
         <div>
           <h1>Archive</h1>
           <p className={styles.lead}>
-            Every daily puzzle since June 2021. {progress(games, count)}
+            Every daily puzzle since June 2021. {progress(finished.length, count)}
           </p>
         </div>
-        <Actions games={games} count={count} />
+        <Actions games={games} finished={finished} count={count} />
       </div>
       <div className={styles.tools}>
         <nav className={styles.years} aria-label="Year">
@@ -139,7 +144,7 @@ export function Archive() {
             year={year}
             month={i}
             current={i === Number(month.slice(5)) - 1}
-            pack={pack.data}
+            pack={data}
             games={games}
             tabStop={firstOfMonth}
             only={only}
@@ -185,27 +190,24 @@ function target(from: number, key: string, count: number): number | null {
   return inside(key === 'PageUp' ? 0 : count - 1)
 }
 
-function progress(games: Games, count: number): string {
-  let finished = 0
-  for (const game of games.values()) if (game.finishedAt !== null) finished++
+function progress(finished: number, count: number): string {
   const total = count.toLocaleString('en')
   if (finished === 0) return `${total} to play, no account needed.`
   return `${finished.toLocaleString('en')} of ${total} finished.`
 }
 
 /** The one thing to do next: go on with a game, or open the next unplayed puzzle. */
-function Actions({ games, count }: { games: Games; count: number }) {
+function Actions(props: { games: Games; finished: readonly FinishedGame[]; count: number }) {
+  const { games, finished, count } = props
   const navigate = useNavigate()
-  const started = [...games].filter(([, game]) => game.finishedAt === null).at(-1)?.[0]
-  const latest = [...games]
-    .filter(([, game]) => game.finishedAt !== null)
-    .sort(([, a], [, b]) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))[0]
-  const next = started ?? nextUnplayed(games, count, latest?.[0] ?? null)
+  const over = new Set(finished.map(({ no }) => no))
+  const started = [...games.keys()].filter((no) => no < count && !over.has(no)).at(-1)
+  const next = started ?? nextUnplayed(finished, count, finished[0]?.no ?? null)
   if (next === null) return null
 
   const random = () => {
     const from = Math.floor(Math.random() * count)
-    navigate(`/play/past/${nextUnplayed(games, count, from) ?? from}`)
+    navigate(`/play/past/${nextUnplayed(finished, count, from) ?? from}`)
   }
   return (
     <div className={styles.actions}>

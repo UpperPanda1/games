@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 export interface Updates {
-  /** Whether a newer version of the site is on the device, waiting. */
+  /** Whether a newer version of the site is on the device. */
   ready(): boolean
   subscribe(listener: () => void): () => void
   /** Switches to the newest version, by reloading the page. */
@@ -18,15 +18,23 @@ export function createUpdates(
   let wanted = false
 
   /** On a first visit nothing controls the page, and the first version is not an update. */
+  let controlled = Boolean(container?.controller)
+  /** Another tab switched to a newer version, so the files of this one are gone. */
+  let replaced = false
+
   const waiting = () => (container?.controller ? registration?.waiting : null)
   const notify = () => {
     for (const listener of listeners) listener()
   }
 
   container?.addEventListener('controllerchange', () => {
-    if (!wanted) return
-    wanted = false
-    reload()
+    if (wanted) {
+      wanted = false
+      return reload()
+    }
+    replaced = controlled
+    controlled = true
+    notify()
   })
   container
     ?.register('/sw.js', { updateViaCache: 'none' })
@@ -47,12 +55,13 @@ export function createUpdates(
     })
 
   return {
-    ready: () => Boolean(waiting()),
+    ready: () => replaced || Boolean(waiting()),
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
     async apply() {
+      if (replaced) return reload()
       if (!waiting()) {
         await registration?.update().catch(() => {})
         const installing = registration?.installing

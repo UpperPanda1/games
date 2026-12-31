@@ -13,7 +13,9 @@ export function loadPack(): SavedPack | undefined {
   try {
     const [time = '', body = ''] = localStorage.getItem(KEY)?.split(' ') ?? []
     if (!body) return undefined
-    return { pack: decodePack(body), savedAt: Number(time) || 0 }
+    const savedAt = Number(time) || 0
+    // A clock that was set ahead must not stop the site from asking for new days.
+    return { pack: decodePack(body), savedAt: savedAt > Date.now() ? 0 : savedAt }
   } catch {
     return undefined
   }

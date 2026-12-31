@@ -32,9 +32,9 @@ export function precache(): Plugin {
           else if (!/-(latin-ext|extra)-/.test(name)) files.push(`/${name}`)
         }
         for (const name of readdirSync(PUBLIC)) {
-          if (NOT_FOR_THE_APP.has(name)) continue
+          // The headers are stored together with the files, so they count as a change too.
           hash.update(readFileSync(`${PUBLIC}/${name}`))
-          files.push(`/${name}`)
+          if (!NOT_FOR_THE_APP.has(name)) files.push(`/${name}`)
         }
         worker.code = worker.code
           .replace('__FILES__', JSON.stringify(files))

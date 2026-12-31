@@ -44,39 +44,45 @@ export async function request(path: string, init?: RequestInit): Promise<Respons
   throw new RequestError(response.status, code, message)
 }
 
+export interface PackState {
+  /** Missing while loading, and when there is a problem. */
+  data: Pack | undefined
+  /** Why there are no puzzles. A failed refresh is none, so a running game goes on. */
+  problem: string | null
+  retry(): void
+}
+
 /** The puzzles: at once from this device if it has them, and fresh from the server after. */
-export function usePack() {
-  return useQuery<Pack>({
+export function usePack(): PackState {
+  const { data, error, refetch } = useQuery<Pack | null>({
     queryKey: ['pack', PAST],
     queryFn: fetchPack,
     initialData: () => loadPack()?.pack,
     initialDataUpdatedAt: () => loadPack()?.savedAt,
-    retry: (tries, error) => tries < 2 && !isWithdrawn(error),
+    // For someone who plays on for hours without leaving the page.
+    refetchInterval: 15 * MINUTE,
   })
-}
-
-async function fetchPack(): Promise<Pack> {
-  try {
-    const body = await (await request(`/api/packs/${PAST}`)).text()
-    const pack = decodePack(body)
-    savePack(body)
-    return pack
-  } catch (error) {
-    if (isWithdrawn(error)) erasePack()
-    throw error
+  const withdrawn = data === null
+  return {
+    data: data ?? undefined,
+    problem: withdrawn ? 'These puzzles are not available' : data ? null : (error?.message ?? null),
+    retry: refetch,
   }
 }
 
-function isWithdrawn(error: unknown): boolean {
-  return error instanceof RequestError && error.code === 'pack_off'
-}
-
-/**
- * Whether a screen cannot go on. A failed refresh is no reason to stop a running game,
- * unless the server says that the puzzles were withdrawn.
- */
-export function cannotPlay(pack: ReturnType<typeof usePack>): boolean {
-  return isWithdrawn(pack.error) || (pack.isError && pack.data === undefined)
+/** Null means that the owner switched the puzzles off. As an answer, not an error, it lasts. */
+async function fetchPack(): Promise<Pack | null> {
+  try {
+    const body = await (await request(`/api/packs/${PAST}`)).text()
+    const pack = decodePack(body)
+    if (pack.count === 0) throw new Error('There are no puzzles yet')
+    savePack(body)
+    return pack
+  } catch (error) {
+    if (!(error instanceof RequestError && error.code === 'pack_off')) throw error
+    erasePack()
+    return null
+  }
 }
 
 /** Loaded apart from the page, because the calendar does not need 50 KB of words. */

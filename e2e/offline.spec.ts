@@ -7,7 +7,9 @@ import { answersFrom, checkScreen, guess } from './helpers.ts'
 /** Resolves when every file of the site is on the device. */
 const stored = (page: Page) =>
   page.evaluate(async () => {
-    await navigator.serviceWorker.ready
+    const { serviceWorker } = navigator
+    if (serviceWorker.controller) return
+    await new Promise((done) => serviceWorker.addEventListener('controllerchange', done))
   })
 
 test('the whole archive works without a network', async ({ page, context }, info) => {
@@ -17,10 +19,12 @@ test('the whole archive works without a network', async ({ page, context }, info
   await stored(page)
   await context.setOffline(true)
 
-  await page.reload()
+  // Still the first page of a first visit.
   await page.getByRole('link', { name: /number 1063, not played/ }).click()
+  await expect(page.getByRole('group', { name: 'Keyboard' })).toBeVisible()
   await guess(page, 'stare')
   await page.reload()
+  await expect(page.getByRole('img', { name: /^Guess 1/ })).toBeVisible()
   await guess(page, answers[1063] ?? '')
   await expect(page.getByRole('heading', { name: 'Solved in 2' })).toBeVisible()
 
@@ -30,6 +34,7 @@ test('the whole archive works without a network', async ({ page, context }, info
   await page.goto('/stats')
   await expect(page.getByText('Solved in 2', { exact: true })).toBeVisible()
   await page.goto('/rooms')
+  await page.getByLabel('Your name').fill('Ana')
   await page.getByRole('button', { name: 'Create room' }).click()
   await expect(page.getByRole('alert')).toHaveText('There is no connection')
   await checkScreen(page, info, 'offline-rooms')
@@ -69,6 +74,7 @@ test('a new version waits until the player reloads', async ({ page }, info) => {
     await page.reload()
     await expect(page.getByText('A new version is ready')).toBeVisible()
     expect(await shown()).toBe('1')
+    await expect(page.getByRole('heading', { name: 'The puzzles did not load' })).toBeVisible()
     await checkScreen(page, info, 'new-version')
     await page.getByRole('button', { name: 'Reload' }).click()
     await expect.poll(shown).toBe('2')

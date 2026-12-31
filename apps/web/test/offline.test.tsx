@@ -1,6 +1,6 @@
 import { encodePack } from '@games/core'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -67,6 +67,21 @@ describe('without a network', () => {
     expect(localStorage.getItem('pack:past')).toBe(`1 ${PACK}`)
   })
 
+  it('keeps the old puzzles when the answer is empty', async () => {
+    localStorage.setItem('pack:past', `1 ${PACK}`)
+    respond = () => new Response('')
+    open()
+    await settled()
+    expect(screen.getByRole('heading', { name: 'Archive' })).toBeTruthy()
+    expect(localStorage.getItem('pack:past')).toBe(`1 ${PACK}`)
+  })
+
+  it('asks the server when the copy seems to come from the future', async () => {
+    localStorage.setItem('pack:past', `${Date.now() + 86_400_000} ${PACK}`)
+    open()
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+  })
+
   it('ignores a damaged copy', async () => {
     localStorage.setItem('pack:past', 'x')
     open()
@@ -84,5 +99,19 @@ describe('when the puzzles are switched off', () => {
     expect(await screen.findByText('These puzzles are not available.')).toBeTruthy()
     expect(localStorage.getItem('pack:past')).toBeNull()
     expect(localStorage.getItem('game:past:1')).not.toBeNull()
+
+    // A lost connection must not bring them back.
+    respond = offline
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await settled()
+    expect(screen.queryByRole('heading', { name: 'Archive' })).toBeNull()
+  })
+
+  it('leaves a way out of a game', async () => {
+    const off = { error: { code: 'pack_off', message: 'These puzzles are not available' } }
+    respond = () => Response.json(off, { status: 404 })
+    open('/play/past/1')
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Go to the archive' })).toBeTruthy()
   })
 })

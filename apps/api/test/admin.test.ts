@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers'
 import { type AdminOverview, answerAt, decodePack } from '@games/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import worker from '../src/index.ts'
+import { app } from '../src/index.ts'
 import { rebuildPack } from '../src/packs.ts'
 
 const ORIGIN = 'https://games.test'
@@ -55,7 +55,7 @@ describe('who gets in', () => {
     })
     const { ADMIN_KEY: _, ...rest } = env
     const without = ADMIN_KEY === undefined ? rest : { ...rest, ADMIN_KEY }
-    expect((await worker.fetch(request, without)).status).toBe(404)
+    expect((await app.fetch(request, without)).status).toBe(404)
   })
 
   it('slows down someone who tries many keys', async () => {
@@ -117,13 +117,20 @@ describe('adding days', () => {
 
   it('asks before it takes an unlisted word or changes a day', async () => {
     const odd = { no: 10, answer: 'zzebu', again: 'zzebu' }
-    expect(await errorOf(await call('POST', '/admin/puzzles', odd))).toBe('confirm_unlisted')
+    expect(await errorOf(await call('POST', '/admin/puzzles', odd))).toBe('confirm')
     expect((await call('POST', '/admin/puzzles', { ...odd, confirm: true })).status).toBe(200)
 
     const change = { no: 1, answer: 'melon', again: 'melon' }
-    expect(await errorOf(await call('POST', '/admin/puzzles', change))).toBe('confirm_change')
+    expect(await errorOf(await call('POST', '/admin/puzzles', change))).toBe('confirm')
     expect((await call('POST', '/admin/puzzles', { ...change, confirm: true })).status).toBe(200)
     expect(answerAt(await pack(), 1)).toBe('melon')
+  })
+
+  it('names both doubts at once, because one yes answers them all', async () => {
+    const change = { no: 1, answer: 'qqzzx', again: 'qqzzx' }
+    const response = await call('POST', '/admin/puzzles', change)
+    const { error } = await response.json<{ error: { message: string } }>()
+    expect(error.message).toMatch(/#1 already has a word.*QQZZX is not in the word list/)
   })
 })
 
@@ -175,7 +182,7 @@ describe('reports', () => {
     for (let i = 0; i < 6; i++) {
       statuses.push((await send(report, { 'cf-connecting-ip': '203.0.113.5' })).status)
     }
-    expect(statuses).toEqual([201, 201, 201, 201, 201, 429])
+    expect(statuses).toEqual([201, 201, 201, 429, 429, 429])
   })
 
   it('stop when 200 are waiting', async () => {
@@ -184,6 +191,17 @@ describe('reports', () => {
        INSERT INTO reports (sent_at, page, text) SELECT i, '/', 'x' FROM n`,
     ).run()
     expect((await send({ page: '/', text: 'One more' })).status).toBe(503)
-    expect((await overview()).reports).toHaveLength(50)
+    expect((await overview()).reports).toHaveLength(200)
+  })
+
+  it('can be removed all at once, except one that came in since', async () => {
+    await send({ page: '/', text: 'One' })
+    await send({ page: '/', text: 'Two' })
+    const seen = (await overview()).reports[0]?.id
+    await send({ page: '/', text: 'Three' })
+    const left = await call('DELETE', `/admin/reports?upTo=${seen}`)
+    const { reports } = await left.json<AdminOverview>()
+    expect(reports.map(({ text }) => text)).toEqual(['Three'])
+    expect((await call('DELETE', '/admin/reports')).status).toBe(400)
   })
 })

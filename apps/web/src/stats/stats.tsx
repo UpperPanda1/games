@@ -5,7 +5,7 @@ import { PackProblem } from '../app/problem.tsx'
 import { localDayNumber, longDate } from '../lib/dates.ts'
 import { finishedGames } from '../lib/finished-games.ts'
 import { useGames } from '../lib/games.ts'
-import { cannotPlay, usePack } from '../lib/queries.ts'
+import { usePack } from '../lib/queries.ts'
 import controls from '../ui/controls.module.css'
 import styles from './stats.module.css'
 
@@ -17,7 +17,7 @@ export function StatsPage() {
     [games, pack.data],
   )
 
-  if (cannotPlay(pack)) return <PackProblem pack={pack} />
+  if (pack.problem) return <PackProblem pack={pack} />
   if (!pack.data) return <main className={styles.page} aria-busy="true" />
   return (
     <main className={styles.page}>

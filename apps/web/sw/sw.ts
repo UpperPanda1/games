@@ -14,16 +14,22 @@ const PREFIX = 'site-'
 const CACHE = PREFIX + __VERSION__
 
 self.addEventListener('install', (event) => {
-  const files = __FILES__.map((path) => new Request(path, { cache: 'no-cache' }))
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(files)))
+  event.waitUntil(store())
 })
+
+/** All files of this build or none. The browser tries again later if this fails. */
+async function store() {
+  const cache = await caches.open(CACHE)
+  await cache.addAll(__FILES__.map((path) => new Request(path, { cache: 'no-cache' })))
+}
 
 self.addEventListener('activate', (event) => {
   const clean = async () => {
     const old = (await caches.keys()).filter((key) => key.startsWith(PREFIX) && key !== CACHE)
     await Promise.all(old.map((key) => caches.delete(key)))
   }
-  event.waitUntil(clean())
+  // Also takes on the page of a first visit, so that it works without a network at once.
+  event.waitUntil(clean().then(() => self.clients.claim()))
 })
 
 self.addEventListener('message', ({ data }) => {

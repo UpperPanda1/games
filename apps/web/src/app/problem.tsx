@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
-import type { usePack } from '../lib/queries.ts'
+import { Link, useLocation } from 'react-router'
+import type { PackState } from '../lib/queries.ts'
 import controls from '../ui/controls.module.css'
 import styles from './problem.module.css'
 
@@ -10,31 +10,35 @@ interface Props {
   retry?: () => void
 }
 
-/** A whole screen that could not be shown: what happened, and one way on. */
+/** A whole screen that could not be shown: what happened, and the ways on. */
 export function Problem({ title, children, retry }: Props) {
+  const { pathname } = useLocation()
   return (
     <main className={styles.problem}>
       <title>{title}</title>
       <h1>{title}</h1>
       {children && <p>{children}</p>}
-      {retry ? (
-        <button type="button" className={controls.primary} onClick={retry}>
-          Try again
-        </button>
-      ) : (
-        <Link className={controls.primary} to="/">
-          Go to the archive
-        </Link>
-      )}
+      <div className={styles.ways}>
+        {retry && (
+          <button type="button" className={controls.primary} onClick={retry}>
+            Try again
+          </button>
+        )}
+        {pathname !== '/' && (
+          <Link className={retry ? controls.button : controls.primary} to="/">
+            Go to the archive
+          </Link>
+        )}
+      </div>
     </main>
   )
 }
 
 /** Shown by every screen that needs the puzzles and has none. */
-export function PackProblem({ pack }: { pack: ReturnType<typeof usePack> }) {
+export function PackProblem({ pack }: { pack: PackState }) {
   return (
-    <Problem title="The puzzles did not load" retry={() => pack.refetch()}>
-      {pack.error?.message}.
+    <Problem title="The puzzles did not load" retry={pack.retry}>
+      {pack.problem}.
     </Problem>
   )
 }

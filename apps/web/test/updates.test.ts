@@ -76,11 +76,24 @@ describe('new versions of the site', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  it('does not reload a tab that did not ask for it', async () => {
-    await start()
+  it('does not reload a tab that did not ask, but offers it when another tab updated', async () => {
+    const updates = await start()
     registration.deliver()
+    registration.waiting = null
     container.dispatchEvent(new Event('controllerchange'))
     expect(reload).not.toHaveBeenCalled()
+    // The files of the version in this tab are gone from the device.
+    expect(updates.ready()).toBe(true)
+    await updates.apply()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays quiet when the first version takes over a first visit', async () => {
+    container.controller = null
+    const updates = await start()
+    container.controller = {}
+    container.dispatchEvent(new Event('controllerchange'))
+    expect(updates.ready()).toBe(false)
   })
 
   it('looks for a new version first when a room says that this one is too old', async () => {

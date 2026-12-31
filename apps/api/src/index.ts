@@ -1,14 +1,16 @@
 import { encodePack, isRoomCode, newRoomCode } from '@games/core'
 import { Hono } from 'hono'
 import { addReport, admin } from './admin.ts'
+import type { AppEnv } from './env.ts'
 import { type App, addressOf, fail, fromThisSite, readJson, smallBody } from './http.ts'
 import { report, roomConfig } from './messages.ts'
 import { readPack } from './packs.ts'
+import { page } from './pages.ts'
 import { randomBelow } from './random.ts'
 
 export { Room } from './room.ts'
 
-const app = new Hono<App>().basePath('/api')
+export const app = new Hono<App>().basePath('/api')
 
 app.notFound((c) => fail(c, 404, 'not_found', 'Not found'))
 app.onError((error, c) => {
@@ -67,4 +69,9 @@ app.get('/rooms/:code/socket', (c) => {
   return c.env.ROOMS.get(c.env.ROOMS.idFromName(code)).fetch(c.req.raw)
 })
 
-export default app
+export default {
+  fetch(request, env, context) {
+    const isApi = /^\/api(\/|$)/.test(new URL(request.url).pathname)
+    return isApi ? app.fetch(request, env, context) : page(request, env.ASSETS)
+  },
+} satisfies ExportedHandler<AppEnv>

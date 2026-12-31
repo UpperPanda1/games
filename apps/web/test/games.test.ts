@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { loadGames, nextUnplayed, saveGame, useGames } from '../src/lib/games.ts'
+import { nextUnplayed } from '../src/lib/finished-games.ts'
+import { loadGames, saveGame, useGames } from '../src/lib/games.ts'
 
 const finished = (at: number) => ({ guesses: ['crane'], hard: false, finishedAt: at })
 
@@ -49,7 +50,7 @@ describe('saved games', () => {
 })
 
 describe('nextUnplayed', () => {
-  const played = (...numbers: number[]) => new Map(numbers.map((no) => [no, finished(1)]))
+  const played = (...numbers: number[]) => numbers.map((no) => ({ no }))
 
   it('starts with the newest when nothing was played', () => {
     expect(nextUnplayed(played(), 10, null)).toBe(9)
@@ -58,11 +59,6 @@ describe('nextUnplayed', () => {
   it('goes forward from a puzzle and wraps around at the end', () => {
     expect(nextUnplayed(played(4, 5, 6), 10, 4)).toBe(7)
     expect(nextUnplayed(played(9, 0), 10, 9)).toBe(1)
-  })
-
-  it('counts a game in progress as unplayed', () => {
-    const games = new Map([[5, { guesses: ['slate'], hard: false, finishedAt: null }]])
-    expect(nextUnplayed(games, 10, 4)).toBe(5)
   })
 
   it('returns null when everything is finished', () => {

@@ -80,13 +80,3 @@ function snapshot(): Games {
 export function useGames(): Games {
   return useSyncExternalStore(subscribe, snapshot)
 }
-
-/** The next unfinished puzzle after `after`, going round at the end. Null when all are done. */
-export function nextUnplayed(all: Games, count: number, after: number | null): number | null {
-  const from = after === null ? count - 1 : after + 1
-  for (let i = 0; i < count; i++) {
-    const no = (from + i) % count
-    if (!all.get(no)?.finishedAt) return no
-  }
-  return null
-}
