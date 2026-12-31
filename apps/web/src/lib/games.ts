@@ -1,24 +1,40 @@
+import { replaces, type SyncedGame } from '@games/core'
 import { useSyncExternalStore } from 'react'
 import { PAST } from '../site.ts'
+import { currentAccount, onAccountChange, setAccount } from './account.ts'
 
 export interface SavedGame {
   guesses: readonly string[]
   hard: boolean
   /** When the game was won or lost, or null while it goes on. */
   finishedAt: number | null
+  /** Played before the account, and added to it later. */
+  imported?: true
+  /** The account on the server has this copy. */
+  sent?: true
 }
 
 export type Games = ReadonlyMap<number, SavedGame>
 
-/** One key per puzzle, so saving a guess writes one line and two tabs cannot erase each other. */
-const PREFIX = `game:${PAST}:`
+/**
+ * One key per puzzle, so saving a guess writes one line and two tabs cannot erase each other.
+ * Every account has keys of its own, so two people can share a browser.
+ */
+const GUEST = `game:${PAST}:`
+const prefixOf = (id: string) => `game@${id}:${PAST}:`
+const REVISION = 'sync@'
 
-export function loadGames(): Games {
+function prefix(): string {
+  const account = currentAccount()
+  return account ? prefixOf(account.id) : GUEST
+}
+
+export function loadGames(from = prefix()): Games {
   const games = new Map<number, SavedGame>()
   try {
     for (const key of Object.keys(localStorage)) {
-      const no = /^\d+$/.test(key.slice(PREFIX.length)) ? Number(key.slice(PREFIX.length)) : null
-      if (!key.startsWith(PREFIX) || no === null) continue
+      const no = /^\d+$/.test(key.slice(from.length)) ? Number(key.slice(from.length)) : null
+      if (!key.startsWith(from) || no === null) continue
       const game = parse(localStorage.getItem(key))
       if (game) games.set(no, game)
     }
@@ -30,53 +46,175 @@ export function loadGames(): Games {
 
 function parse(text: string | null): SavedGame | null {
   try {
-    const { g, h, at }: { g?: unknown; h?: unknown; at?: unknown } = JSON.parse(text ?? '')
+    const { g, h, at, i, s }: Record<string, unknown> = JSON.parse(text ?? '')
     if (typeof g !== 'string' || !/^[a-z]{5}(,[a-z]{5}){0,5}$/.test(g)) return null
     if (at !== null && typeof at !== 'number') return null
-    return { guesses: g.split(','), hard: h === 1, finishedAt: at }
+    return {
+      guesses: g.split(','),
+      hard: h === 1,
+      finishedAt: at,
+      ...(i === 1 && { imported: true }),
+      ...(s === 1 && { sent: true }),
+    }
   } catch {
     return null
   }
 }
 
-let games: Games | null = null
-const listeners = new Set<() => void>()
-
-function publish(next: Games) {
-  games = next
-  for (const listener of listeners) listener()
-}
-
-/** Returns false if the browser refused to keep it. The game goes on in memory either way. */
-export function saveGame(no: number, game: SavedGame): boolean {
-  publish(new Map(games ?? loadGames()).set(no, game))
+function write(key: string, { guesses, hard, finishedAt, imported, sent }: SavedGame): boolean {
   try {
-    const { guesses, hard, finishedAt } = game
-    const text = JSON.stringify({ g: guesses.join(','), h: hard ? 1 : 0, at: finishedAt })
-    localStorage.setItem(PREFIX + no, text)
+    const marks = { ...(imported && { i: 1 }), ...(sent && { s: 1 }) }
+    const text = { g: guesses.join(','), h: hard ? 1 : 0, at: finishedAt, ...marks }
+    localStorage.setItem(key, JSON.stringify(text))
     return true
   } catch {
     return false
   }
 }
 
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
+function erase(key: string) {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // Nothing could have been saved either.
+  }
 }
 
-// Another tab saved something. A null key means that all storage was cleared.
-// This listens all the time, not only while a screen shows games: a stale copy would
-// otherwise overwrite a game that was finished in the other tab.
-window.addEventListener('storage', ({ key }) => {
-  if (key === null || key.startsWith(PREFIX)) publish(loadGames())
-})
+/** Null when it has to be read again. */
+let games: Games | null = null
+const listeners = new Set<() => void>()
 
-function snapshot(): Games {
+function notify() {
+  for (const listener of listeners) listener()
+}
+
+/** Returns false if the browser refused to keep it. The game goes on in memory either way. */
+export function saveGame(no: number, game: SavedGame): boolean {
+  const saved = write(prefix() + no, game)
+  games = new Map(currentGames()).set(no, game)
+  notify()
+  return saved
+}
+
+/** The games of whoever is signed in, or of the guest. */
+export function currentGames(): Games {
   games ??= loadGames()
   return games
 }
 
+export function onGamesChange(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+let announced = false
+// Another tab saved something, or cleared all storage, which gives a null key. This listens all
+// the time, not only while a screen shows games: a stale copy would otherwise overwrite a game
+// that was finished in the other tab. A sync there can bring thousands of these events, so the
+// screens hear about them together.
+window.addEventListener('storage', ({ key }) => {
+  if (key !== null && !key.startsWith(prefix())) return
+  games = null
+  if (announced) return
+  announced = true
+  setTimeout(() => {
+    announced = false
+    notify()
+  }, 30)
+})
+
+onAccountChange(() => {
+  games = null
+  notify()
+})
+
 export function useGames(): Games {
-  return useSyncExternalStore(subscribe, snapshot)
+  return useSyncExternalStore(onGamesChange, currentGames)
+}
+
+/** The change on the server up to which this browser has everything. */
+export function revision(id: string): number {
+  try {
+    return Number(localStorage.getItem(REVISION + id)) || 0
+  } catch {
+    return 0
+  }
+}
+
+/**
+ * Takes over the copies of the server. One that lost to a guess made in the meantime stays out,
+ * and that game is sent again.
+ */
+export function storeSynced(id: string, rows: readonly SyncedGame[], rev: number): void {
+  const next = new Map(currentGames())
+  let kept = true
+  for (const row of rows) {
+    const { no, guesses, hard, imported, finishedAt } = row
+    const mine = next.get(no)
+    if (mine && !mine.sent && replaces(toSynced(no, mine), row)) continue
+    const game: SavedGame = {
+      guesses,
+      hard,
+      finishedAt,
+      ...(imported && { imported: true }),
+      sent: true,
+    }
+    kept = write(prefixOf(id) + no, game) && kept
+    next.set(no, game)
+  }
+  // A game that did not fit has to come again next time.
+  if (kept && rev !== revision(id)) {
+    try {
+      localStorage.setItem(REVISION + id, String(rev))
+    } catch {
+      // Then everything comes again.
+    }
+  }
+  if (rows.length === 0) return
+  games = next
+  notify()
+}
+
+export function toSynced(no: number, game: SavedGame): SyncedGame {
+  const { guesses, hard, finishedAt, imported = false } = game
+  return { no, guesses, hard, finishedAt, imported }
+}
+
+/** What was played in this browser without an account. */
+export function guestGames(): Games {
+  return loadGames(GUEST)
+}
+
+/** Moves the guest's games into the account. Returns how many of them the account keeps. */
+export function addGuestGames(): number {
+  const next = new Map(currentGames())
+  let added = 0
+  for (const [no, game] of guestGames()) {
+    const incoming: SavedGame = { ...game, imported: true }
+    const mine = next.get(no)
+    if (!mine || replaces(toSynced(no, incoming), toSynced(no, mine))) {
+      // Not moved is better than lost, so a full storage leaves the guest's copy where it is.
+      if (!write(prefix() + no, incoming)) continue
+      next.set(no, incoming)
+      added++
+    }
+    erase(GUEST + no)
+  }
+  games = next
+  notify()
+  return added
+}
+
+/**
+ * Removes an account from this browser. `sent` leaves the games that the server does not have
+ * yet. They are sent when the same person signs in here again.
+ */
+export function forgetAccount(which: 'sent' | 'all'): void {
+  const account = currentAccount()
+  if (!account) return
+  for (const [no, game] of loadGames()) {
+    if (which === 'all' || game.sent) erase(prefix() + no)
+  }
+  erase(REVISION + account.id)
+  setAccount(null)
 }

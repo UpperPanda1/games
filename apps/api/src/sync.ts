@@ -70,6 +70,9 @@ export async function sync(c: Context<App>) {
     return fail(c, 400, 'bad_request', 'These games cannot be read')
   }
 
+  if (body.data.player !== id) {
+    return fail(c, 409, 'other_account', 'Someone else has signed in here')
+  }
   c.header('cache-control', 'no-store')
   const { since } = body.data
   return c.json(await exchange(c.env.DB, id, c.req.param('pack') ?? '', since, games))

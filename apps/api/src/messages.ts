@@ -15,7 +15,12 @@ export const roomConfig = z.object({
   hard: z.boolean(),
 }) satisfies z.ZodType<RoomConfig>
 
-export const syncRequest = z.object({ since: z.int().min(0), games: z.string() })
+export const syncRequest = z.object({
+  /** Whose games these are. The cookie alone could belong to someone who signed in since. */
+  player: z.string(),
+  since: z.int().min(0),
+  games: z.string(),
+})
 
 const answer = z
   .string()

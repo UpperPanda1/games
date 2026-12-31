@@ -36,7 +36,7 @@ afterAll(async () => {
 })
 
 async function sync(browser: Browser, since: number, games: SyncedGame[] = []) {
-  const response = await browser.post('/sync/past', { since, games: encodeGames(games) })
+  const response = await browser.sync(since, encodeGames(games))
   expect(response.status).toBe(200)
   const answer = await response.json<{ rev: number; games: string }>()
   return { rev: answer.rev, games: decodeGames(answer.games) }
@@ -133,7 +133,8 @@ describe('what a browser sends', () => {
     ['a revision below zero', { since: -1, games: '' }],
     ['too many games', { since: 0, games: Array(201).fill('1 0 0 crane').join('\n') }],
   ])('is refused when it is %s', async (_, body) => {
-    expect((await ana.post('/sync/past', body)).status).toBe(400)
+    const player = (await ana.me()).account?.id
+    expect((await ana.post('/sync/past', body && { player, ...body })).status).toBe(400)
   })
 
   it('is refused when it is huge', async () => {
@@ -144,10 +145,17 @@ describe('what a browser sends', () => {
 
 describe('who may sync', () => {
   it('needs an account and this site', async () => {
-    const body = { since: 0, games: '1 0 0 crane' }
+    const body = { player: 'x', since: 0, games: '1 0 0 crane' }
     expect((await new Browser().post('/sync/past', body)).status).toBe(401)
     const elsewhere = await ana.send('POST', '/sync/past', body, { origin: 'https://evil.test' })
     expect(elsewhere.status).toBe(403)
+    expect((await sync(ana, 0)).games).toEqual([])
+  })
+
+  it('refuses the games of whoever was signed in before', async () => {
+    const body = { player: 'someone-else', since: 0, games: '1 0 0 crane' }
+    const response = await ana.post('/sync/past', body)
+    expect([response.status, await ana.errorOf(response)]).toEqual([409, 'other_account'])
     expect((await sync(ana, 0)).games).toEqual([])
   })
 

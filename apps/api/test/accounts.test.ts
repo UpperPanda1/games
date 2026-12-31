@@ -258,8 +258,8 @@ describe('an account', () => {
     const [ana, ben] = [new Browser(), new Browser()]
     await ana.signIn('ana@example.test')
     await ben.signIn('ben@example.test')
-    await ana.post('/sync/past', { since: 0, games: '1 0 0 crane' })
-    await ben.post('/sync/past', { since: 0, games: '1 0 0 crane' })
+    await ana.sync(0, '1 0 0 crane')
+    await ben.sync(0, '1 0 0 crane')
     await new Browser().post('/sign-in/code', { email: 'ana@example.test' })
     expect((await ana.send('DELETE', '/me')).status).toBe(200)
 
@@ -299,7 +299,7 @@ describe('an account', () => {
   it('can be downloaded, by its owner only', async () => {
     const browser = new Browser()
     await browser.signIn('ana@example.test')
-    await browser.post('/sync/past', { since: 0, games: '1 1 1625300000000 crane,mango' })
+    await browser.sync(0, '1 1 1625300000000 crane,mango')
     const response = await browser.get('/me/export')
     expect(response.headers.get('content-disposition')).toContain('attachment')
     expect(await response.json()).toMatchObject({

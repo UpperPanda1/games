@@ -71,6 +71,12 @@ export class Browser {
   errorOf = async (response: Response) =>
     (await response.json<{ error: { code: string } }>()).error.code
 
+  /** Sends and asks for games as the page does. */
+  async sync(since: number, games: string) {
+    const player = (await this.me()).account?.id ?? ''
+    return this.post('/sync/past', { player, since, games })
+  }
+
   /** The code in the last message that went out. */
   code = () => /\d{6}/.exec(mails.at(-1)?.text ?? '')?.[0] ?? ''
 

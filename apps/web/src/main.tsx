@@ -8,8 +8,10 @@ import { RouterProvider } from 'react-router/dom'
 import { routes } from './app/routes.tsx'
 import { createQueryClient } from './lib/queries.ts'
 import { applySettings } from './lib/settings.ts'
+import { startSync } from './lib/sync.ts'
 
 applySettings()
+startSync()
 
 const root = document.getElementById('root')
 if (root) {
