@@ -1,5 +1,4 @@
 import { decodeGames, encodeGames, SYNC_LIMIT } from '@games/core'
-import { useSyncExternalStore } from 'react'
 import { PAST } from '../site.ts'
 import { currentAccount, onAccountChange, setAccount } from './account.ts'
 import {
@@ -15,9 +14,7 @@ import { RequestError, request } from './queries.ts'
 const LONG_AWAY = 5 * 60_000
 
 let lastSync = 0
-let failed = false
 let running: Promise<boolean> | null = null
-const listeners = new Set<() => void>()
 
 /**
  * Brings this browser and the account to the same state. Returns false if that did not work, and
@@ -29,11 +26,8 @@ export function syncGames({ closing = false } = {}): Promise<boolean> {
       () => true,
       () => false,
     )
-    .then((worked) => {
+    .finally(() => {
       running = null
-      failed = !worked
-      for (const listener of listeners) listener()
-      return worked
     })
   return running
 }
@@ -113,15 +107,4 @@ export function startSync(): () => void {
     window.removeEventListener('online', sync)
     document.removeEventListener('visibilitychange', onLeaveOrReturn)
   }
-}
-
-/** Whether the last try failed. */
-export function useSyncFailed(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    () => failed,
-  )
 }

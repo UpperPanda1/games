@@ -1,9 +1,12 @@
+import { Link } from 'react-router'
+import { useAccount } from '../lib/account.ts'
 import { changeSettings, useSettings } from '../lib/settings.ts'
 import { Choices } from '../ui/choices.tsx'
 import styles from './settings.module.css'
 
 export function SettingsPage() {
   const settings = useSettings()
+  const account = useAccount()
   return (
     <main className={styles.page}>
       <title>Settings</title>
@@ -65,7 +68,10 @@ export function SettingsPage() {
         </p>
       </div>
       <p className={styles.note}>
-        Games are saved in this browser only. Clearing its data removes them.
+        {account
+          ? 'Your games are saved in your account. These settings are for this browser.'
+          : 'Games are saved in this browser only. Clearing its data removes them.'}{' '}
+        <Link to="/account">{account ? 'Account' : 'Sign in'}</Link>
       </p>
     </main>
   )

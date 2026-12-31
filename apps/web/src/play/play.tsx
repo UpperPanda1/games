@@ -12,6 +12,7 @@ import {
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { PackProblem, Problem } from '../app/problem.tsx'
+import { useAccount } from '../lib/account.ts'
 import { longDate } from '../lib/dates.ts'
 import { finishedGames, nextUnplayed } from '../lib/finished-games.ts'
 import { saveGame, useGames } from '../lib/games.ts'
@@ -76,6 +77,9 @@ function Puzzle({ no, answer, pack, words }: Props) {
   const hard = saved?.hard ?? settings.hard === 'on'
   const status = statusOf(guesses, answer)
   const marks = guesses.map((guess) => mark(guess, answer))
+  /** The board as this screen last knew it. Anything else came from outside. */
+  const [mine, setMine] = useState(guesses.join())
+  const elsewhere = guesses.join() !== mine
 
   const submit = (word: string) => {
     if (!words) return 'The word list is still loading'
@@ -83,6 +87,7 @@ function Puzzle({ no, answer, pack, words }: Props) {
     if (problem) return problemText(problem)
     const next = [...guesses, word]
     const over = statusOf(next, answer) !== 'playing'
+    setMine(next.join())
     setUnsaved(!saveGame(no, { guesses: next, hard, finishedAt: over ? Date.now() : null }))
     return null
   }
@@ -144,7 +149,9 @@ function Puzzle({ no, answer, pack, words }: Props) {
           refusals={entry.refusals}
         />
         <p className={styles.notice} role="status">
-          {entry.notice || (unsaved && 'This browser is not saving your games')}
+          {entry.notice ||
+            (elsewhere && 'Continued on another device or tab') ||
+            (unsaved && 'This browser is not saving your games')}
         </p>
         <p className="sr-only" aria-live="polite">
           {settled &&
@@ -162,6 +169,7 @@ function Puzzle({ no, answer, pack, words }: Props) {
           guesses={guesses}
           hard={hard}
           next={nextUnplayed(finishedGames(games, pack), pack.count, no)}
+          finishedCount={finishedGames(games, pack).length}
         />
       ) : (
         <Keyboard marks={keyMarks(guesses, marks.slice(0, entry.shown))} onKey={entry.press} />
@@ -177,6 +185,7 @@ function resultText(guesses: readonly string[], answer: string): string {
 }
 
 interface ResultProps {
+  finishedCount: number
   /** The filter of the calendar, for the way back. */
   state: unknown
   no: number
@@ -186,9 +195,10 @@ interface ResultProps {
   next: number | null
 }
 
-function Result({ state, no, answer, guesses, hard, next }: ResultProps) {
+function Result({ state, finishedCount, no, answer, guesses, hard, next }: ResultProps) {
   const [shared, setShared] = useState('')
   const older = OLDER_ANSWERS.get(no)
+  const account = useAccount()
 
   const share = async () => {
     const link = `${window.location.origin}/play/past/${no}`
@@ -216,6 +226,11 @@ function Result({ state, no, answer, guesses, hard, next }: ResultProps) {
       </div>
       <p role="status">{shared}</p>
       {older && <p>Some players had to find {older.toUpperCase()} that day.</p>}
+      {!account && finishedCount >= 3 && (
+        <Link className={styles.report} to="/account">
+          Sign in to have your games on every device
+        </Link>
+      )}
       <Link className={styles.report} to={`/about?from=/play/past/${no}#report`}>
         Report a problem
       </Link>

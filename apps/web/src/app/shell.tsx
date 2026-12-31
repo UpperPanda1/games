@@ -1,10 +1,12 @@
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router'
+import { useAccount } from '../lib/account.ts'
 import { updates, useUpdateReady } from '../lib/updates.ts'
 import { SITE_NAME } from '../site.ts'
 import styles from './shell.module.css'
 
 export function Shell() {
   const { pathname } = useLocation()
+  const account = useAccount()
   const updateReady = useUpdateReady()
   const playing = /^\/(play|r)\//.test(pathname)
   return (
@@ -31,6 +33,9 @@ export function Shell() {
             Settings
           </NavLink>
         </nav>
+        <NavLink className={`${styles.link} ${styles.account}`} to="/account">
+          {account && !account.ended ? 'Account' : 'Sign in'}
+        </NavLink>
       </header>
       <div role="status">
         {updateReady && !playing && (
@@ -47,7 +52,7 @@ export function Shell() {
       </div>
       <footer className={styles.foot}>
         Unofficial, and not linked to The New York Times, which owns the Wordle name.{' '}
-        <Link to="/about">About this site</Link>
+        <Link to="/about">About this site</Link> <Link to="/privacy">Privacy</Link>
       </footer>
       <ScrollRestoration />
     </div>

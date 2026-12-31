@@ -1,3 +1,5 @@
+import { currentAccount } from '../lib/account.ts'
+
 const TOKEN = 'player-token'
 const NAME = 'player-name'
 
@@ -18,11 +20,13 @@ export function playerToken(): string {
   }
 }
 
+/** The name used last, or that of the account. */
 export function savedName(): string {
+  const known = currentAccount()?.name ?? ''
   try {
-    return localStorage.getItem(NAME) ?? ''
+    return localStorage.getItem(NAME) || known
   } catch {
-    return ''
+    return known
   }
 }
 

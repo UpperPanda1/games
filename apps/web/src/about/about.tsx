@@ -1,9 +1,11 @@
 import { useMutation } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { useLocation, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
+import { useMe } from '../lib/me.ts'
 import { request } from '../lib/queries.ts'
 import { SITE_NAME } from '../site.ts'
 import controls from '../ui/controls.module.css'
+import { HumanCheck } from '../ui/human-check.tsx'
 import styles from './about.module.css'
 
 export function About() {
@@ -36,9 +38,9 @@ export function About() {
       <section>
         <h2>Your data</h2>
         <p>
-          Your games and settings stay in this browser. There are no accounts, ads or trackers. In a
-          room, the server keeps the names and guesses until five minutes after everyone has left. A
-          message you send below is kept until it has been read and removed.
+          Your games stay in this browser unless you sign in. There are no ads or trackers. A
+          message you send below is kept until it has been read and removed.{' '}
+          <Link to="/privacy">More on privacy</Link>
         </p>
       </section>
       <Report />
@@ -69,6 +71,9 @@ function Report() {
   const [params] = useSearchParams()
   const puzzle = /^\/play\/past\/(\d{1,5})$/.exec(params.get('from') ?? '')?.[1]
   const [text, setText] = useState('')
+  const [token, setToken] = useState<string | null>(null)
+  const [tries, setTries] = useState(0)
+  const human = useMe().data?.human ?? null
   const { hash } = useLocation()
   const box = useRef<HTMLTextAreaElement>(null)
 
@@ -82,9 +87,17 @@ function Report() {
       request('/api/reports', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ page: puzzle ? `/play/past/${puzzle}` : '/about', text }),
+        body: JSON.stringify({
+          page: puzzle ? `/play/past/${puzzle}` : '/about',
+          text,
+          ...(token && { human: token }),
+        }),
       }),
     onSuccess: () => setText(''),
+    onSettled: () => {
+      setToken(null)
+      setTries((n) => n + 1)
+    },
   })
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -109,7 +122,12 @@ function Report() {
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
-        <button type="submit" className={controls.button} disabled={send.isPending}>
+        {human && <HumanCheck key={tries} siteKey={human} onToken={setToken} />}
+        <button
+          type="submit"
+          className={controls.button}
+          disabled={send.isPending || (human !== null && token === null)}
+        >
           Send
         </button>
         <p role="status">{send.isSuccess && 'Sent. Thank you'}</p>

@@ -96,6 +96,19 @@
   top: var(--space-8);
 }
 
+/* Set apart from the sections, because it leads to you and not to puzzles. */
+.account {
+  margin-left: var(--space-12);
+  padding-inline: var(--space-12);
+  border: 1px solid var(--control);
+  border-radius: var(--corner-button);
+}
+
+.account[aria-current="page"] {
+  border-color: var(--text);
+  box-shadow: none;
+}
+
 /* On a phone the sections sit at the bottom, in reach of a thumb. */
 @media (max-width: 639px) {
   .bar nav {
@@ -109,11 +122,11 @@
     border-top: 1px solid var(--line);
     background: var(--bg);
   }
-  .link {
+  .bar nav .link {
     justify-content: center;
     min-height: 56px;
   }
-  .link[aria-current="page"] {
+  .bar nav .link[aria-current="page"] {
     box-shadow: inset 0 2px var(--right);
   }
   .foot {
