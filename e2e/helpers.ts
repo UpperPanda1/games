@@ -8,9 +8,13 @@ export async function answersFrom(page: Page): Promise<string[]> {
   return Array.from({ length: pack.count }, (_, no) => answerAt(pack, no) ?? '')
 }
 
-export async function guess(page: Page, word: string) {
+/** Types a word, and waits for its row to be marked unless it should be refused. */
+export async function guess(page: Page, word: string, refused = false) {
+  const marked = page.getByRole('img', { name: /^Guess \d/ })
+  const before = await marked.count()
   await page.keyboard.type(word)
   await page.keyboard.press('Enter')
+  if (!refused) await expect(marked).toHaveCount(before + 1)
 }
 
 /** Every screen has to pass this: no accessibility errors, and nothing wider than the window. */

@@ -23,6 +23,8 @@ class LocalRoom {
   state: RoomState = createRoom({ words: 'past', rounds: 3, seconds: 180, hard: false }, Date.now())
   socket: FakeSocket | null = null
   seat = -1
+  /** While true, answers wait, as they do on a slow network. */
+  slow = false
 
   run(event: RoomEvent) {
     const { state, problem } = step(this.state, event, Date.now(), accepted)
@@ -44,6 +46,7 @@ class LocalRoom {
     this.socket?.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) }))
   }
   show() {
+    if (this.slow) return
     this.tell({ type: 'view', ...viewFor(this.state, this.seat, Date.now()) })
   }
   /** Something another player or the clock did. */
@@ -172,6 +175,30 @@ describe('a game', () => {
     guess('aahed')
     expect(await screen.findByText('Not in the word list')).toBeTruthy()
     expect(screen.getByRole('img', { name: 'Typed: A A H E D' })).toBeTruthy()
+  })
+
+  it('takes the next letters while a guess is still on its way', async () => {
+    await started()
+    room.slow = true
+    guess('crane')
+    for (const key of 'moi') fireEvent.keyDown(window, { key })
+    expect(screen.getByRole('img', { name: 'Typed: C R A N E' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Typed: M O I' })).toBeTruthy()
+
+    room.slow = false
+    act(() => room.show())
+    expect(screen.getByRole('img', { name: /^Guess 1: C not in word/ })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Typed: M O I' })).toBeTruthy()
+  })
+
+  it('gives a guess back when the connection drops before the answer', async () => {
+    await started()
+    room.slow = true
+    guess('crane')
+    for (const key of 'mo') fireEvent.keyDown(window, { key })
+    act(() => void room.socket?.dispatchEvent(new Event('close')))
+    expect(screen.getByRole('img', { name: 'Typed: C R A N E' })).toBeTruthy()
+    expect(screen.getAllByRole('img', { name: 'Empty row' })).toHaveLength(5)
   })
 
   it('starts each round with empty tiles', async () => {

@@ -125,6 +125,7 @@ function LiveRoomPage({ code, name }: { code: string; name: string }) {
           view={view}
           phase={phase}
           offset={offset}
+          lost={lost}
           send={send}
           notice={notice}
         />

@@ -1,4 +1,4 @@
-import { WORD_LENGTH } from '@games/core'
+import { MAX_GUESSES, WORD_LENGTH } from '@games/core'
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { Key } from './keyboard.tsx'
 
@@ -9,26 +9,38 @@ interface Options {
   /** Guesses already on the board. */
   count: number
   open: boolean
+  /** The connection is gone, so a guess on its way may never arrive. */
+  lost?: boolean
   /** Plays the word. Returns a message to show if it is refused, or null if it was sent. */
   submit(word: string): string | null
 }
 
 /** Typing, sending and revealing one guess at a time, by touch or by a real keyboard. */
-export function useGuessEntry({ count, open, submit }: Options) {
+export function useGuessEntry({ count, open, lost = false, submit }: Options) {
   const [typed, setTyped] = useState('')
+  /** Sent, but not on the board yet. Solo games never wait, a live room takes a moment. */
+  const [sent, setSent] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [refusals, setRefusals] = useState(0)
   const [shown, setShown] = useState(count)
   const [lastCount, setLastCount] = useState(count)
 
-  // The board grew, so the typed letters have moved into it.
+  // The board grew, so the sent word has moved into it.
   if (count !== lastCount) {
     setLastCount(count)
-    setTyped('')
+    if (sent === null) setTyped('')
+    setSent(null)
     setNotice('')
     // A board that jumped by more than one, or got shorter, was replaced and needs no show.
     if (count !== lastCount + 1) setShown(count)
   }
+
+  const giveBack = () => {
+    if (sent === null) return
+    setTyped(sent)
+    setSent(null)
+  }
+  if (lost) giveBack()
 
   useEffect(() => {
     if (shown === count) return
@@ -38,6 +50,7 @@ export function useGuessEntry({ count, open, submit }: Options) {
   }, [shown, count])
 
   const refuse = (message: string) => {
+    giveBack()
     setNotice(message)
     setRefusals((n) => n + 1)
   }
@@ -45,10 +58,14 @@ export function useGuessEntry({ count, open, submit }: Options) {
   const press = (key: Key) => {
     if (!open) return
     if (key === 'enter') {
+      if (sent !== null) return
       const message = submit(typed)
-      if (message !== null) refuse(message)
+      if (message !== null) return refuse(message)
+      setSent(typed)
+      setTyped('')
       return
     }
+    if (sent !== null && count + 1 >= MAX_GUESSES) return
     setNotice('')
     setTyped((now) =>
       key === 'delete' ? now.slice(0, -1) : (now + key.letter).slice(0, WORD_LENGTH),
@@ -71,7 +88,8 @@ export function useGuessEntry({ count, open, submit }: Options) {
   }, [])
 
   return {
-    typed,
+    /** The rows below the board: a word on its way, then the letters typed so far. */
+    typed: sent === null ? [typed] : [sent, typed],
     notice,
     refusals,
     press,

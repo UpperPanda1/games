@@ -1,8 +1,10 @@
 .page {
+  /* The height of everything around the board, for working out the tile size. */
+  --around: 280px;
   display: flex;
+  flex: 1;
   flex-direction: column;
   max-width: 520px;
-  min-height: 100dvh;
   margin-inline: auto;
   padding: 0 var(--space-8) var(--space-8);
 }
@@ -115,7 +117,7 @@
 
 @media (min-width: 640px) and (min-height: 761px) {
   .page {
-    min-height: calc(100dvh - 56px);
+    --around: 360px;
     padding-bottom: var(--space-32);
   }
 }

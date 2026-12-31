@@ -41,7 +41,8 @@ test('two people play a room, and a refresh loses nothing', async ({
   await expect(ana.getByText(/The word was/)).toHaveCount(0)
   await checkScreen(ana, info, 'room-waiting')
 
-  for (const word of BEN.slice(2)) await guess(ben, word)
+  for (const word of BEN.slice(2, 5)) await guess(ben, word)
+  await guess(ben, BEN[5] ?? '', true)
   await expect(ana.getByText(/The word was/)).toBeVisible()
   await checkScreen(ana, info, 'room-reveal')
 

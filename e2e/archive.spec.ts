@@ -12,10 +12,10 @@ test('find a day, solve it and see it in the calendar', async ({ page }, info) =
 
   const keyboard = page.getByRole('group', { name: 'Keyboard' })
   await expect(keyboard).toBeInViewport({ ratio: 1 })
-  await expect(page.getByRole('group', { name: 'Board' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('group', { name: 'Board', exact: true })).toBeInViewport({ ratio: 1 })
 
   await guess(page, 'stare')
-  await guess(page, 'zzzzz')
+  await guess(page, 'zzzzz', true)
   await expect(page.getByText('Not in the word list')).toBeVisible()
   for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace')
   for (const letter of 'could') {
@@ -33,7 +33,7 @@ test('find a day, solve it and see it in the calendar', async ({ page }, info) =
   await checkScreen(page, info, 'game-solved')
 
   // A click leaves the focus on the page, so typing must not reach the finished board.
-  await guess(page, 'crane')
+  await guess(page, 'crane', true)
   await expect(page.getByRole('heading', { name: 'Solved in 3' })).toBeVisible()
 
   if (info.project.name === 'phone') await page.getByRole('link', { name: 'Archive' }).click()
@@ -75,10 +75,10 @@ test('works by keyboard alone', async ({ page }) => {
   await page.keyboard.press('Enter')
   await expect(page.getByText(/^No puzzle matches that/)).toBeVisible()
 
-  await page.getByRole('link', { name: /1 January 2023/ }).focus()
+  await page.getByRole('link', { name: /, 1 January 2023/ }).focus()
   await page.keyboard.press('ArrowLeft')
   await expect(page).toHaveURL(/m=2022-12/)
-  await expect(page.getByRole('link', { name: /31 December 2022/ })).toBeFocused()
+  await expect(page.getByRole('link', { name: /, 31 December 2022/ })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: '#560' })).toBeVisible()
 })

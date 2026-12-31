@@ -15,7 +15,8 @@ export function spokenGuess(guess: string, marks: readonly Mark[]): string {
 interface Props {
   guesses: readonly string[]
   marks: readonly Mark[][]
-  typed?: string
+  /** Rows that are not marked yet. */
+  typed?: readonly string[]
   /** The row that turns over now, if any. */
   revealing?: number | null
   /** Changes with every refused guess, which plays the shake again. */
@@ -24,12 +25,13 @@ interface Props {
   small?: boolean
 }
 
+const NOTHING: readonly string[] = []
 const PLACES = Array.from({ length: WORD_LENGTH }, (_, i) => i)
 
 export function Board({
   guesses,
   marks,
-  typed = '',
+  typed = NOTHING,
   revealing = null,
   refusals = 0,
   small = false,
@@ -61,7 +63,7 @@ export function Board({
             </div>
           )
         }
-        const letters = row === guesses.length ? typed : ''
+        const letters = typed[row - guesses.length] ?? ''
         const shaking = row === guesses.length && refusals > 0
         return (
           <div

@@ -20,12 +20,13 @@ interface Props {
   view: RoomView
   phase: Extract<RoomPhase, { name: 'playing' }>
   offset: number
+  lost: boolean
   send: LiveRoom['send']
   /** The room's last refusal. `count` grows with each one. */
   notice: { text: string; count: number }
 }
 
-export function Round({ view, phase, offset, send, notice }: Props) {
+export function Round({ view, phase, offset, lost, send, notice }: Props) {
   return (
     <div className={styles.round}>
       <div className={styles.status}>
@@ -42,7 +43,14 @@ export function Round({ view, phase, offset, send, notice }: Props) {
         ))}
       </ul>
       {view.board ? (
-        <OwnBoard view={view} board={view.board} round={phase.round} send={send} notice={notice} />
+        <OwnBoard
+          view={view}
+          board={view.board}
+          round={phase.round}
+          lost={lost}
+          send={send}
+          notice={notice}
+        />
       ) : (
         <div className={styles.wait}>
           <p>A round is under way. You play from the next one.</p>
@@ -90,11 +98,12 @@ interface OwnProps {
   view: RoomView
   board: BoardView
   round: number
+  lost: boolean
   send: LiveRoom['send']
   notice: Props['notice']
 }
 
-function OwnBoard({ view, board, round, send, notice }: OwnProps) {
+function OwnBoard({ view, board, round, lost, send, notice }: OwnProps) {
   const words = useWords()
   const guesses = board.guesses ?? []
   const marks = board.marks ?? []
@@ -110,7 +119,7 @@ function OwnBoard({ view, board, round, send, notice }: OwnProps) {
     return sent ? null : 'No connection. Your word is still here'
   }
 
-  const entry = useGuessEntry({ count: guesses.length, open: !board.done, submit })
+  const entry = useGuessEntry({ count: guesses.length, open: !board.done, lost, submit })
   const settled = entry.shown === guesses.length
 
   const { refuse } = entry
