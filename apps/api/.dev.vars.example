@@ -1,0 +1,2 @@
+# The key for the owner's page on your own computer. The live key is a Cloudflare secret.
+ADMIN_KEY=only-for-this-computer

@@ -58,6 +58,13 @@ test('the calendar with many games, dark and light', async ({ page }, info) => {
   await expect(page.getByRole('link', { name: /Continue #/ })).toBeVisible()
   await checkScreen(page, info, 'archive-played')
 
+  await page.getByRole('button', { name: 'Not solved' }).click()
+  await expect(page).toHaveURL(/show=lost/)
+  await checkScreen(page, info, 'archive-filter')
+  await page.goto('/stats')
+  await expect(page.getByRole('heading', { name: 'Guesses needed' })).toBeVisible()
+  await checkScreen(page, info, 'stats')
+
   await page.goto('/settings')
   await page.getByText('Light', { exact: true }).click()
   await checkScreen(page, info, 'settings-light')
@@ -65,6 +72,44 @@ test('the calendar with many games, dark and light', async ({ page }, info) => {
   await checkScreen(page, info, 'archive-light')
   await page.goto('/play/past/1674')
   await checkScreen(page, info, 'game-light')
+  await page.goto('/stats')
+  await expect(page.getByRole('heading', { name: 'Guesses needed' })).toBeVisible()
+  await checkScreen(page, info, 'stats-light')
+})
+
+test('every display setting at once still fits and reads well', async ({ page }, info) => {
+  await page.goto('/settings')
+  for (const name of ['High', 'Solid', 'Large']) {
+    await page.getByText(name, { exact: true }).click()
+  }
+  for (const theme of ['Dark', 'Light']) {
+    await page.goto('/settings')
+    await page.getByText(theme, { exact: true }).click()
+    await checkScreen(page, info, `settings-contrast-${theme.toLowerCase()}`)
+    await page.goto(`/play/past/${theme === 'Dark' ? 1062 : 1064}`)
+    await guess(page, 'clods')
+    await expect(page.getByRole('group', { name: 'Keyboard' })).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('group', { name: 'Board', exact: true })).toBeInViewport({
+      ratio: 1,
+    })
+    await checkScreen(page, info, `game-contrast-${theme.toLowerCase()}`)
+  }
+})
+
+test('report a problem from a finished game', async ({ page }, info) => {
+  await page.goto('/')
+  const answers = await answersFrom(page)
+  await page.goto('/play/past/241')
+  await guess(page, answers[241] ?? '')
+  await expect(page.getByText(/AGORA/)).toBeVisible()
+  await checkScreen(page, info, 'game-two-answers')
+  await page.getByRole('link', { name: 'Report a problem' }).click()
+  const box = page.getByRole('textbox', { name: /What is wrong with #241/ })
+  await expect(box).toBeFocused()
+  await box.fill('Only a test')
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByText('Sent. Thank you')).toBeVisible()
+  await checkScreen(page, info, 'about')
 })
 
 test('works by keyboard alone', async ({ page }) => {

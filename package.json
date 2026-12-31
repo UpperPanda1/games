@@ -8,13 +8,14 @@
     "node": ">=22.22"
   },
   "scripts": {
-    "dev": "pnpm db:migrate && pnpm db:seed && pnpm --filter @games/web dev",
+    "dev": "pnpm local:key && pnpm db:migrate && pnpm db:seed && pnpm --filter @games/web dev",
     "build": "pnpm --filter @games/web build",
     "check": "biome check --error-on-warnings . && tsc -b",
     "fix": "biome check --write .",
     "test": "vitest run",
     "e2e": "playwright test",
     "data:check": "vitest run --project data",
+    "local:key": "test -f apps/api/.dev.vars || cp apps/api/.dev.vars.example apps/api/.dev.vars",
     "db:new": "pnpm --filter @games/api exec wrangler d1 migrations create DB",
     "db:migrate": "pnpm --filter @games/api exec wrangler d1 migrations apply DB --local",
     "db:seed": "node data/scripts/seed.ts && pnpm --filter @games/api exec wrangler d1 execute DB --local --file ../../.wrangler/seed.sql"
