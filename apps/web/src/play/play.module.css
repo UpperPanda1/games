@@ -48,6 +48,7 @@
   background: transparent;
   color: var(--muted);
   font-size: var(--size-14);
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -78,35 +79,44 @@
 }
 
 .result {
+  position: relative;
   display: grid;
-  gap: var(--space-16);
+  gap: var(--space-8);
   justify-items: center;
   align-content: start;
   /* As high as the keyboard it replaces, so the board stays where it is. */
   min-height: calc(3 * var(--key) + 12px);
-  padding-top: var(--space-16);
+  padding-top: var(--space-12);
   text-align: center;
 }
 
 .result h2 {
   font-size: var(--size-20);
+  line-height: 1.2;
 }
 
-.result p {
+.older {
   color: var(--muted);
 }
 
-/* The message about copying takes no room until there is one. */
-.result p:empty {
-  margin-top: calc(-1 * var(--space-16));
+/* In the same place as the messages during the game. */
+.result .copied {
+  top: calc(var(--gap) / -2);
 }
 
-.report {
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: var(--space-16);
+  color: var(--muted);
+  font-size: var(--size-14);
+}
+
+.links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: var(--muted);
-  font-size: var(--size-14);
 }
 
 .buttons {
@@ -126,7 +136,7 @@
 @media (min-width: 640px) and (min-height: 761px) {
   .page {
     --gap: var(--space-12);
-    --around: calc(2 * var(--row) + 103px + 3 * var(--key));
-    padding-bottom: var(--space-16);
+    --around: calc(2 * var(--row) + 99px + 3 * var(--key));
+    padding-bottom: var(--space-12);
   }
 }

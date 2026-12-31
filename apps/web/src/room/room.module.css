@@ -33,8 +33,9 @@
 }
 
 .lost {
-  position: sticky;
-  top: 0;
+  /* Out of the flow, or it would push the last row of keys off a phone. */
+  position: fixed;
+  inset: 0 0 auto;
   z-index: 1;
   padding: var(--space-8);
   background: var(--raised);

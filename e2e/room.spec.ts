@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from '@playwright/test'
+import { type Browser, expect, type Page, test, type WebSocketRoute } from '@playwright/test'
 import { checkFit, checkScreen, guess } from './helpers.ts'
 
 // Real words that no room list holds, so none of them can be the answer by chance.
@@ -9,6 +9,13 @@ test('two people play a room, and a refresh loses nothing', async ({
   page: ana,
   browser,
 }, info) => {
+  let network = Promise.resolve()
+  const lines: WebSocketRoute[] = []
+  await ana.routeWebSocket(/\/api\/rooms\//, async (line) => {
+    await network
+    line.connectToServer()
+    lines.push(line)
+  })
   await ana.goto('/rooms')
   await ana.getByLabel('Your name').fill('Ana')
   await ana.getByText('Easy words').click()
@@ -30,6 +37,17 @@ test('two people play a room, and a refresh loses nothing', async ({
   await expect(ana.getByRole('img', { name: /^Guess 1/ })).toBeVisible()
   await checkFit(ana)
   await checkScreen(ana, info, 'room-playing')
+
+  // Without a connection, all keys stay in reach.
+  let restore = () => {}
+  network = new Promise((resolve) => {
+    restore = resolve
+  })
+  for (const line of lines) await line.close()
+  await expect(ana.getByRole('alert')).toBeVisible()
+  await checkFit(ana)
+  await checkScreen(ana, info, 'room-lost')
+  restore()
 
   await ana.reload()
   await expect(ana.getByRole('img', { name: /^Guess 1/ })).toBeVisible()

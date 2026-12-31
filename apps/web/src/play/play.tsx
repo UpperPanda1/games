@@ -112,8 +112,8 @@ function Puzzle({ no, answer, pack, words }: Props) {
   const entry = useGuessEntry({ count: guesses.length, open: status === 'playing', submit })
   const settled = entry.shown === guesses.length
   const finished = status !== 'playing' && settled
-  const last = guesses.at(-1)
-  const lastMarks = marks.at(-1)
+  const last = guesses[entry.shown - 1]
+  const lastMarks = marks[entry.shown - 1]
 
   return (
     <main className={styles.page}>
@@ -174,10 +174,7 @@ function Puzzle({ no, answer, pack, words }: Props) {
             (unsaved && 'This browser is not saving your games')}
         </p>
         <p className="sr-only" aria-live="polite">
-          {settled &&
-            last &&
-            lastMarks &&
-            `Guess ${guesses.length}: ${spokenGuess(last, lastMarks)}.`}
+          {last && lastMarks && `Guess ${entry.shown}: ${spokenGuess(last, lastMarks)}.`}
           {finished && ` ${resultText(guesses, answer)}`}
         </p>
       </div>
@@ -274,16 +271,16 @@ function Result({ state, finishedCount, no, answer, guesses, hard, next }: Resul
           </Link>
         )}
       </div>
-      <p role="status">{shared}</p>
-      {older && <p>Some players had to find {older.toUpperCase()} that day.</p>}
-      {!account && finishedCount >= 3 && (
-        <Link className={styles.report} to="/account">
-          Sign in to have your games on every device
-        </Link>
+      <p className={`${controls.message} ${styles.copied}`} role="status">
+        {shared}
+      </p>
+      {older && (
+        <p className={styles.older}>Some players had to find {older.toUpperCase()} that day.</p>
       )}
-      <Link className={styles.report} to={`/about?from=/play/past/${no}#report`}>
-        Report a problem
-      </Link>
+      <div className={styles.links}>
+        {!account && finishedCount >= 3 && <Link to="/account">Sign in to sync your games</Link>}
+        <Link to={`/about?from=/play/past/${no}#report`}>Report a problem</Link>
+      </div>
     </section>
   )
 }

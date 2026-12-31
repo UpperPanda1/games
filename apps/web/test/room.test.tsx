@@ -184,6 +184,14 @@ describe('a game', () => {
     expect(screen.getByRole('img', { name: 'Typed: A A H E D' })).toBeTruthy()
   })
 
+  it('tells the result of a guess at once when the next one follows quickly', async () => {
+    await started()
+    guess('crane')
+    guess('mango')
+    expect(screen.getByText(/^Guess 1: C not in word/)).toBeTruthy()
+    expect(await screen.findByText(/^Guess 2: M not in word/)).toBeTruthy()
+  })
+
   it('forgets a refusal when the game moves on', async () => {
     await started()
     guess('aahed')

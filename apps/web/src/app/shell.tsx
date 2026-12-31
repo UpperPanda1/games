@@ -1,8 +1,15 @@
+import type { MouseEvent } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { useAccount } from '../lib/account.ts'
 import { updates, useUpdateReady } from '../lib/updates.ts'
 import { SITE_NAME } from '../site.ts'
 import styles from './shell.module.css'
+
+/** Without the browser's own jump, which would add an entry that the router cannot go back over. */
+function skip(event: MouseEvent) {
+  event.preventDefault()
+  document.getElementById('content')?.focus()
+}
 
 export function Shell() {
   const { pathname } = useLocation()
@@ -11,7 +18,8 @@ export function Shell() {
   const playing = /^\/(play|r)\//.test(pathname)
   return (
     <div className={playing ? `${styles.shell} ${styles.playing}` : styles.shell}>
-      <a className={styles.skip} href="#content">
+      {/* biome-ignore lint/a11y/useValidAnchor: it does lead to a place on the page */}
+      <a className={styles.skip} href="#content" onClick={skip}>
         Skip to content
       </a>
       <header className={styles.bar}>

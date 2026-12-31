@@ -98,6 +98,21 @@ describe('playing a puzzle', () => {
     expect(screen.getByRole('button', { name: 'c, not in word' })).toBeTruthy()
   })
 
+  it('tells the result of a guess at once when the next one follows quickly', async () => {
+    await open('/play/past/22')
+    await ready()
+    vi.useFakeTimers()
+    guess('crane')
+    act(() => vi.advanceTimersByTime(900))
+    guess('slate')
+    // The row stops turning now, so its keys and its words must not wait any longer.
+    expect(screen.getByText(/^Guess 1: C not in word/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'c, not in word' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^s, / })).toBeNull()
+    act(() => vi.advanceTimersByTime(1200))
+    expect(screen.getByText(/^Guess 2: S not in word/)).toBeTruthy()
+  })
+
   it('refuses short and unknown words without using a guess', async () => {
     await open('/play/past/30')
     await ready()

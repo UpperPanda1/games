@@ -65,7 +65,7 @@
 }
 
 :root[data-keyboard="large"] {
-  --key-extra: 12px;
+  --key-extra: 8px;
 }
 
 :root[data-contrast="high"] {

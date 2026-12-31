@@ -32,8 +32,9 @@ export function useGuessEntry({ count, open, lost = false, submit }: Options) {
     setSent(null)
     setNotice('')
     setRefusals(0)
-    // A board that jumped by more than one, or got shorter, was replaced and needs no show.
-    if (count !== lastCount + 1) setShown(count)
+    // One more guess turns over, and a row that was still turning is done at once. A board that
+    // jumped by more than one, or got shorter, was replaced and needs no show.
+    setShown(count === lastCount + 1 ? lastCount : count)
   }
 
   const giveBack = () => {

@@ -196,6 +196,18 @@ describe('the way back from the settings', () => {
     router.dispose()
   })
 
+  it('is not lost by skipping to the content', async () => {
+    const router = await openInBrowser('/play/past/100')
+    fireEvent.click(await screen.findByRole('link', { name: 'Settings' }))
+    const skip = await screen.findByRole('link', { name: 'Skip to content' })
+    // The browser itself would jump to #content, a new entry that the router knows nothing about.
+    expect(fireEvent.click(skip)).toBe(false)
+    expect(document.activeElement?.id).toBe('content')
+    await goBack()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/play/past/100'))
+    router.dispose()
+  })
+
   it('leads to the archive when the page was opened directly', async () => {
     const router = await openInBrowser('/settings')
     // A second click on the same link replaces the entry and leaves nothing to go back to.

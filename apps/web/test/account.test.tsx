@@ -364,7 +364,7 @@ describe('the way to the account', () => {
   it('shows after a few finished games, to guests only', async () => {
     for (const no of [1, 2, 3]) saveGame(no, { guesses: ['zebra'], hard: false, finishedAt: no })
     open('/play/past/3')
-    expect(await screen.findByRole('link', { name: /^Sign in to have your games/ })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: /^Sign in to sync your games/ })).toBeTruthy()
   })
 })
 

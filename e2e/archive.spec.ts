@@ -65,7 +65,32 @@ test('board and keyboard use the window, whatever its size', async ({ page }, in
       const now = await checkFit(page)
       expect(now.tile).toBeGreaterThan(before.tile)
       expect(now.key).toBeGreaterThan(before.key)
+      // The first size waits here for the last tile, so that the pictures show the whole word.
+      await expect(page.getByRole('button', { name: 'c, not in word' })).toBeVisible()
       await page.screenshot({ path: `test-results/screens/game-${width}x${height}.png` })
+    })
+  }
+})
+
+test('the result fits in the place of the keyboard', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'Sets the sizes itself')
+  await page.goto('/')
+  const answers = await answersFrom(page)
+  // From three finished games on, there is one more link below the result.
+  await page.evaluate((words) => {
+    for (let no = 1060; no < 1063; no++) {
+      localStorage.setItem(`game:past:${no}`, JSON.stringify({ g: words[no], h: 0, at: no }))
+    }
+  }, answers)
+  await page.goto('/play/past/1062')
+  await expect(page.getByRole('link', { name: 'Sign in to sync your games' })).toBeVisible()
+  for (const { width, height } of WINDOWS) {
+    await test.step(`${width} by ${height}`, async () => {
+      await page.setViewportSize({ width, height })
+      const extra = await page.evaluate(
+        () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+      )
+      expect(extra, 'scrolling down').toBe(0)
     })
   }
 })
@@ -78,16 +103,20 @@ test('a message lies between board and keyboard and hides no letter', async ({ p
   await expect(message).toBeVisible()
   await checkFit(page)
   await checkScreen(page, info, 'game-message')
-  // The key below the message still takes a tap.
+  // The top edge of this key lies under the message, and still takes a click.
   await page.keyboard.press('Backspace')
-  await expect(message).toBeHidden()
+  await expect(message).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Not enough letters')).toBeVisible()
+  await page.getByRole('button', { name: 't', exact: true }).click({ position: { x: 10, y: 3 } })
+  await expect(page.getByRole('img', { name: 'Typed: Z Z Z Z T' })).toBeVisible()
 })
 
 test('previous, random and next lead from puzzle to puzzle', async ({ page }, info) => {
   await openPuzzle(page, 1062)
   await page.getByRole('link', { name: 'Next puzzle, #1063' }).click()
   await expect(page.getByRole('heading', { name: '#1063' })).toBeVisible()
-  // The click must not leave the focus on the link, or Enter would open the next puzzle.
+  // Letters and Enter go to the new puzzle, not to the link that was clicked.
   await guess(page, 'stare')
   await expect(page.getByRole('heading', { name: '#1063' })).toBeVisible()
   await page.getByRole('link', { name: 'Previous puzzle, #1062' }).click()

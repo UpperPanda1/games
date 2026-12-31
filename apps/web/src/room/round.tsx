@@ -126,8 +126,8 @@ function OwnBoard({ view, board, round, lost, send, notice }: OwnProps) {
     showRefusal()
   }, [notice.count])
 
-  const last = guesses.at(-1)
-  const lastMarks = marks.at(-1)
+  const last = guesses[entry.shown - 1]
+  const lastMarks = marks[entry.shown - 1]
   const waiting = view.others.some((other) => !other.done)
   const solved = lastMarks?.every((mark) => mark === 'right') ?? false
 
@@ -145,10 +145,7 @@ function OwnBoard({ view, board, round, lost, send, notice }: OwnProps) {
           {entry.notice}
         </p>
         <p className="sr-only" aria-live="polite">
-          {settled &&
-            last &&
-            lastMarks &&
-            `Guess ${guesses.length}: ${spokenGuess(last, lastMarks)}`}
+          {last && lastMarks && `Guess ${entry.shown}: ${spokenGuess(last, lastMarks)}`}
         </p>
       </div>
       {board.done && settled ? (
