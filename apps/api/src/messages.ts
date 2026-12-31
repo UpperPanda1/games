@@ -14,6 +14,26 @@ export const roomConfig = z.object({
   hard: z.boolean(),
 }) satisfies z.ZodType<RoomConfig>
 
+export const report = z.object({
+  page: z.string().max(200),
+  text: z.string().trim().min(1).max(1000),
+})
+
+const answer = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z]{5}$/)
+
+export const puzzleEntry = z.object({
+  no: z.int().min(0),
+  answer,
+  again: answer,
+  confirm: z.boolean().default(false),
+})
+
+export const packSwitch = z.object({ enabled: z.boolean() })
+
 const playerName = z
   .string()
   .max(200)

@@ -29,6 +29,11 @@ export function openCount(now: number): number {
   return Math.max(0, Math.floor((now - FIRST_DAY - OPENS_AFTER) / DAY_MS) + 1)
 }
 
+/** How many past puzzles have at least begun somewhere on Earth, which is first at UTC+14. */
+export function begunCount(now: number): number {
+  return openCount(now + OPENS_AFTER + (14 / 24) * DAY_MS)
+}
+
 /**
  * Puzzles meant by what someone typed: a number, a date or "yesterday".
  * Two results mean that day and month could be read either way.

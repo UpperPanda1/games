@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { createWordList, dayOf } from '../packages/core/src/index.ts'
+import { createWordList, dayOf, OLDER_ANSWERS } from '../packages/core/src/index.ts'
 import { readPuzzles } from './scripts/puzzles.ts'
 
 const text = (name: string) => readFileSync(new URL(`words/${name}.txt`, import.meta.url), 'utf8')
@@ -35,6 +35,11 @@ describe('puzzles.csv', () => {
     const seen = new Set<string>()
     const firstRepeat = puzzles.find((p) => seen.size === seen.add(p.answer).size)
     expect(firstRepeat?.no).toBe(1689)
+  })
+
+  it('agrees with the note that players see on two-answer days', () => {
+    const older = puzzles.flatMap(({ no, older }) => (older ? [[no, older]] : []))
+    expect([...OLDER_ANSWERS]).toEqual(older)
   })
 
   it('has only answers that the game accepts', () => {

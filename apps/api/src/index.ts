@@ -1,22 +1,14 @@
 import { encodePack, isRoomCode, newRoomCode } from '@games/core'
-import { type Context, Hono } from 'hono'
-import { bodyLimit } from 'hono/body-limit'
-import type { ContentfulStatusCode } from 'hono/utils/http-status'
-import type { AppEnv } from './env.ts'
-import { roomConfig } from './messages.ts'
+import { Hono } from 'hono'
+import { addReport, admin } from './admin.ts'
+import { type App, addressOf, fail, fromThisSite, readJson, smallBody } from './http.ts'
+import { report, roomConfig } from './messages.ts'
 import { readPack } from './packs.ts'
 import { randomBelow } from './random.ts'
 
 export { Room } from './room.ts'
 
-type App = { Bindings: AppEnv }
-
 const app = new Hono<App>().basePath('/api')
-
-function fail(c: Context, status: ContentfulStatusCode, code: string, message: string) {
-  c.header('cache-control', 'no-store')
-  return c.json({ error: { code, message } }, status)
-}
 
 app.notFound((c) => fail(c, 404, 'not_found', 'Not found'))
 app.onError((error, c) => {
@@ -24,8 +16,7 @@ app.onError((error, c) => {
   return fail(c, 500, 'server_error', 'Something went wrong')
 })
 
-/** Browsers send Origin with every write and socket, so another website cannot act for a player. */
-const fromThisSite = (c: Context) => c.req.header('origin') === new URL(c.req.url).origin
+app.route('/admin', admin)
 
 app.get('/packs/:pack', async (c) => {
   const pack = await readPack(c.env.DB, c.req.param('pack'), Date.now())
@@ -38,26 +29,33 @@ app.get('/packs/:pack', async (c) => {
   return c.text(encodePack([pack.answers]))
 })
 
-app.post(
-  '/rooms',
-  bodyLimit({ maxSize: 1000, onError: (c) => fail(c, 413, 'too_large', 'Too much data') }),
-  async (c) => {
-    const config = roomConfig.safeParse(await c.req.json().catch(() => null))
-    if (!config.success) return fail(c, 400, 'bad_request', 'These room settings do not work')
-    if (!fromThisSite(c)) return fail(c, 403, 'wrong_origin', 'Not allowed from another site')
-    const address = c.req.header('cf-connecting-ip') ?? 'unknown'
-    const { success } = await c.env.NEW_ROOMS.limit({ key: address })
-    if (!success) return fail(c, 429, 'slow_down', 'Too many new rooms. Try again in a minute')
+app.post('/reports', smallBody, async (c) => {
+  const body = report.safeParse(await readJson(c))
+  if (!body.success) return fail(c, 400, 'bad_request', 'Write a few words, up to 1,000 letters')
+  if (!fromThisSite(c)) return fail(c, 403, 'wrong_origin', 'Not allowed from another site')
+  const { success } = await c.env.REPORTS.limit({ key: addressOf(c) })
+  if (!success) return fail(c, 429, 'slow_down', 'Too many messages. Try again in a minute')
+  if (!(await addReport(c.env.DB, body.data, Date.now()))) {
+    return fail(c, 503, 'full', 'Too many messages are waiting. Try again another day')
+  }
+  return c.json({ sent: true }, 201)
+})
 
-    // With 887 million codes a second try is rare, and a third means something else is wrong.
-    for (let i = 0; i < 3; i++) {
-      const code = newRoomCode(randomBelow)
-      const room = c.env.ROOMS.get(c.env.ROOMS.idFromName(code))
-      if (await room.create(config.data)) return c.json({ code }, 201)
-    }
-    throw new Error('No free room code')
-  },
-)
+app.post('/rooms', smallBody, async (c) => {
+  const config = roomConfig.safeParse(await readJson(c))
+  if (!config.success) return fail(c, 400, 'bad_request', 'These room settings do not work')
+  if (!fromThisSite(c)) return fail(c, 403, 'wrong_origin', 'Not allowed from another site')
+  const { success } = await c.env.NEW_ROOMS.limit({ key: addressOf(c) })
+  if (!success) return fail(c, 429, 'slow_down', 'Too many new rooms. Try again in a minute')
+
+  // With 887 million codes a second try is rare, and a third means something else is wrong.
+  for (let i = 0; i < 3; i++) {
+    const code = newRoomCode(randomBelow)
+    const room = c.env.ROOMS.get(c.env.ROOMS.idFromName(code))
+    if (await room.create(config.data)) return c.json({ code }, 201)
+  }
+  throw new Error('No free room code')
+})
 
 app.get('/rooms/:code/socket', (c) => {
   const code = c.req.param('code').toUpperCase()

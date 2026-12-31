@@ -31,7 +31,8 @@ export function checkGuess(
 ): GuessProblem | null {
   if (statusOf(game.guesses, game.answer) !== 'playing') return { kind: 'over' }
   if (!/^[a-z]{5}$/.test(word)) return { kind: 'short' }
-  if (!words.has(word)) return { kind: 'unknown' }
+  // New answers can be missing from the list, and the answer must never be refused.
+  if (word !== game.answer && !words.has(word)) return { kind: 'unknown' }
   return game.hard ? checkHints(word, game) : null
 }
 

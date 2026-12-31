@@ -8,7 +8,12 @@ export default defineProject({
   plugins: [
     cloudflareTest(async () => ({
       wrangler: { configPath: path('wrangler.jsonc') },
-      miniflare: { bindings: { MIGRATIONS: await readD1Migrations(path('migrations')) } },
+      miniflare: {
+        bindings: {
+          MIGRATIONS: await readD1Migrations(path('migrations')),
+          ADMIN_KEY: 'a-key-that-only-tests-use',
+        },
+      },
     })),
   ],
   test: { name: 'api', setupFiles: ['test/setup.ts'] },

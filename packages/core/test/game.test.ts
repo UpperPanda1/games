@@ -25,6 +25,10 @@ describe('checkGuess', () => {
     expect(checkGuess('zzzzz', game([]), words)).toEqual({ kind: 'unknown' })
   })
 
+  it('always accepts the answer, even one that the list does not know', () => {
+    expect(checkGuess('zzebu', game([], false, 'zzebu'), words)).toBeNull()
+  })
+
   it('refuses a guess after the end', () => {
     expect(checkGuess('slate', game(['crane']), words)).toEqual({ kind: 'over' })
   })
