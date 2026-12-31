@@ -39,7 +39,7 @@ async function open(path: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
-  return router
+  return { router, client }
 }
 
 const type = (word: string) => {
@@ -123,8 +123,45 @@ describe('playing a puzzle', () => {
     expect(screen.getByText(/^Hard mode: /)).toBeTruthy()
   })
 
+  it('does not take the focus when hard mode is switched with a click', async () => {
+    await open('/play/past/61')
+    await ready()
+    const hard = screen.getByRole('button', { name: /^Hard mode/ })
+    expect(fireEvent.pointerDown(hard)).toBe(false)
+  })
+
+  it('shakes for a refused word only, not for the good one after it', async () => {
+    await open('/play/past/62')
+    await ready()
+    guess('qqqqq')
+    expect(document.querySelectorAll('.shake')).toHaveLength(1)
+    for (let i = 0; i < 5; i++) fireEvent.keyDown(window, { key: 'Backspace' })
+    guess('crane')
+    expect(document.querySelectorAll('.shake')).toHaveLength(0)
+  })
+
+  it('goes on when a refresh of the puzzles fails, unless they were switched off', async () => {
+    const { client } = await open('/play/past/63')
+    await ready()
+    const refresh = () =>
+      act(async () => {
+        await client.refetchQueries({ queryKey: ['pack', 'past'] })
+        // The library tells the screen in a later task.
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+    respond = () => Response.json({}, { status: 500 })
+    await refresh()
+    expect(client.getQueryState(['pack', 'past'])?.status).toBe('error')
+    expect(screen.getByRole('group', { name: 'Keyboard' })).toBeTruthy()
+
+    const off = { error: { code: 'pack_off', message: 'These puzzles are not available' } }
+    respond = () => Response.json(off, { status: 404 })
+    await refresh()
+    expect(await screen.findByText('These puzzles are not available.')).toBeTruthy()
+  })
+
   it('opens the next puzzle with an empty board', async () => {
-    const router = await open('/play/past/70')
+    const { router } = await open('/play/past/70')
     await ready()
     guess('zebra')
     fireEvent.click(await screen.findByRole('link', { name: 'Next: #71' }))
@@ -169,7 +206,7 @@ describe('the archive', () => {
   })
 
   it('moves by day and month with the keys, across years', async () => {
-    const router = await open('/?m=2022-01')
+    const { router } = await open('/?m=2022-01')
     const day = async (no: number) =>
       (await screen.findByRole('link', { name: new RegExp(`number ${no},`) })) as HTMLElement
     const first = await day(196) // January 1, 2022
@@ -180,11 +217,12 @@ describe('the archive', () => {
     expect(router.state.location.search).toBe('?m=2021-12')
     expect(document.activeElement).toBe(await day(172)) // December 8, 2021
     fireEvent.keyDown(await day(172), { key: 'Home' })
+    expect(fireEvent.keyDown(await day(172), { key: 'ArrowLeft', altKey: true })).toBe(true)
     expect(document.activeElement).toBe(await day(172))
   })
 
   it('opens a puzzle by date, and asks when a date can mean two days', async () => {
-    const router = await open('/')
+    const { router } = await open('/')
     const box = await screen.findByRole('textbox', { name: 'Puzzle number or date' })
     const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Open' }))
     fireEvent.keyDown(window, { key: '/' })

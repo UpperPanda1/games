@@ -180,6 +180,44 @@ describe('opening a room', () => {
   })
 })
 
+describe('a crowded or noisy room', () => {
+  it('makes way for a player when silent connections fill it', async () => {
+    const code = await newRoom()
+    const ana = await tab(code, 'Ana')
+    await ana.view('lobby')
+    for (let i = 0; i < 40; i++) {
+      const silent = await request(`/api/rooms/${code}/socket`, {
+        headers: { upgrade: 'websocket' },
+      })
+      silent.webSocket?.accept()
+    }
+    const ben = await tab(code, 'Ben')
+    expect((await ben.view('lobby')).players.map((p) => p.name)).toEqual(['Ana', 'Ben'])
+  })
+
+  it('neither stores nor announces a guess sent again', async () => {
+    const { ana, ben } = await startedRoom()
+    ana.send({ type: 'guess', round: 0, index: 0, word: 'crane' })
+    await ben.until((m) => (m.type === 'view' && m.others[0]?.count === 1 ? true : undefined))
+    const [mine, theirs] = [ana.got.length, ben.got.length]
+    ana.send({ type: 'guess', round: 0, index: 0, word: 'crane' })
+    expect((await ana.view('playing', mine)).board?.guesses).toEqual(['crane'])
+    // Ben's own refusal comes after anything the room had sent him before it.
+    ben.send({ type: 'next' })
+    await ben.until((m) => (m.type === 'refused' ? true : undefined), theirs)
+    expect(ben.got).toHaveLength(theirs + 1)
+  })
+
+  it('cuts off a flood of messages, and the player can come back', async () => {
+    const { code, ana, ben } = await startedRoom()
+    for (let i = 0; i < 50; i++) ana.send({ type: 'guess', round: 0, index: 0, word: 'crane' })
+    await ben.until((m) => (m.type === 'view' && !m.players[0]?.here ? true : undefined))
+    expect(ana.got.length).toBeLessThan(40)
+    const back = await tab(code, 'Ana', ana.token)
+    expect((await back.view('playing')).board?.guesses).toEqual(['crane'])
+  })
+})
+
 describe('a live game', () => {
   it('plays a full round between two people', async () => {
     const { ana, ben, answer } = await startedRoom()

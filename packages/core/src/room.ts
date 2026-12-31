@@ -150,12 +150,15 @@ function join(
   now: number,
 ): RoomProblem | null {
   const known = state.players.find((player) => player.token === token)
+  // During a game an away player keeps the seat. Before and after one it is free for others.
+  const inGame = state.phase.name !== 'lobby' && state.phase.name !== 'results'
+  const taken = state.players.filter((p) => p !== known && (inGame || !isAway(p, now)))
+  if (taken.length >= MAX_PLAYERS) return { kind: 'full' }
   if (known) {
     if (known.goneAt !== null) known.connectedAt = now
     known.goneAt = null
     if (known.seat === state.owner) state.host = known.seat
   } else {
-    if (state.players.length >= MAX_PLAYERS) return { kind: 'full' }
     const seat = state.nextSeat++
     state.players.push({
       seat,
@@ -208,7 +211,9 @@ function start(
 ): RoomProblem | null {
   const ready = state.phase.name === 'lobby' || state.phase.name === 'results'
   if (!ready || seat !== state.host || connected(state).length < MIN_PLAYERS) return NOT_NOW
-  state.players = connected(state)
+  // Someone whose connection dropped a moment ago is still part of the game.
+  state.players = state.players.filter((player) => !isAway(player, now))
+  if (!state.players.some((player) => player.seat === state.owner)) state.owner = state.host
   for (const player of state.players) player.from = 0
   state.words = words
   state.used.push(...words.map((word) => word.answer))
@@ -298,11 +303,11 @@ function afterReveal(state: RoomState, round: number, now: number): void {
   else startRound(state, round + 1, now)
 }
 
-/** At least one person has to be here, or an empty room would race through its rounds. */
+/** Someone has to be connected, or an empty room would race through its rounds. */
 function everyoneDone(state: RoomState, round: number, now: number): boolean {
   const boards = state.boards[round] ?? {}
   const present = state.players.filter((p) => boards[p.seat] && !isAway(p, now))
-  return present.length > 0 && present.every((player) => boards[player.seat]?.left !== null)
+  return state.emptyAt === null && present.every((player) => boards[player.seat]?.left !== null)
 }
 
 /** Returns true when the role moved. The first host keeps the claim to it and gets it on return. */

@@ -14,7 +14,7 @@ import { Problem } from '../app/problem.tsx'
 import { longDate } from '../lib/dates.ts'
 import { nextUnplayed, saveGame, useGames } from '../lib/games.ts'
 import { problemText } from '../lib/problem-text.ts'
-import { usePack, useWords } from '../lib/queries.ts'
+import { cannotPlay, usePack, useWords } from '../lib/queries.ts'
 import { changeSettings, useSettings } from '../lib/settings.ts'
 import { Board, spokenGuess } from '../ui/board.tsx'
 import controls from '../ui/controls.module.css'
@@ -28,7 +28,7 @@ export function Play() {
   const pack = usePack()
   const words = useWords()
 
-  if (pack.isError || words.isError) {
+  if (cannotPlay(pack) || words.isError) {
     const retry = () => {
       pack.refetch()
       words.refetch()
@@ -39,7 +39,7 @@ export function Play() {
       </Problem>
     )
   }
-  if (pack.isPending) return <main className={styles.page} aria-busy="true" />
+  if (!pack.data) return <main className={styles.page} aria-busy="true" />
 
   const no = /^\d{1,5}$/.test(text) ? Number(text) : -1
   const answer = answerAt(pack.data, no)
@@ -116,6 +116,8 @@ function Puzzle({ no, answer, pack, words }: Props) {
             className={styles.hard}
             aria-pressed={hard}
             disabled={guesses.length > 0}
+            // Keeps the focus off the button, or the next Enter would switch it back.
+            onPointerDown={(event) => event.preventDefault()}
             title={guesses.length > 0 ? 'This can only change before the first guess' : undefined}
             onClick={() => changeSettings({ hard: !hard })}
           >

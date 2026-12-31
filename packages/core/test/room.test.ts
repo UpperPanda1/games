@@ -112,6 +112,24 @@ describe('lobby', () => {
     expect(sim.state.host).toBe(sim.seat('Ben'))
   })
 
+  it('starts with someone whose connection dropped a moment ago', () => {
+    const sim = room(['Ana', 'Ben', 'Cleo'])
+    sim.drop('Ben')
+    sim.wait(5 * SEC)
+    sim.start()
+    sim.wait(5 * SEC)
+    sim.join('Ben')
+    expect(sim.view('Ben').board).toMatchObject({ guesses: [] })
+  })
+
+  it('leaves out someone who has left, and lets the host role settle', () => {
+    const sim = room(['Ana', 'Ben', 'Cleo'])
+    sim.send({ type: 'leave', seat: sim.seat('Ana') })
+    expect(sim.start('Ben')).toBeNull()
+    expect(sim.state.players.map((p) => p.name)).toEqual(['Ben', 'Cleo'])
+    expect(sim.state.owner).toBe(sim.seat('Ben'))
+  })
+
   it('gives a seat back to a returning player', () => {
     const sim = room()
     sim.drop('Ben')
@@ -217,6 +235,17 @@ describe('coming and going', () => {
     expect(sim.view('Cleo').board).toMatchObject({ guesses: [], done: false })
   })
 
+  it('does not keep watchers waiting when all players of the round are gone', () => {
+    const sim = playing()
+    sim.join('Cleo')
+    sim.join('Dev')
+    sim.send({ type: 'leave', seat: sim.seat('Ana') })
+    sim.send({ type: 'leave', seat: sim.seat('Ben') })
+    expect(sim.state.phase.name).toBe('reveal')
+    sim.wait(10 * SEC)
+    expect(sim.view('Cleo').board).toMatchObject({ guesses: [] })
+  })
+
   it('hands the host role over after 30 seconds and back on return', () => {
     const sim = playing(['Ana', 'Ben', 'Cleo'])
     sim.drop('Ana')
@@ -304,6 +333,19 @@ describe('results', () => {
       ],
     })
     expect(sim.state.used).toHaveLength(6)
+  })
+
+  it('has room for new people when others have left, but never for more than eight', () => {
+    const names = ['1', '2', '3', '4', '5', '6', '7', '8']
+    const sim = playing(names)
+    for (let i = 0; i < 3; i++) sim.wait(190 * SEC)
+    expect(sim.state.phase.name).toBe('results')
+    expect(sim.join('9')).toEqual({ kind: 'full' })
+    sim.send({ type: 'leave', seat: sim.seat('8') })
+    expect(sim.join('9')).toBeNull()
+    expect(sim.join('8')).toEqual({ kind: 'full' })
+    sim.start('1')
+    expect(sim.state.players).toHaveLength(8)
   })
 
   it('lets the host skip the wait after a round', () => {

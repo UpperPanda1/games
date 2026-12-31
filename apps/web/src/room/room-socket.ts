@@ -14,6 +14,8 @@ interface Handlers {
 const WAITS = [500, 1000, 2000, 4000, 8000]
 const PING_EVERY = 20_000
 const PONG_WITHIN = 10_000
+/** After a pause the connection is often dead, and the round is still running. */
+const PONG_WITHIN_ON_RETURN = 3000
 
 /**
  * A connection to one room that keeps coming back until the room ends it or `close` is called.
@@ -31,6 +33,7 @@ export function openRoom(
   let retry: ReturnType<typeof setTimeout> | undefined
   let beat: ReturnType<typeof setInterval> | undefined
   let silence: ReturnType<typeof setTimeout> | undefined
+  let check: (within: number) => void = () => {}
 
   const setState = (next: 'open' | 'lost') => {
     if (state !== next) on.state(next)
@@ -52,10 +55,12 @@ export function openRoom(
     mine.addEventListener('open', () => {
       mine.send(JSON.stringify({ type: 'hello', v: ROOM_PROTOCOL, ...who }))
       setState('open')
-      beat = setInterval(() => {
+      check = (within) => {
+        clearTimeout(silence)
         mine.send('ping')
-        silence = setTimeout(lost, PONG_WITHIN)
-      }, PING_EVERY)
+        silence = setTimeout(lost, within)
+      }
+      beat = setInterval(() => check(PONG_WITHIN), PING_EVERY)
     })
     mine.addEventListener('message', ({ data }) => {
       clearTimeout(silence)
@@ -77,9 +82,11 @@ export function openRoom(
     mine.addEventListener('close', lost)
   }
 
-  /** The network or the tab is back, so do not sit out the rest of a long wait. */
+  /** The network or the tab is back: do not sit out a long wait, or trust an old connection. */
   const hurry = () => {
-    if (retry !== undefined && document.visibilityState === 'visible') connect()
+    if (document.visibilityState !== 'visible') return
+    if (retry !== undefined) connect()
+    else if (socket.readyState === WebSocket.OPEN) check(PONG_WITHIN_ON_RETURN)
   }
 
   const stop = () => {

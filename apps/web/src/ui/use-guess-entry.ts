@@ -31,6 +31,7 @@ export function useGuessEntry({ count, open, lost = false, submit }: Options) {
     if (sent === null) setTyped('')
     setSent(null)
     setNotice('')
+    setRefusals(0)
     // A board that jumped by more than one, or got shorter, was replaced and needs no show.
     if (count !== lastCount + 1) setShown(count)
   }

@@ -32,6 +32,15 @@ export function usePack() {
   })
 }
 
+/**
+ * Whether a screen cannot go on. A failed refresh is no reason to stop a running game,
+ * unless the server says that the puzzles were withdrawn.
+ */
+export function cannotPlay(pack: ReturnType<typeof usePack>): boolean {
+  const withdrawn = pack.error instanceof RequestError && pack.error.status === 404
+  return withdrawn || (pack.isError && pack.data === undefined)
+}
+
 /** Loaded apart from the page, because the calendar does not need 50 KB of words. */
 export function useWords() {
   return useQuery<WordList>({

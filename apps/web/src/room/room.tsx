@@ -1,5 +1,5 @@
 import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css'
-import type { RoomEnd } from '@games/core'
+import { isRoomCode, type RoomEnd, type RoomPhase } from '@games/core'
 import { type FormEvent, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Problem } from '../app/problem.tsx'
@@ -21,6 +21,7 @@ export function RoomPage() {
   const [name, setName] = useState(savedName)
   const [typed, setTyped] = useState('')
 
+  if (!isRoomCode(code)) return <Ended reason="gone" />
   if (name) return <LiveRoomPage key={code} code={code} name={name} />
 
   const submit = (event: FormEvent) => {
@@ -61,23 +62,33 @@ const ENDINGS: Record<RoomEnd, { title: string; text: string }> = {
   left: { title: 'You left the room', text: 'The link brings you back while the room is open.' },
 }
 
+function Ended({ reason }: { reason: RoomEnd }) {
+  const { title, text } = ENDINGS[reason]
+  const canReturn = reason === 'elsewhere' || reason === 'old'
+  return (
+    <Problem title={title} {...(canReturn && { retry: () => window.location.reload() })}>
+      {text}
+    </Problem>
+  )
+}
+
+/** One moment of the game. A message belongs to the moment it was sent in. */
+function stageOf(phase: RoomPhase | undefined): string {
+  return phase ? `${phase.name} ${'round' in phase ? phase.round : ''}` : ''
+}
+
 function LiveRoomPage({ code, name }: { code: string; name: string }) {
   const navigate = useNavigate()
-  const [notice, setNotice] = useState({ text: '', count: 0 })
-  const room = useRoom(code, name, (problem) =>
-    setNotice((now) => ({ text: problemText(problem), count: now.count + 1 })),
-  )
+  const [notice, setNotice] = useState({ text: '', count: 0, stage: '' })
+  const room = useRoom(code, name, (problem) => {
+    // Only a second click on a button that already worked gets this answer.
+    if (problem.kind === 'not-now') return
+    const stage = stageOf(room.view?.phase)
+    setNotice((now) => ({ text: problemText(problem), count: now.count + 1, stage }))
+  })
   const { view, offset, lost, ended, send } = room
 
-  if (ended && ended !== 'left') {
-    const { title, text } = ENDINGS[ended]
-    const canReturn = ended === 'elsewhere' || ended === 'old'
-    return (
-      <Problem title={title} {...(canReturn && { retry: () => window.location.reload() })}>
-        {text}
-      </Problem>
-    )
-  }
+  if (ended && ended !== 'left') return <Ended reason={ended} />
   if (!view) {
     return (
       <main className={styles.wait}>
@@ -136,7 +147,7 @@ function LiveRoomPage({ code, name }: { code: string; name: string }) {
       {phase.name === 'results' && <Results view={view} cutShort={phase.cutShort} send={send} />}
       {phase.name !== 'playing' && (
         <p className={styles.notice} role="status">
-          {notice.text}
+          {notice.stage === stageOf(phase) && notice.text}
         </p>
       )}
     </main>

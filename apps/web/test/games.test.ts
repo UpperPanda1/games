@@ -1,5 +1,6 @@
+import { renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { loadGames, nextUnplayed, saveGame } from '../src/lib/games.ts'
+import { loadGames, nextUnplayed, saveGame, useGames } from '../src/lib/games.ts'
 
 const finished = (at: number) => ({ guesses: ['crane'], hard: false, finishedAt: at })
 
@@ -22,6 +23,19 @@ describe('saved games', () => {
     localStorage.setItem('other', 'text')
     saveGame(3, finished(1))
     expect([...loadGames().keys()]).toEqual([3])
+  })
+
+  it('notice a game finished in another tab, even with no calendar on screen', () => {
+    saveGame(5, { guesses: ['slate'], hard: false, finishedAt: null })
+    // What another tab does: it writes the key, and this tab gets an event.
+    localStorage.setItem('game:past:5', '{"g":"slate,crane","h":0,"at":9}')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'game:past:5' }))
+    const { result } = renderHook(() => useGames())
+    expect(result.current.get(5)).toEqual({
+      guesses: ['slate', 'crane'],
+      hard: false,
+      finishedAt: 9,
+    })
   })
 
   it('reports when the browser cannot save', () => {

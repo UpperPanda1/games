@@ -61,18 +61,16 @@ export function saveGame(no: number, game: SavedGame): boolean {
 }
 
 function subscribe(listener: () => void) {
-  if (listeners.size === 0) window.addEventListener('storage', reload)
   listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-    if (listeners.size === 0) window.removeEventListener('storage', reload)
-  }
+  return () => listeners.delete(listener)
 }
 
-/** Another tab saved something. A null key means that all storage was cleared. */
-function reload(event: StorageEvent) {
-  if (event.key === null || event.key.startsWith(PREFIX)) publish(loadGames())
-}
+// Another tab saved something. A null key means that all storage was cleared.
+// This listens all the time, not only while a screen shows games: a stale copy would
+// otherwise overwrite a game that was finished in the other tab.
+window.addEventListener('storage', ({ key }) => {
+  if (key === null || key.startsWith(PREFIX)) publish(loadGames())
+})
 
 function snapshot(): Games {
   games ??= loadGames()

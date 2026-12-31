@@ -126,6 +126,14 @@ describe('openRoom', () => {
     expect(FakeSocket.all).toHaveLength(2)
   })
 
+  it('checks an open connection at once when the tab comes back', () => {
+    FakeSocket.last.open()
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(FakeSocket.last.sent.at(-1)).toBe('ping')
+    vi.advanceTimersByTime(3000)
+    expect(states.at(-1)).toBe('lost')
+  })
+
   it('stops for good when closed', () => {
     FakeSocket.last.open()
     connection.close()

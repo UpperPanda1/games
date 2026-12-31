@@ -46,7 +46,7 @@ export function Rooms() {
   const join = (event: FormEvent) => {
     event.preventDefault()
     // People paste the whole link as often as the code.
-    const typed = code.trim().replace(/\/+$/, '').split('/').at(-1) ?? ''
+    const typed = /([^/]+)\/*$/.exec(code.trim().replace(/[?#].*$/, ''))?.[1]
     if (typed) navigate(`/r/${encodeURIComponent(typed.toUpperCase())}`)
   }
 

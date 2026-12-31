@@ -1,11 +1,11 @@
-import { encodePack } from '@games/core'
+import { encodePack, isRoomCode, newRoomCode } from '@games/core'
 import { type Context, Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { AppEnv } from './env.ts'
 import { roomConfig } from './messages.ts'
 import { readPack } from './packs.ts'
-import { isRoomCode, newRoomCode } from './room-code.ts'
+import { randomBelow } from './random.ts'
 
 export { Room } from './room.ts'
 
@@ -51,7 +51,7 @@ app.post(
 
     // With 887 million codes a second try is rare, and a third means something else is wrong.
     for (let i = 0; i < 3; i++) {
-      const code = newRoomCode()
+      const code = newRoomCode(randomBelow)
       const room = c.env.ROOMS.get(c.env.ROOMS.idFromName(code))
       if (await room.create(config.data)) return c.json({ code }, 201)
     }

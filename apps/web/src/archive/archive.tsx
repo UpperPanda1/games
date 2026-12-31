@@ -3,7 +3,7 @@ import { type KeyboardEvent, type ReactNode, useRef } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Problem } from '../app/problem.tsx'
 import { type Games, nextUnplayed, useGames } from '../lib/games.ts'
-import { usePack } from '../lib/queries.ts'
+import { cannotPlay, usePack } from '../lib/queries.ts'
 import { SITE_NAME } from '../site.ts'
 import controls from '../ui/controls.module.css'
 import styles from './archive.module.css'
@@ -28,14 +28,14 @@ export function Archive() {
   const [params] = useSearchParams()
   const grid = useRef<HTMLDivElement>(null)
 
-  if (pack.isPending) return <main className={styles.page} aria-busy="true" />
-  if (pack.isError) {
+  if (cannotPlay(pack)) {
     return (
       <Problem title="The puzzles did not load" retry={() => pack.refetch()}>
-        {pack.error.message}.
+        {pack.error?.message}.
       </Problem>
     )
   }
+  if (!pack.data) return <main className={styles.page} aria-busy="true" />
 
   const { count } = pack.data
   if (count === 0) return <Problem title="There are no puzzles yet" retry={() => pack.refetch()} />
@@ -58,6 +58,7 @@ export function Archive() {
     grid.current?.querySelector<HTMLElement>(`[data-no="${no}"]`)?.focus()
   }
   const move = (event: KeyboardEvent) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const from = Number(event.target instanceof HTMLElement && event.target.dataset.no)
     if (!(event.target instanceof HTMLElement) || event.target.dataset.no === undefined) return
     const to = target(from, event.key, count)

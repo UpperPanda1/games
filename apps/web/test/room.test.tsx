@@ -113,6 +113,13 @@ describe('joining by link', () => {
     expect(localStorage.getItem('player-name')).toBe('Ana')
   })
 
+  it.each(['K7MPQ', 'K7MPQ0', 'IIIIII', 'K7MPQ2Z'])('knows that %s is no code', async (code) => {
+    localStorage.setItem('player-name', 'Ana')
+    await open(`/r/${code}`)
+    expect(await screen.findByRole('heading', { name: 'This room is closed' })).toBeTruthy()
+    expect(room.socket).toBeNull()
+  })
+
   it('cannot start alone', async () => {
     localStorage.setItem('player-name', 'Ana')
     await open('/r/K7MPQ2')
@@ -175,6 +182,17 @@ describe('a game', () => {
     guess('aahed')
     expect(await screen.findByText('Not in the word list')).toBeTruthy()
     expect(screen.getByRole('img', { name: 'Typed: A A H E D' })).toBeTruthy()
+  })
+
+  it('forgets a refusal when the game moves on', async () => {
+    await started()
+    guess('aahed')
+    await screen.findByText('Not in the word list')
+    room.due()
+    expect(screen.queryByText('Not in the word list')).toBeNull()
+    room.due()
+    expect(screen.queryByText('Not in the word list')).toBeNull()
+    expect(document.querySelectorAll('.shake')).toHaveLength(0)
   })
 
   it('takes the next letters while a guess is still on its way', async () => {
@@ -259,7 +277,7 @@ describe('the rooms page', () => {
     localStorage.setItem('player-name', 'Ana')
     const router = await open('/rooms')
     const box = await screen.findByLabelText('Have a code or a link?')
-    fireEvent.change(box, { target: { value: 'https://games.test/r/k7mpq2/' } })
+    fireEvent.change(box, { target: { value: 'https://games.test/r/k7mpq2/?ref=chat' } })
     fireEvent.click(screen.getByRole('button', { name: 'Join' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/r/K7MPQ2'))
   })

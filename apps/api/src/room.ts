@@ -22,6 +22,17 @@ import { acceptedWords, wordPool } from './room-words.ts'
 const STATE = 'state'
 /** Eight players, plus tabs that are being replaced or have not said hello yet. */
 const MAX_SOCKETS = 32
+/** Fast typing sends one guess every few seconds, so this only stops a script. */
+const MAX_MESSAGES_PER_SECOND = 10
+/** A tab pings every 20 seconds, or once a minute while hidden. */
+const SILENT_AFTER = 150_000
+
+/** What the runtime keeps with each connection while the room sleeps. */
+interface Attached {
+  seat: number | null
+  second: number
+  count: number
+}
 
 /**
  * One live room. This class only stores, sends and wakes up. The rules are in `core/room.ts`.
@@ -38,13 +49,17 @@ export class Room extends DurableObject<AppEnv> {
   async create(config: RoomConfig): Promise<boolean> {
     if (this.read()) return false
     const now = Date.now()
-    await this.save(createRoom(config, now), now)
+    await this.save(null, createRoom(config, now), now)
     return true
   }
 
   override async fetch(): Promise<Response> {
-    if (this.ctx.getWebSockets().length >= MAX_SOCKETS) {
-      return new Response('Too many connections', { status: 429 })
+    const open = this.ctx.getWebSockets()
+    if (open.length >= MAX_SOCKETS) {
+      // Someone with a seat must always get back in, so a connection without one makes way.
+      const idle = open.find((socket) => seatOf(socket) === null)
+      if (!idle) return new Response('Too many connections', { status: 429 })
+      idle.close(1013, 'crowded')
     }
     const { 0: client, 1: server } = new WebSocketPair()
     this.ctx.acceptWebSocket(server)
@@ -52,6 +67,7 @@ export class Room extends DurableObject<AppEnv> {
   }
 
   override async webSocketMessage(socket: WebSocket, frame: string | ArrayBuffer): Promise<void> {
+    if (isFlood(socket)) return socket.close(1008, 'too fast')
     const message = readMessage(frame)
     if (!message) return
     if (message.type === 'hello') return this.welcome(socket, message)
@@ -83,7 +99,20 @@ export class Room extends DurableObject<AppEnv> {
   }
 
   override async alarm(): Promise<void> {
+    await this.dropSilent()
     await this.apply({ type: 'tick' })
+  }
+
+  /** Marks players as gone whose phone vanished without closing the connection. */
+  private async dropSilent(): Promise<void> {
+    for (const socket of this.ctx.getWebSockets()) {
+      const seat = seatOf(socket)
+      const heard = this.ctx.getWebSocketAutoResponseTimestamp(socket)
+      if (seat === null || !heard || Date.now() - heard.getTime() < SILENT_AFTER) continue
+      detach(socket)
+      socket.close(1001, 'silent')
+      await this.apply({ type: 'drop', seat })
+    }
   }
 
   private async welcome(
@@ -103,9 +132,10 @@ export class Room extends DurableObject<AppEnv> {
       for (const other of this.ctx.getWebSockets()) {
         if (other !== socket && seatOf(other) === seat) end(other, 'elsewhere')
       }
-      socket.serializeAttachment({ seat })
+      attach(socket, { ...attached(socket), seat })
     }
-    await this.save(state, now)
+    // A second tab of a connected player changes nothing in the room, but needs its first view.
+    if (!(await this.save(before, state, now))) this.show(socket, state, now)
   }
 
   private async start(socket: WebSocket, seat: number): Promise<void> {
@@ -128,37 +158,68 @@ export class Room extends DurableObject<AppEnv> {
     const now = Date.now()
     const { state, problem } = step(before, event, now, acceptedWords)
     if (problem && sender) send(sender, { type: 'refused', problem })
-    if (problem && state.phase.name === before.phase.name) return
-    await this.save(state, now)
+    const changed = await this.save(before, state, now)
+    // A guess sent again gets the same answer again, and nobody else hears about it.
+    if (!changed && !problem && sender) this.show(sender, state, now)
   }
 
   private read(): RoomState | undefined {
     return this.ctx.storage.kv.get<RoomState>(STATE)
   }
 
-  /** Stores first, then tells everyone, so a restart never forgets something a player saw. */
-  private async save(state: RoomState, now: number): Promise<void> {
+  /**
+   * Stores first, then tells everyone, so a restart never forgets something a player saw.
+   * An event that changed nothing costs no write. Returns whether anything changed.
+   */
+  private async save(before: RoomState | null, state: RoomState, now: number): Promise<boolean> {
     if (state.phase.name === 'closed') {
       for (const socket of this.ctx.getWebSockets()) end(socket, 'gone')
       await this.ctx.storage.deleteAlarm()
       await this.ctx.storage.deleteAll()
-      return
+      return true
     }
-    this.ctx.storage.kv.put(STATE, state)
-    for (const socket of this.ctx.getWebSockets()) {
-      const seat = seatOf(socket)
-      if (seat !== null) send(socket, { type: 'view', ...viewFor(state, seat, now) })
+    const changed = JSON.stringify(before) !== JSON.stringify(state)
+    if (changed) {
+      this.ctx.storage.kv.put(STATE, state)
+      for (const socket of this.ctx.getWebSockets()) this.show(socket, state, now)
     }
     const next = nextAlarm(state, now)
-    if (next === (await this.ctx.storage.getAlarm())) return
-    if (next === null) await this.ctx.storage.deleteAlarm()
-    else await this.ctx.storage.setAlarm(next)
+    if (next !== (await this.ctx.storage.getAlarm())) {
+      if (next === null) await this.ctx.storage.deleteAlarm()
+      else await this.ctx.storage.setAlarm(next)
+    }
+    return changed
+  }
+
+  private show(socket: WebSocket, state: RoomState, now: number): void {
+    const seat = seatOf(socket)
+    if (seat !== null) send(socket, { type: 'view', ...viewFor(state, seat, now) })
   }
 }
 
+function attached(socket: WebSocket): Attached {
+  return socket.deserializeAttachment() ?? { seat: null, second: 0, count: 0 }
+}
+
+function attach(socket: WebSocket, value: Attached): void {
+  socket.serializeAttachment(value)
+}
+
+/** From here on this connection speaks for nobody, and closing it marks nobody as gone. */
+function detach(socket: WebSocket): void {
+  attach(socket, { ...attached(socket), seat: null })
+}
+
 function seatOf(socket: WebSocket): number | null {
-  const attached: { seat: number } | null = socket.deserializeAttachment()
-  return attached?.seat ?? null
+  return attached(socket).seat
+}
+
+function isFlood(socket: WebSocket): boolean {
+  const now = attached(socket)
+  const second = Math.floor(Date.now() / 1000)
+  const count = now.second === second ? now.count + 1 : 1
+  attach(socket, { ...now, second, count })
+  return count > MAX_MESSAGES_PER_SECOND
 }
 
 function send(socket: WebSocket, message: ServerMessage): void {
@@ -171,6 +232,6 @@ function send(socket: WebSocket, message: ServerMessage): void {
 
 function end(socket: WebSocket, reason: RoomEnd): void {
   send(socket, { type: 'end', reason })
-  socket.serializeAttachment(null)
+  detach(socket)
   socket.close(1000, reason)
 }
