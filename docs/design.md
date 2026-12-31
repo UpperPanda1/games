@@ -2,24 +2,25 @@
 
 The drawings here came before the build. Pictures of the real screens are on the `screens` branch, renewed by every push.
 
-The archive calendar is the home page, and a game fills the screen with nothing but the board and keyboard. There is no marketing page: a first-time visitor sees the calendar and one line that explains it.
+The site opens on the latest puzzle, by the owner's choice of December 31, 2026, and the archive is one step away. A game fills the screen with nothing but the board and keyboard. There is no marketing page.
 
 ## Site map
 
 | Address | Screen | Who can see it |
 | --- | --- | --- |
-| `/` | Archive calendar | Everyone |
+| `/` | Leads to the latest puzzle | Everyone |
+| `/archive` | Archive calendar | Everyone |
 | `/play/past/1062` | One puzzle, by pack and number | Everyone |
-| `/rooms` | Create or join a room, recent rooms | Everyone |
+| `/rooms` | Create or join a room, rooms of friends | Everyone |
 | `/r/K7MPQ2` | Lobby, rounds and results of one room | Anyone with the link |
 | `/stats` | Track record and analytics | You (guests see this device's games) |
-| `/friends` | Friends, invites, boards | Signed in. Guests see what it does and a sign-in button |
-| `/friends/:id` | Side-by-side comparison | Accepted friends |
+| `/friends`, `/friends?add=ana_b` | Requests, rooms, leaderboard, list of friends. The second one offers to add that player | Signed in. Guests see what it does and a sign-in button |
+| `/friends/ana_b` | Side-by-side comparison | Accepted friends |
 | `/settings` | Display and play, for this browser | Everyone |
 | `/account` | Sign-in, or the account: saved or not, old games, name, sign-out, download, deletion | Everyone |
 | `/about`, `/privacy` | Sources, unofficial status, contact, policies | Everyone |
 
-Four items carry all navigation: Archive, Rooms, Stats, and Friends from phase 4. Until then Settings takes the fourth place, and About is linked in the footer. They sit in a top bar on desktop and a bottom bar on phones. An account button stays at the top right of every screen outside a game. The phone bar hides during play so the keyboard gets the room.
+Five items carry the navigation: Play, Archive, Rooms, Friends and Stats. They sit in a top bar on desktop and a bottom bar on phones. Settings and the account stay at the top right. The number of open friend requests stands next to Friends. On phones both bars hide during play, so the keyboard gets the room, and a menu at the top left of the puzzle leads everywhere.
 
 ## Archive
 
@@ -37,7 +38,7 @@ Four items carry all navigation: Archive, Rooms, Stats, and Friends from phase 4
 ![Phone screens for the archive, a solo game and a room, sample data](images/phone-screens.png)
 
 - **Archive:** one month at a time, whole on a 360 by 640 px screen. The years stay in a row above it and the month name opens the phone's own list, so any date is three taps away. The jump box sits below the calendar. An unfinished game shows as "Continue" in place of the main button's text.
-- **Game:** the arrow returns to the calendar at the same place. Hard mode is a button at the top right that locks with the first guess. Previous, Random and Next sit under the puzzle number. Previous and Next lead to the day before and after, played or not. Random opens an unfinished puzzle.
+- **Game:** "Archive" returns to the calendar at the same place, and the menu beside it opens the rest of the site. Hard mode is a button at the top right that locks with the first guess. Previous, Random and Next sit under the puzzle number. Previous and Next lead to the day before and after, played or not. Random opens an unfinished puzzle.
 - **Room:** friends shrink to a strip above your board. With more than three opponents the strip scrolls sideways.
 
 ## Live room on desktop
@@ -48,27 +49,28 @@ The keyboard sits below the board and is left out of this drawing. The clock and
 
 ## Main flows
 
-1. **First visit:** the calendar opens with recent months unplayed. Pick a day, play, see the result under the board, then "Next unplayed". No sign-up prompt appears until three games are finished, and then only as one line under the result.
+1. **First visit:** the latest puzzle opens. Play, see the result under the board, then the next one. No sign-up prompt appears until three games are finished, and then only as one line under the result.
 2. **Find a date:** type it in the jump box, or tap the month, year and day.
 3. **Join a room:** open the link, type a name, wait in the lobby, play. No account.
 4. **Create a room:** Rooms, then "New room". Defaults are already set, so the next tap is "Copy link".
 5. **Sign up:** a username and a password, typed twice, then answer "Add 37 games from this device?"
-6. **Compare:** share an invite link. When the friend accepts, the comparison opens straight away.
+6. **Become friends:** type a username, or send your own link. After a yes, each one is on the other's board.
+7. **Meet:** a friend's room shows on Friends and Rooms with "Join".
 
 ## Layout of the other screens
 
 | Screen | Desktop | Phone |
 | --- | --- | --- |
 | Game result | Under the board: your guesses, site average, friends' results, "Next unplayed", "Share" | Same, in place of the keyboard |
-| Room lobby | Settings on the left, players and link on the right, "Start" at the bottom | Link first, then players, then settings in one collapsed row |
+| Room lobby | One column: code and link, players with the host's controls, settings, "Start" | Same |
 | Room reveal | The answer, everyone's full boards side by side, points gained | The answer, then boards stacked, yours first |
 | Room results | Final table, then a grid of rounds by players | Final table, then one row per round that expands |
 | Stats | Six figures, guess spread, a table by year, latest games. Trend and opening words come in phase 5 | Same order in one column |
-| Friends | Weekly board on the left, friend list on the right | Board first, list below. Tabs switch between week, average and rooms |
+| Friends | Requests and live rooms on top, then the board on the left and the list on the right | The same order in one column |
 | Comparison | Two columns under one shared scale, biggest gaps below | Paired bars in one column. With nothing shared yet, it suggests a puzzle for both to play |
 | Settings | One 560 px column of plain rows. "Back" leads to the screen before | Same, full width |
 
-Every screen also needs its empty, loading, offline and error state. For example: "No friends yet. Copy your invite link."
+Every screen also needs its empty, loading, offline and error state. For example: "No friends yet. Add someone by username, or send them your link."
 
 ## Color
 
@@ -130,7 +132,9 @@ The calendar uses shapes: solid green for solved, yellow outline for missed, a g
 ## Keeping it plain
 
 - No gradients, glow, blurred glass, floating shapes, sparkles, mascots, emoji in the interface, or confetti.
-- Separate things with space and one thin line. Avoid cards inside cards and pill-shaped labels.
+- Parts of a page that belong together share a panel: one thin outline, 8 px corners, `surface` behind. Never a panel in a panel, and no pill-shaped labels.
+- One panel at most stands out, by a 4 px edge on its left: green for what is live or next, yellow for what waits for an answer.
+- Tiles are the ornament of this site. The code of a room, the first letter of a name and the places on a board are tiles, in the colors that a guess would have. A chosen option has a green outline.
 - One filled button per screen. Everything else is an outline or a text link.
 - Icons only where a word will not fit, always with a label for screen readers.
 - Write like a person: "Not in the word list", "Solved in 4", "Room is full". No exclamation marks.

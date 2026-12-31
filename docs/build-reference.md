@@ -14,7 +14,7 @@ This file holds what a developer needs open while building. The `puzzles` and `p
 | Offline (phase 1) | Service worker, written by hand | Keeps the app, the words and the pack on the device |
 | API | Hono on Workers, Zod for input checks | Small, typed, runs natively on Workers |
 | Database access | Hand-written SQL migrations and queries | The tables use `WITHOUT ROWID` and checks that Drizzle cannot generate. |
-| Sign-in | Better Auth with a username and a password. Guests come with room history | It looks after sessions and cookies. Guests can be [linked to a real account](https://better-auth.com/docs/plugins/anonymous) |
+| Sign-in | Better Auth with a username and a password. Guests have no account on the server | It looks after sessions and cookies |
 | Tests | Vitest 5 with Cloudflare's test plugin, Playwright | Tests run against real local D1 and room objects |
 
 The slow part of the password hashing runs in the browser, because it exceeds the free plan's 10 ms of processor time per request. See part 2 of [phase-3.md](phase-3.md).
@@ -41,7 +41,9 @@ Test cases, worked out with the same method (R right, N near, dash absent):
 
 ## Database tables
 
-Built: `puzzles`, `packs`, `reports`, and with accounts `user`, `session`, `account` and `verification` (named by Better Auth), `results` and `counts`. **For these the files in `apps/api/migrations` are the truth.** `results` there has `no`, `imported`, `received_at` and `rev` in place of some columns below, and no `profiles` table exists yet, since the name sits in `user`. The username sits in the column `email`, as `ana@name.invalid`, and `verification` is not used.
+Built: `puzzles`, `packs`, `reports`, `friends`, `players`, `tallies`, `rooms`, `room_players`, and with accounts `user`, `session`, `account` and `verification` (named by Better Auth), `results` and `counts`. **For these the files in `apps/api/migrations` are the truth.** `results` there has `no`, `imported`, `received_at` and `rev` in place of some columns below, and no `profiles` table exists yet, since the name sits in `user`. The username sits in the column `email`, as `ana@name.invalid`, and `verification` is not used.
+
+What friends, leaderboards and rooms use is explained in part 3 of [phase-3.md](phase-3.md). It replaced `friendships`, `user_stats`, `daily_scoring`, `weekly_points`, `room_boards` and `invites` below.
 
 The design for everything, written before the build:
 
@@ -201,27 +203,11 @@ FROM (
 
 Both sides of that join use the primary key, so its cost follows one player's games, not the size of the site.
 
-Friends board for one week, with ties sharing a place:
-
-```sql
-WITH circle(id) AS (
-  SELECT ?1 UNION ALL SELECT b FROM friendships WHERE a = ?1
-  UNION ALL SELECT a FROM friendships WHERE b = ?1)
-SELECT p.user_id, p.points, p.finished,
-       rank() OVER (ORDER BY p.points DESC) AS place
-FROM circle CROSS JOIN weekly_points p ON p.week = ?2 AND p.user_id = circle.id;
-```
-
-Before adding points for a finished puzzle, count it. Above 10, it earns none:
-
-```sql
-INSERT INTO daily_scoring VALUES (?1, ?2, 1)
-ON CONFLICT DO UPDATE SET finished = finished + 1 RETURNING finished;
-```
+The figures on the leaderboards are counted by `COUNT_AGAIN` in `apps/api/src/friends.ts`. It takes only players whose newest `rev` differs from the one in `tallies`. With 50 friends who have 2,000 games each it takes about 0.6 seconds the first time in SQLite on this project's computer, and 0.2 ms when nothing has changed. The browser sorts, with `rank` in `core`.
 
 ## API
 
-Built so far: `GET /packs/:pack`, `POST /rooms`, `GET /rooms/:code/socket`, `POST /reports`, `/sign-up`, `/sign-in`, `/sign-out`, everything under `/me` and `/sync`, and everything under `/admin` except `/admin/users`. The rest is design.
+Built so far: everything about friends, `GET /packs/:pack`, `POST /rooms`, `GET /rooms/:code/socket`, `POST /reports`, `/sign-up`, `/sign-in`, `/sign-out`, everything under `/me` and `/sync`, and everything under `/admin` except `/admin/users`. The rest is design.
 
 All routes start with `/api`. Every write needs an origin check, and those marked "Self" need a session.
 
@@ -234,15 +220,17 @@ All routes start with `/api`. Every write needs an origin check, and those marke
 | `POST /me/password` | `current` and `next`, both keys. Ends every other session | Self, limited |
 | `POST /sign-out` | End this session, or with `everywhere` all of them | Self |
 | `PATCH /me` | Change the name | Self |
-| `POST /sync/:pack` | `player`, `since` (a revision) and up to 200 `games`. Answers with the new revision and every game that changed or was sent, in the form of `encodeGames` | Self, 60 a minute and 5,000 games a day |
+| `POST /sync/:pack` | `player`, `since` (a revision) and up to 200 `games`. Answers with the new revision, every game that changed or was sent, in the form of `encodeGames`, and the number of friend requests that wait (`asked`) | Self, 60 a minute and 5,000 games a day |
 | `GET /puzzles/:pack/:no/stats` | Site average, after 20 finishes | Everyone |
-| `POST /invites`, `POST /invites/:token/accept` | Make and accept a one-use friend link | Signed in |
-| `GET /friends`, `DELETE /friends/:id` | List, remove | Signed in |
-| `GET /friends/:id/compare` | Shared-puzzle comparison | Accepted friend |
-| `GET /boards/week`, `/boards/average`, `/boards/rooms` | Friends boards | Signed in |
+| `GET /friends` | A `Circle`: friends with all their figures, requests both ways, live rooms. Every change below answers with the same | Self, 60 a minute with all friend routes |
+| `POST /friends` | `username`. Asks someone, or says yes to someone who has asked | Self, 100 a day |
+| `POST /friends/:username/decline` | Turns down a request for good | Self |
+| `DELETE /friends/:username` | Ends a friendship, or takes back a request | Self |
+| `PATCH /friends` | `showRooms`: whether friends see the room you are in | Self |
+| `GET /friends/:username` | A `Comparison`: both sets of figures, and every puzzle both have finished | Friends only. Anyone else gets the same 404 as for a name nobody has |
+| `GET /friends/puzzles/:no` | What friends did with one puzzle | Self |
 | `POST /rooms` | Create a room, returns a code | Guest or signed in, limited |
 | `GET /rooms/:code/socket` | Open the live connection | Guest or signed in |
-| `GET /rooms/history` | Past rooms | Self |
 | `POST /reports` | Send the owner a message: page, text up to 1,000 letters | Everyone, 3 a minute, 200 waiting at most |
 | `GET /me/export`, `DELETE /me` | Download, deletion | Self. Deletion needs a sign-in from the last day |
 | `GET /admin` | Next day, days due, on or off, reports. Every change below answers with the same | Owner's key |
@@ -261,11 +249,13 @@ The types are in `packages/core/src/room-view.ts`, and the checks on what a brow
 | --- | --- |
 | `hello`: version, seat token, name | `view`: everything this player may see right now |
 | `start` (host) | `refused`: why a guess or a click did not work, to the sender only |
-| `guess`: round, index, word | `end`: `gone`, `full`, `elsewhere`, `old` or `left`, then the connection closes |
+| `guess`: round, index, word | `end`: `gone`, `full`, `locked`, `removed`, `elsewhere`, `old` or `left`, then the connection closes |
 | `next` (host, during the reveal) | |
+| `remove` (host): the seat | |
+| `lock` (host): on or off | |
 | `leave` | |
 
-Later: `configure`, `remove` and `lock` for the host.
+Later: `configure` for the host.
 
 - **One full view after every change.** A view is about 2 KB for eight players, and outgoing messages are free. There are no small updates to lose or to apply in the wrong order.
 - **Sending twice is safe.** A guess is identified by round and index, so a repeat gets the same view again, costs no write and is not announced.
@@ -281,7 +271,10 @@ Later: `configure`, `remove` and `lock` for the host.
 3. One alarm is set for the next moment the clock matters, from `nextAlarm`. Alarms can fire twice, and `step` with nothing due changes nothing.
 4. At each alarm, a player whose tab has not pinged for two and a half minutes is marked as gone.
 5. Words are drawn with a secure random source when the game starts, from unique words that the room has not used.
-6. A room erases itself five minutes after the last person leaves. Saving results to D1 comes in phase 3.
+6. A room erases itself at once when everyone has pressed "Leave", one minute after the last connection dropped, or three in the lobby.
+7. The Worker puts the account from the session into the header `x-room-account`, and overwrites whatever a browser sends under that name.
+8. `tell` compares `presence` with what the database was told last (`told`), and writes only a difference. Writes stand in a queue, so an older one never lands last. After a failed write `told` is null, and the next event writes again.
+9. When a game reaches its results, `tally` says which accounts get a game and a win added to `players`.
 
 ## Setting up and deploying
 

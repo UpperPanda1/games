@@ -82,7 +82,7 @@ test('two people become friends, compare and meet in a room', async ({
   await expect(rows.nth(1)).toHaveText(/2 of 10 puzzles/)
   await checkScreen(ana, info, 'friends-average')
 
-  await ana.getByRole('link', { name: 'Benedetta-Maximilian' }).first().click()
+  await ana.getByRole('link', { name: 'Benedetta-Maximilian', exact: true }).click()
   await expect(ana.getByRole('heading', { name: /^You against/ })).toBeVisible()
   await checkScreen(ana, info, 'friend')
 

@@ -2,15 +2,15 @@
 
 For whoever takes over next, a person or a new Claude session. This page says where things stand. [CLAUDE.md](CLAUDE.md) has the rules and the lessons, so read that one before changing code. To start a new Claude session, paste the prompt in [PROMPT.md](PROMPT.md).
 
-Last updated December 31, 2026, after parts 1 and 2 of phase 3, the fuller puzzle screen and accounts with a password. Update it at the end of every phase.
+Last updated December 31, 2026, after part 3 of phase 3, host controls, friends and leaderboards. Update it at the end of every phase.
 
 ## In one minute
 
 - **What it is:** a website to play every past Wordle since June 19, 2021, alone or in live rooms, with an account for those who want their games on every device. Unofficial, no account needed.
-- **What works:** everything in phases 0, 1 and 2, and the puzzle screen and password accounts the owner asked for in phase 3. See the list below.
+- **What works:** everything in phases 0, 1 and 2, and what the owner asked for since: the puzzle screen, password accounts, host controls, friends and leaderboards. See the list below.
 - **Rooms already work,** from the lobby to the rematch. Phase 3 adds to them.
-- **What does not exist yet:** past rooms and host controls (phase 3), friends and boards (4), analytics (5). **The site is online** at https://rafgames.rafeedaboy.workers.dev, still without the new puzzle screen and without accounts.
-- **What comes next:** the owner runs `pnpm live:release`. Then part 3 of phase 3, more for rooms.
+- **What does not exist yet:** analytics (phase 5) and the launch (6). Past rooms are not wanted. **The site is online** at https://rafgames.rafeedaboy.workers.dev, still as it was after phase 2.
+- **What comes next:** the owner runs `pnpm live:migrate` and `pnpm live:release`. Then the rest for rooms, or analytics.
 
 ```
 pnpm install
@@ -24,13 +24,15 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 
 | Part | What it does | Code |
 | --- | --- | --- |
+| First page | Leads to the latest puzzle | `apps/web/src/play/latest.tsx` |
 | Archive | Calendar of every day, filters, jump by number or date, arrow keys | `apps/web/src/archive` |
 | Solo game | Board and keyboard sized to the window, previous, random and next puzzle, hard mode, copy result, saved after each guess | `apps/web/src/play` |
-| Live rooms | Join by code or link, 2 to 8 players, past puzzles or three word levels, 3 to 10 rounds, 1 to 5 minutes each, hard mode, points, reconnecting, late joiners, rematch. No account needed | `apps/web/src/room`, `apps/api/src/room.ts`, `packages/core/src/room.ts` |
+| Live rooms | Join by code or link, 2 to 8 players, past puzzles or three word levels, 3 to 10 rounds, 1 to 5 minutes each, hard mode, points, reconnecting, late joiners, rematch. The host can remove a player and lock the room. No account needed | `apps/web/src/room`, `apps/api/src/room.ts`, `packages/core/src/room.ts` |
 | Statistics | Streaks, guess spread, years, full months, latest games | `apps/web/src/stats`, `packages/core/src/stats.ts` |
 | Offline | The app and all puzzles stay on the device. Updates wait for the player | `apps/web/sw`, `apps/web/precache.ts`, `apps/web/src/lib/updates.ts` |
 | Owner's page | Add or correct a day, switch the puzzles off, read reports | `apps/web/src/admin`, `apps/api/src/admin.ts` |
 | Accounts | Username and password, change of password, name, download, deletion, sign-out on all devices | `apps/web/src/account`, `apps/api/src/accounts.ts`, `auth.ts` |
+| Friends | Requests by username or link, list, live rooms, six leaderboards, comparison with one friend, results of friends on a puzzle | `apps/web/src/friends`, `apps/api/src/friends.ts`, `packages/core/src/friends.ts` |
 | Sync | Games of an account on every device, also after playing offline | `packages/core/src/sync.ts`, `apps/api/src/sync.ts`, `apps/web/src/lib/sync.ts`, `games.ts` |
 | About, Privacy | Unofficial statement, how it works, data, credits, report form | `apps/web/src/about`, `apps/web/src/privacy` |
 | Settings | Dark, light, two color schemes, high contrast, outlined tiles, large keyboard, hard mode, and a way back to the screen before | `apps/web/src/settings` |
@@ -47,7 +49,7 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 ## Waiting for the owner
 
 - [x] First deploy ([DEPLOYMENT.md](DEPLOYMENT.md))
-- [ ] Release of the new puzzle screen and accounts: `pnpm live:release`. No migration is needed
+- [ ] Release of phase 3: `pnpm live:backup`, `pnpm live:migrate` (adds the tables for friends), then `pnpm live:release`
 - [ ] Open accounts by setting `AUTH_SECRET` ("Accounts" in [DEPLOYMENT.md](DEPLOYMENT.md)). On December 31 the live site still said that they are not open
 - [ ] The check for robots, before many people come. Free, two keys
 - [ ] Site name. "Word archive" is a working title, in `apps/web/src/site.ts`, `index.html` and `manifest.webmanifest`
@@ -59,7 +61,8 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 - **Puzzle #2020 (December 30, 2026) is not in `data/puzzles.csv`.** It opens at 12:00 UTC on December 31. Look it up in two places, then add it on `/admin` or in the file. Later days follow the same way.
 - **Not tested:** real phones, Safari, Firefox, and a full game with a screen reader. The browser tests use Chromium at 360 and 1280 pixels, with an automatic accessibility check on each screen.
 - **As an installed app on an iPhone,** the last row of keys may touch the bar at the bottom edge. Not seen, only suspected from the code.
-- **A phone has no link to the settings during a game.** The bar with the sections is hidden there to leave room for the keyboard.
+- **Friends are not told anything while the site is closed.** Requests and rooms show when someone opens it. The page asks again every 30 seconds.
+- **Someone removed from a room can return with a cleared browser** and no account. The lock is the answer to that.
 - **Someone patient can fill the report box** (200 messages) from one address in about an hour, as long as the Turnstile keys are not set. The owner can clear it with one button.
 - **No automatic alerts or backups.** `pnpm live:backup` and the dashboard do it by hand.
 - **Clearing browser data erases games** of players without an account.
@@ -81,18 +84,15 @@ A fresh reader reviewed each phase and found 14, 13 and 17 flaws, and 8 more whe
 
 ## Start phase 3 here
 
-Part 1, the puzzle screen, and part 2, accounts with a password, are done. This is part 3.
+Parts 1 to 3 are done: the puzzle screen, accounts, and host controls with friends. This is what the plan still has for rooms.
 
 1. Read section 7 (rooms) of [docs/plan.md](docs/plan.md), and "Live room messages" in [docs/build-reference.md](docs/build-reference.md).
 2. This is what the plan has and the code does not:
 
 | Missing | Now |
 | --- | --- |
-| Results that are kept, and a list of past rooms | A room erases itself five minutes after everyone has left |
-| Remove a player, lock the room | The host can only start, go on and call a rematch |
 | Signed-in players only, a range of years, skip puzzles that someone here has finished | A room has four options: words, rounds, time, hard mode |
 | The last player's time drops to 30 seconds after 45 seconds of silence | Everyone waits until the time is up |
 | Limits by person, and the check for robots | 10 new rooms a minute from one address |
 
-3. A signed-in player should keep a seat by account, not only by the token of the browser. Rooms are joined over `GET /api/rooms/:code/socket`, where the session cookie arrives too.
-4. A puzzle seen in a room must not count as a normal solo game afterwards (`after_room` in the plan). `results` needs a column for that.
+3. The owner does not want past rooms, so nothing of a room is kept.

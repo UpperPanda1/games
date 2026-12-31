@@ -16,9 +16,19 @@
   font-weight: 600;
 }
 
+.page legend {
+  margin-bottom: var(--space-8);
+  padding: 0;
+}
+
 .muted {
   color: var(--muted);
   font-weight: 400;
+}
+
+/* A status with nothing to say takes no gap from its neighbors. */
+.row > .muted:empty {
+  position: absolute;
 }
 
 .head {

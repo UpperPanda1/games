@@ -10,10 +10,10 @@ It is independent and unofficial. The New York Times owns the Wordle trademark.
 
 ## Current state
 
-- **Phase:** 0, 1 and 2 are built and tested. Phase 3 has begun: part 1, a fuller puzzle screen, and part 2, accounts with a username and a password, are done. Part 3 (rooms: history, host controls, limits) is next.
-- **Works now:** the calendar with filters, the solo game, statistics, offline play, settings, live rooms from lobby to rematch, accounts with sync, export and deletion, the About and privacy pages, and the owner's page at `/admin`. All of it runs locally with `pnpm dev`. The owner put the site online on December 31, 2026, at https://rafgames.rafeedaboy.workers.dev.
-- **Not there yet:** parts 1 and 2 of phase 3 wait for the owner's release, and accounts for `AUTH_SECRET` on the live site. No friends, boards or room history. Turnstile has only been tested with a stand-in.
-- **Next:** the owner releases with `pnpm live:release`, then "Phase 3 checklist" below.
+- **Phase:** 0, 1 and 2 are built and tested. Phase 3 in part: a fuller puzzle screen, accounts with a username and a password, host controls, and friends with leaderboards (once phase 4) are done. What is left for rooms is in the checklist below.
+- **Works now:** the site opens on the latest puzzle. The calendar with filters, the solo game, statistics, offline play, settings, live rooms from lobby to rematch, accounts with sync, export and deletion, friends with requests, live rooms, comparison and six leaderboards, the About and privacy pages, and the owner's page at `/admin`. All of it runs locally with `pnpm dev`. The owner put the site online on December 31, 2026, at https://rafgames.rafeedaboy.workers.dev.
+- **Not there yet:** all of phase 3 waits for the owner's release. That needs `pnpm live:migrate` first (migration 0004), and accounts and friends need `AUTH_SECRET` on the live site. Turnstile has only been tested with a stand-in.
+- **Next:** the owner migrates and releases, then "Phase 3 checklist" below.
 
 Update this section in the same change that finishes a phase or moves the next step.
 
@@ -68,7 +68,12 @@ For smaller choices, pick the option that fits this file, say which one, and car
 | Offline | A hand-written service worker keeps the files of one build. The app itself keeps the pack, so the off switch can erase it. An update waits until the player taps Reload |
 | Owner's page | One secret, `ADMIN_KEY`, sent with each request. Without the secret the routes answer 404. An owner account could replace it later |
 | Pages that are not files | The Worker answers them with `index.html`, and a missing file with 404 (`src/pages.ts`). Cloudflare's own fallback would answer a missing script with a page |
-| Sign-in | A username and a password, nothing else, by the owner's choice of December 31, 2026. No email address, so no reset. Better Auth looks after sessions, and its own routes stay closed. `accounts.ts` holds the site's routes and limits. Guests on the server come with room history |
+| Sign-in | A username and a password, nothing else, by the owner's choice of December 31, 2026. No email address, so no reset. Better Auth looks after sessions, and its own routes stay closed. `accounts.ts` holds the site's routes and limits. Guests have no account on the server |
+| First page | `/` leads to the newest puzzle, by the owner's choice. The calendar is at `/archive`, and old links to `/?m=` still work |
+| Room history | None, by the owner's choice. A room is deleted when everyone has gone. Only two numbers for each account remain: games in rooms, and wins |
+| Friends | One row in `friends` for what one player wants with another. Both `yes` means friends, `no` turns down for good. Asking and accepting are the same write |
+| Leaderboards | `tallies` holds each player's figures with the `rev` of the games they count. `GET /friends` counts again only when that has moved. Never add to a tally when a game is saved |
+| Rooms of friends | Each room writes who is in it to D1 when that changes. Nobody asks the room objects, because that would wake them |
 | Passwords | The browser runs the slow hash (`apps/web/src/lib/password.ts`), because the server has 10 ms. The server stores a salted HMAC of the result (`apps/api/src/passwords.ts`) and never sees the password |
 | Sync | Only through an account, by one route: `POST /api/sync/past` sends what changed here and returns what changed elsewhere. A revision that rises with every write of a player says what is new, never a time |
 | Solo guesses | Checked in the browser for speed and offline play, then checked again by the server on save |
@@ -89,18 +94,21 @@ apps/web              React app, and the build for everything
   src/account         Sign-in and account page
   src/privacy         Privacy page
   src/admin           The owner's page
+  src/friends         Friends, leaderboard, one friend
   src/room            Room screens, and room-socket.ts for reconnecting
-  src/ui              Board, keyboard, typing, buttons
+  src/ui              Board, keyboard, typing, buttons, dialog
   src/lib             Saved games and pack, settings, requests, updates
   sw, precache.ts     Service worker, and the build step that lists its files
 apps/api              Worker: routes and live rooms
   src/admin.ts        The owner's routes and reports
   src/accounts.ts     Sign-in, account, export, deletion. auth.ts sets up the library
   src/sync.ts         Saves and returns games
+  src/friends.ts      Friends, leaderboards, comparison
+  src/room-presence.ts  What a room tells the database
   src/room.ts         Durable Object shell: storage, sockets, alarm. No rules here
   migrations          SQL, applied in order
   wrangler.jsonc      Every Cloudflare setting
-packages/core         Pure rules: mark, game, score, dates, stats, sync, pack, room, room-view
+packages/core         Pure rules: mark, game, score, dates, stats, sync, pack, friends, room, room-view
 data                  puzzles.csv, word lists, ATTRIBUTION.md, scripts, checks
 e2e                   Playwright tests
 scripts               Local keys
@@ -142,7 +150,7 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 **Scores**
 
 - Solo: a win in `g` guesses earns `7 - g` points, a loss 0. In averages a loss counts as 7.
-- Weekly board: only the first 10 finished puzzles per UTC day earn points, by the day the server receives them. Imported games earn none.
+- Weekly board: only the first 10 finished puzzles per UTC day earn points, by the time the server first got the finished game (`received_at`, which a later copy does not change). Imported games earn none. Weeks start on Monday, 0:00 UTC.
 - Room round: `(7 - g) * 100` plus 0 to 99 for the share of time left. Fewer guesses must always beat speed.
 
 **Two copies of one game** (one account, two devices)
@@ -158,6 +166,10 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 
 **Rooms**
 
+- A room goes at once when everyone has pressed "Leave", one minute after the last connection dropped, or three in the lobby.
+- The account in a room comes from the session, through a header that the Worker sets. It holds the seat before the browser's token does.
+- Someone removed is known by token and account. A lock keeps new people out, never someone with a seat.
+- A game counts for the leaderboard if at least two accounts played it to its end.
 - States: lobby, countdown, playing, reveal, results. The server alone moves between them.
 - A round ends when every player who is not marked away has finished, or at the deadline. An empty room never ends a round early, or it would race through them all.
 - While playing, others see only a guess count. Their colors show once the viewer has finished, letters at the reveal.
@@ -186,7 +198,7 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 **Styling**
 
 - CSS modules with the tokens in `docs/design.md`. No raw hex values, font sizes or spacing in components.
-- No gradients, glow, blurred glass, confetti, emoji or decorative icons. Separate things with space and one thin line.
+- No gradients, glow, blurred glass, confetti, emoji or decorative icons. Use `controls.panel` for parts that belong together, with `data-accent` on the one that matters now. Tiles are the ornament of this site. See "Keeping it plain" in `docs/design.md`.
 - Color is never the only signal, with one exception that the owner chose: right and near are both solid by default, in green and yellow. The outline in the settings is the way to tell them apart without color, so keep it working.
 - The game fills the window exactly. `--key` in `theme.css` sets the keys, and `--around` in `play.module.css` and `room.module.css` lists every pixel that is not board. Change a height there and `--around` has to follow, or the page scrolls. `checkFit` in `e2e/helpers.ts` catches it.
 
@@ -266,7 +278,9 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - **Promises kept from failure:** when a shared promise can fail at once, clear it in its own `catch`, not in the callback. The assignment comes after the callback and would keep the failed one.
 - **Limits in tests:** local requests have no address, so all share one. Browser tests give each device a `cf-connecting-ip` of its own.
 - **The key of a password** depends on the 600,000 rounds, the salt `games:` plus the username, and the text form NFKC. Change any of them and nobody can sign in. A test holds a known value.
-- **Guest accounts:** Better Auth deletes the guest when it is linked to a real account. Move room history inside the link callback, before that happens.
+- **`json_each` has a column `id`.** Joined with another table, write `user.id`, or SQLite calls it ambiguous.
+- **A WebSocket answer cannot take a cookie:** Hono would copy the response and lose the socket. So `accountOf` reads the session without renewing it.
+- **State of an open room:** a room that lives through a release has a state without new fields. `read()` in `room.ts` fills them in. Raise `ROOM_PROTOCOL` when an old tab could not understand the new messages.
 - **Previews:** Workers with Durable Objects do not get per-version addresses. Use Cloudflare Previews with the staging database.
 - **Cloudflare Access:** its Worker-level policies block WebSockets. Use a hostname-based one if staging needs protecting.
 - **Word lists:** never edit `easy`, `normal`, `spicy` or `accepted` by hand. Change `blocked.txt` or `allow.txt`, run `data/scripts/build_words.py`, and read the difference.
@@ -276,11 +290,8 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 
 - [x] Part 2: accounts with a username and a password
 - [x] Part 1: a bigger board and keyboard, previous, random and next, a slower reveal, a way back from the settings (`docs/phase-3.md`)
-- [ ] Keep the results of a finished room, and show past rooms to signed-in players
-- [ ] A seat for the account, so that a player can change devices during a game
-- [ ] Host controls: remove a player, lock the room
+- [x] Part 3: host controls, a seat for the account, friends, leaderboards, the latest puzzle first (`docs/phase-3.md`)
 - [ ] The other room rules of the plan, listed in `HANDOFF.md` under "Start phase 3 here"
-- [ ] A puzzle seen in a room does not count as a normal solo game later
 - [ ] Limits and Turnstile for making rooms
 - [ ] 50 rooms of 8 simulated players with drops, checked for correct scores
 - [ ] On a real deploy: processor time of sign-in, sync and room messages

@@ -30,6 +30,9 @@ export function Privacy() {
           <li>
             Your games: the puzzle, your guesses, whether hard mode was on, and when you finished
           </li>
+          <li>
+            Your friends, open friend requests, and how many games in rooms you have played and won
+          </li>
           <li>A cookie that keeps you signed in for up to 90 days after your last visit</li>
         </ul>
         <p>
@@ -38,10 +41,20 @@ export function Privacy() {
         </p>
       </section>
       <section>
+        <h2>What friends see</h2>
+        <p>
+          Someone is your friend once both of you have said yes. Friends see your name and username,
+          your figures on the leaderboards, your guesses in finished puzzles, and the room you are
+          in. You can hide the room on the <Link to="/friends">friends page</Link>, and end a
+          friendship at any time. Someone you ask sees your name and username.
+        </p>
+      </section>
+      <section>
         <h2>In a room</h2>
         <p>
-          The people in the room see your name and your guesses. The server erases the room as soon
-          as everyone has left, or a few minutes after the last connection was lost.
+          The people in the room see your name and your guesses, and those with an account also see
+          your username if you have one. The server erases the room as soon as everyone has left, or
+          a few minutes after the last connection was lost.
         </p>
       </section>
       <section>

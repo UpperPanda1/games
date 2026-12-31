@@ -8,11 +8,11 @@ Keep it short, and update it together with [HANDOFF.md](HANDOFF.md) at the end o
 You are taking over a web app in this repository (github.com/UpperPanda1/games, branch main).
 
 TASK
-Build part 3 of phase 3, "More for rooms", as described under NEXT. Then stop and report.
+Build phase 5, analytics, as described under NEXT. Then stop and report.
 
 READ FIRST
 1. CLAUDE.md: rules, decisions, layout, commands, lessons. It wins over this prompt.
-2. HANDOFF.md: what works, known gaps, "Start phase 3 here".
+2. HANDOFF.md: what works, known gaps, what waits for the owner.
 3. Only the sections you need from docs/plan.md (features and room rules), docs/design.md (screens) and docs/build-reference.md (tables, routes, messages).
 
 WHAT I WANT
@@ -23,15 +23,16 @@ WHAT I WANT
 - Dark mode first, modern and sleek, intuitive. No decoration that looks AI-made: no gradients, glow, glass, emoji or badges.
 - Hosted on Cloudflare, fast, close to free. Easy to extend.
 
-DONE SO FAR (phases 0 to 2 and parts 1 and 2 of phase 3, tested. The site is online)
-- Archive calendar with filters, solo game with previous, random and next, statistics, offline play, settings.
-- Live rooms for 2 to 8 players: code or link, 3 to 10 rounds, time limit, hard mode, scores, reconnecting, rematch.
+DONE SO FAR (phases 0 to 4 except for a few room options, tested. The site is online)
+- The site opens on the latest puzzle. Archive calendar with filters, solo game with previous, random and next, statistics, offline play, settings.
+- Live rooms for 2 to 8 players: code or link, 3 to 10 rounds, time limit, hard mode, scores, reconnecting, rematch, removing a player, locking. Nothing of a room is kept.
 - Accounts with a username and a password, sync, download, deletion, privacy page.
+- Friends: requests, live rooms, comparison, six leaderboards.
 - Owner's page at /admin: add or correct a day, switch the puzzles off, read reports.
 
 NEXT
-- Phase 3, more for rooms: keep results and show past rooms, a seat that follows the account, remove a player, lock a room, the missing room options, limits against floods of rooms. Work through "Phase 3 checklist" in CLAUDE.md.
-- Phase 4: friends and boards. Phase 5: analytics. Phase 6: launch.
+- Phase 5: analytics. Trends, opening words, results on answers with repeated letters, information per guess. See "Analytics worth having" in docs/plan.md.
+- Left for rooms: the open points of "Phase 3 checklist" in CLAUDE.md. Phase 6: launch.
 - Mine, not yours: every release, the site name, the players' region, the secrets.
 
 KEY FACTS
@@ -43,7 +44,7 @@ KEY FACTS
 
 HOW TO WORK
 1. Run: pnpm install, pnpm check, pnpm test. All must pass before you change anything. pnpm dev opens the site at localhost:5173.
-2. Write a short plan under "Part 3" in docs/phase-3.md: steps, decisions with a reason, how each will be checked.
+2. Write a short plan in docs/phase-5.md: steps, decisions with a reason, how each will be checked.
 3. Take small steps. Write the test first, see it fail, then make it pass. Rules go into packages/core, with no platform code there.
 4. Follow the patterns already in the code. Simple and clean, no unrelated edits, comments only for the why.
 5. Look up library APIs, prices and limits in current documentation, not from memory.

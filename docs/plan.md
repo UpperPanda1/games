@@ -75,9 +75,9 @@ Typical words are "cabin", "bread" and "fruit" in Easy, "elbow", "stern" and "li
 | Accounts | Guest play, username and password, merge, export, delete | Passkeys |
 | Track record | Win rate, guess spread, streaks, months completed, full history | Yearly summary |
 | Analytics | Trends, opening words, repeated-letter results, information gained per guess | Compare against a solver |
-| Friends | Invite link, side-by-side comparison, friends boards | Groups |
-| Leaderboards | Friends: weekly, average, rooms | Opt-in public board |
-| Rooms | 2 to 8 players, past puzzles or dictionary, 3, 5, 7 or 10 rounds, rematch | Own-pace mode, teams, spectators |
+| Friends | Requests by username or link, live rooms of friends, side-by-side comparison, results on a puzzle, friends boards | Groups |
+| Leaderboards | Friends: weekly, average, solved, success, streak, rooms | Opt-in public board |
+| Rooms | 2 to 8 players, past puzzles or dictionary, 3, 5, 7 or 10 rounds, rematch, remove a player, lock the room | Own-pace mode, teams, spectators |
 
 **Left out on purpose:** free-text chat (it needs moderation), ads, badges and coins, native mobile apps, and an answer list page. The installable web app covers phones.
 
@@ -88,8 +88,8 @@ Built in phase 2, see [phase-2.md](phase-2.md). Games sync only through an accou
 People play first and sign up only when they want to keep or compare something.
 
 1. **Guest archive play** stays in the browser's own storage. It works offline and writes nothing to the server.
-2. **Joining a room** creates a guest identity on the server, because a room needs to know who is who.
-3. **Signing in** uses a username and a password. The browser then asks "Add 37 games from this device?" before uploading. Any guest room history moves to the account.
+2. **Joining a room** needs no account. The room knows a player by a token of the browser, and forgets it with the rest.
+3. **Signing in** uses a username and a password. The browser then asks "Add 37 games from this device?" before uploading.
 4. **A second device** downloads the account's results when it opens, then sends only changes.
 5. **Signing out** hides that account's games on the device. Local data is stored per account, with one separate guest area, so two people sharing a browser never mix records.
 
@@ -108,6 +108,8 @@ Merging follows fixed rules. Finished games end up the same whichever device syn
 Stats totals are rebuilt from the results after a merge, never added together. That prevents double counting.
 
 ## 6. Track record, leaderboards and comparison
+
+Friends, boards and comparison are built, see part 3 of [phase-3.md](phase-3.md). Where that part differs from this section, it is right: averages count from 10 games without an adjustment, and three more boards came along.
 
 **Score.** A win in g guesses earns 7 − g points, from 6 down to 1. A loss earns 0. For averages, a loss counts as 7.
 
@@ -158,7 +160,7 @@ A solve in three guesses at the last second scores 400. A solve in four with nea
 | --- | --- |
 | Connection drops | The seat and board are kept, and the clock keeps running. Returning restores the exact state |
 | Gone for 60 seconds | Marked away. The round stops waiting for them, and they can return at any time |
-| Everyone away | The current round runs out, then the room pauses at the reveal. It closes after 5 minutes and saves finished rounds |
+| Everyone away | The room is deleted one minute after the last connection dropped, three in the lobby, and at once when everyone has pressed "Leave". Nothing of it is kept, by the owner's choice of December 31, 2026 |
 | Host leaves | In a game, the longest-connected player takes over after 30 seconds. In the lobby it takes 3 minutes, because phones cut the connection while the host pastes the link. The first host gets the role back on return |
 | Only one player left | They finish the round, then the game ends. It does not count as a win |
 | Joining after the start | They watch, then play from the next round. Missed rounds score 0 and the results say when they joined. In the last round they can only watch |
@@ -167,11 +169,11 @@ A solve in three guesses at the last second scores 400. A solve in four with nea
 | Removed by the host | They leave the standings and cannot return as the same guest or account. The host can lock the room against a new guest name |
 | A rejected word | A short message and a small shake. It does not use a guess |
 | Guess sent as time ends | The server's arrival time decides |
-| Two tabs open | The newest tab controls the seat. The older one shows "open in another tab" |
+| Two tabs open, or two devices with one account | The newest one controls the seat. The older one shows "open in another tab" |
 | Rematch | Same people and settings, and no word already used in this room. If the pool runs short, the lobby asks before reusing words |
 | One word under two numbers | The pool is reduced to unique words, so a repeat such as #0 and #1689 cannot come up twice |
 
-A past puzzle played in a room gets its own archive mark, "played in a room". It counts as finished for "next unplayed" and "skip". It can still be played solo, but that game earns no points and stays out of solo averages.
+Not built, since rooms keep nothing: a past puzzle played in a room gets its own archive mark, "played in a room". It counts as finished for "next unplayed" and "skip". It can still be played solo, but that game earns no points and stays out of solo averages.
 
 **Cheating.** The server holds the word, checks every guess and owns the clock, so a changed page cannot reveal an answer or fake a time. No site can stop someone using a solver on another screen, or joining twice to scout a word. The host sees who is a guest and can require signed-in players.
 
@@ -259,11 +261,11 @@ The gap between the last two columns is why rooms must use Cloudflare's sleeping
 | Script injection | Names are shown as plain text, and a strict content policy blocks inline scripts |
 | Offensive names | Blocked-word check, a report button, admin rename |
 | Flooding a room | At most 10 messages a second per connection, 1 KB each, then disconnect. Connections that never join make way for players |
-| Forwarded friend invites | Each link works once and expires after 7 days |
+| Unwanted friend requests | A link only fills in a username, and nothing happens without a yes. A declined player cannot ask again and is not told |
 
 Cloudflare's built-in limiter is [approximate and per location](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/). Use it for general traffic, and keep strict counts for sign-in and new accounts in D1.
 
-Store the minimum: username, name, a hash made from the password, and game results. Only accepted friends can see a profile, and it can be made private. Export gives a JSON file.
+Store the minimum: username, name, a hash made from the password, and game results. Only accepted friends see figures, results and the current room, and the room can be hidden. Export gives a JSON file.
 
 Deletion removes the account and its results, and changes the name to "deleted player" in rooms shared with others. Guest identities unused for 90 days go through the same steps. A room clears its own storage once its result is saved. Weekly exports are kept for 30 days, so a deleted account leaves the last backup within a month. Say this on the privacy page, and publish it with terms before launch.
 
@@ -289,8 +291,8 @@ Sizes are relative to each other, not dates.
 | 0. Prepare (done, except the name) | S | Name chosen, workspace and checks set up, checked puzzle file, reviewed word lists, a two-browser room test, processor-time measurements | Two full lists agree on all puzzles, and a test room survives a refresh |
 | 1. Archive (done, not deployed) | L | Calendar, play, local stats, offline, dark theme, admin page for new days, pack switch, About page and contact address, error alerts | A guest finds and finishes any date by keyboard, on a phone, and offline. The switch-off test passes |
 | 2. Accounts and sync (done, not deployed) | M | Sign-in, merge, sign-out, export, delete, sign-in limits | Every merge rule passes in both orders, and deletion leaves no name or email |
-| 3. Rooms | L | Lobby, rounds, scoring, reconnect, rematch, limits on guests and rooms, report button | 50 simulated rooms finish with correct scores despite forced drops |
-| 4. Friends and boards | M | Invites, comparison, weekly, average and room boards | A stranger cannot read anything private through any route |
+| 3. Rooms (owner's wishes and friends came first) | L | Lobby, rounds, scoring, reconnect, rematch, limits on guests and rooms, report button | 50 simulated rooms finish with correct scores despite forced drops |
+| 4. Friends and boards (done with phase 3) | M | Requests, comparison, weekly, average and room boards | A stranger cannot read anything private through any route |
 | 5. Analytics | M | Trends, opening words, information per guess | Totals match a recount from raw results |
 | 6. Launch | M | Domain, load test, accessibility audit, privacy page and terms, light theme polish, optional public board | A stranger can play, sign up, export and delete without help, and the switch-off drill works |
 

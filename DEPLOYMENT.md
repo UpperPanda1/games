@@ -14,7 +14,7 @@ You lose nothing by it. Page files are free and unlimited on Workers too, and a 
 | --- | --- | --- |
 | Worker `games` | The API under `/api`, and pages that are not files | `apps/api/wrangler.jsonc` |
 | Static files | The app, fonts and icons, from `apps/web/dist/client` | made by `pnpm build` |
-| D1 database `games` | Puzzles, the on/off switch, reports, accounts and their games | `apps/api/migrations` |
+| D1 database `games` | Puzzles, the on/off switch, reports, accounts with their games and friends | `apps/api/migrations` |
 | Durable Object `Room` | One for each live room | `apps/api/src/room.ts` |
 | Rate limits | New rooms, reports, sign-in, sync, tries at the owner's key | `apps/api/wrangler.jsonc` |
 | Secret `ADMIN_KEY` | Opens the owner's page at `/admin` | Cloudflare only, never in git |
