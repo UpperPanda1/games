@@ -42,6 +42,20 @@ test('find a day, solve it and see it in the calendar', async ({ page }, info) =
   await expect(page).toHaveURL(/m=2024-05/)
 })
 
+test('a guess turns over slowly, and the keys follow the last tile', async ({ page }) => {
+  await openPuzzle(page, 1062)
+  await guess(page, 'stare')
+  const ends = await page.getByRole('img', { name: /^Guess 1/ }).evaluate((row) =>
+    [...row.children].map((tile) => {
+      const { animationDelay, animationDuration } = getComputedStyle(tile)
+      return Number.parseFloat(animationDelay) + Number.parseFloat(animationDuration)
+    }),
+  )
+  // The same 1.2 seconds that use-guess-entry.ts waits before it colors the keys.
+  expect(ends.map((end) => end.toFixed(1))).toEqual(['0.4', '0.6', '0.8', '1.0', '1.2'])
+  await expect(page.getByRole('button', { name: 's, right place' })).toBeVisible()
+})
+
 test('the calendar with many games, dark and light', async ({ page }, info) => {
   await page.goto('/')
   const answers = await answersFrom(page)

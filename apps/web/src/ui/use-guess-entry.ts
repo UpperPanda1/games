@@ -2,8 +2,8 @@ import { MAX_GUESSES, WORD_LENGTH } from '@games/core'
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { Key } from './keyboard.tsx'
 
-/** Five tiles of 220 ms, each starting 90 ms after the one before. */
-const REVEAL_MS = 220 + 4 * 90
+/** Five tiles of 400 ms, each starting 200 ms after the one before, as in board.module.css. */
+const REVEAL_MS = 400 + 4 * 200
 
 interface Options {
   /** Guesses already on the board. */

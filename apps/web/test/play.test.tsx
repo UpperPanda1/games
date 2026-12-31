@@ -83,6 +83,19 @@ describe('playing a puzzle', () => {
     expect(screen.getByRole('button', { name: 'a, wrong place' })).toBeTruthy()
   })
 
+  it('takes over a second to turn a row, and lets you type meanwhile', async () => {
+    await open('/play/past/21')
+    await ready()
+    vi.useFakeTimers()
+    guess('crane')
+    type('z')
+    expect(screen.getByRole('img', { name: 'Typed: Z' })).toBeTruthy()
+    act(() => vi.advanceTimersByTime(1100))
+    expect(screen.queryByRole('button', { name: /^c, / })).toBeNull()
+    act(() => vi.advanceTimersByTime(100))
+    expect(screen.getByRole('button', { name: 'c, not in word' })).toBeTruthy()
+  })
+
   it('refuses short and unknown words without using a guess', async () => {
     await open('/play/past/30')
     await ready()
