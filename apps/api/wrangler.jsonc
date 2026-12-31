@@ -23,5 +23,6 @@
   ],
   // Once a night: removes expired sessions and codes.
   "triggers": { "crons": ["17 3 * * *"] },
-  "observability": { "enabled": true }
+  // Errors are kept for a few days, but not each request, since those hold network addresses.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
 }

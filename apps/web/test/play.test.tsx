@@ -5,7 +5,7 @@ import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../src/app/routes.tsx'
-import { saveGame } from '../src/lib/games.ts'
+import { currentGames, saveGame } from '../src/lib/games.ts'
 
 const ANSWERS = [
   'zebra',
@@ -121,6 +121,25 @@ describe('playing a puzzle', () => {
     expect(hard).toHaveProperty('disabled', true)
     guess('slate')
     expect(screen.getByText(/^Hard mode: /)).toBeTruthy()
+  })
+
+  it('keeps the mark of a game that was added to an account', async () => {
+    saveGame(10, { guesses: ['crane'], hard: false, finishedAt: null, imported: true })
+    await open('/play/past/10')
+    await ready()
+    guess('zebra')
+    expect(currentGames().get(10)).toMatchObject({ imported: true, finishedAt: expect.any(Number) })
+  })
+
+  it('ends a game that a corrected word has solved, unless the server judged it', async () => {
+    saveGame(10, { guesses: ['zebra'], hard: false, finishedAt: null })
+    saveGame(11, { guesses: ['mango'], hard: false, finishedAt: null, sent: true })
+    const { router } = await open('/play/past/10')
+    await waitFor(() => expect(currentGames().get(10)?.finishedAt).not.toBeNull())
+    // Two tabs would otherwise change and send it in turns without end.
+    await act(() => router.navigate('/play/past/11'))
+    await screen.findByRole('heading', { name: 'Solved in 1' })
+    expect(currentGames().get(11)).toMatchObject({ finishedAt: null, sent: true })
   })
 
   it('does not take the focus when hard mode is switched with a click', async () => {

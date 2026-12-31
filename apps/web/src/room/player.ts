@@ -1,7 +1,7 @@
 import { currentAccount } from '../lib/account.ts'
+import { NAME_KEY as NAME } from '../lib/games.ts'
 
 const TOKEN = 'player-token'
-const NAME = 'player-name'
 
 let fallback: string | null = null
 

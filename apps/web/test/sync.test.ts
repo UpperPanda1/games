@@ -10,6 +10,7 @@ import {
   saveGame,
 } from '../src/lib/games.ts'
 import { startSync, syncGames } from '../src/lib/sync.ts'
+import { savedName, saveName } from '../src/room/player.ts'
 
 const ANA = { id: 'ana', name: 'Ana', email: 'ana@example.test' }
 const BEN = { id: 'ben', name: 'Ben', email: 'ben@example.test' }
@@ -141,6 +142,30 @@ describe('syncing', () => {
     expect(currentGames().get(1)).toMatchObject({ finishedAt: null, sent: true })
   })
 
+  it('sends everything again when the server was set back to an earlier day', async () => {
+    setAccount(ANA)
+    saveGame(1, game('crane', 5))
+    saveGame(2, game('slate', 6))
+    saveGame(3, game('crane,mango', 7))
+    answer = ({ games }) => Response.json({ rev: 9, games: encodeGames(games) })
+    await syncGames()
+    // It lost #2, and knows only the beginning of #3.
+    const old = [row(1, 'crane', 5), row(3, 'crane')]
+    answer = ({ since, games }) =>
+      since === 9
+        ? Response.json({ rev: 4, games: encodeGames(old) })
+        : Response.json({ rev: 5, games: encodeGames(games) })
+    expect(await syncGames()).toBe(true)
+    expect(sent.map(({ since, games }) => [since, games.map(({ no }) => no)])).toEqual([
+      [0, [1, 2, 3]],
+      [9, []],
+      [4, [2, 3]],
+    ])
+    expect(currentGames().get(3)).toMatchObject({ finishedAt: 7, sent: true })
+    await syncGames()
+    expect(sent.at(-1)).toMatchObject({ since: 5, games: [] })
+  })
+
   it('asks for the next account at once when somebody else signs in', async () => {
     setAccount(ANA)
     const stop = startSync()
@@ -227,6 +252,13 @@ describe('games from before the account', () => {
 })
 
 describe('signing out', () => {
+  it('leaves no name for whoever uses the browser next', () => {
+    setAccount(ANA)
+    saveName('Ana')
+    forgetAccount('sent')
+    expect(savedName()).toBe('')
+  })
+
   it('clears this browser, except for games that never reached the server', async () => {
     setAccount(ANA)
     saveGame(1, game('crane', 5))

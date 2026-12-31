@@ -11,10 +11,10 @@ This file holds what a developer needs open while building. The `puzzles` and `p
 | Styling | CSS modules with the design tokens as CSS variables | Themes switch by changing variables, no component kit to fight |
 | Checks | Biome for formatting and linting, `tsc` for types | One fast tool, one config |
 | Saved games | Local storage, one key per puzzle | Small (about 100 KB for every puzzle) and there at once, so the calendar never flashes |
-| Offline (phase 1) | Service worker by Workbox | Keeps the app, the words and the pack on the device |
+| Offline (phase 1) | Service worker, written by hand | Keeps the app, the words and the pack on the device |
 | API | Hono on Workers, Zod for input checks | Small, typed, runs natively on Workers |
-| Database access | Hand-written SQL migrations and queries | The tables use `WITHOUT ROWID` and checks that Drizzle cannot generate. Look again in phase 2 |
-| Sign-in | Better Auth with Google, email code and guest plugins | Guests can be [linked to a real account](https://better-auth.com/docs/plugins/anonymous) |
+| Database access | Hand-written SQL migrations and queries | The tables use `WITHOUT ROWID` and checks that Drizzle cannot generate. |
+| Sign-in | Better Auth with Google and email code. Guests come with room history | Guests can be [linked to a real account](https://better-auth.com/docs/plugins/anonymous) |
 | Tests | Vitest 5 with Cloudflare's test plugin, Playwright | Tests run against real local D1 and room objects |
 
 Email codes and Google avoid password hashing, which is likely to exceed the free plan's 10 ms of processor time per request.
@@ -155,7 +155,7 @@ Three small tables complete it: `invites` (a hashed token, its use, expiry and w
 - `after_room` marks a solo game on a puzzle already seen in a room. It earns no points and stays out of averages.
 - Linking a guest to an account deletes the guest by default. Move `room_players` rows to the new account first, inside the link callback.
 - On deletion, set the name in `room_players` to "deleted player" before removing the user. The 90-day guest clean-up must do the same.
-- Save an unfinished game when the page is hidden or after a pause, not after every guess. The cost estimate allows about 10 row writes for each finished game. Measure this in phase 2.
+- Save an unfinished game when the page is hidden or after a pause, not after every guess. The cost estimate allows about 10 row writes for each finished game.
 
 ## Queries worth getting right
 
@@ -223,7 +223,7 @@ ON CONFLICT DO UPDATE SET finished = finished + 1 RETURNING finished;
 
 Built so far: `GET /packs/:pack`, `POST /rooms`, `GET /rooms/:code/socket`, `POST /reports`, everything under `/sign-in`, `/sign-out`, `/me` and `/sync`, and everything under `/admin` except `/admin/users`. The rest is design.
 
-All routes start with `/api`. Every write needs an origin check, and from phase 2 a guest or signed-in session.
+All routes start with `/api`. Every write needs an origin check, and those marked "Self" need a session.
 
 | Route | Does | Who |
 | --- | --- | --- |
@@ -250,7 +250,7 @@ All routes start with `/api`. Every write needs an origin check, and from phase 
 | `DELETE /admin/reports/:id`, `DELETE /admin/reports?upTo=` | Remove one report, or all up to one | Owner's key |
 | `PATCH /admin/users/:id` | Rename or suspend | Admin only |
 
-**Limits on codes:** 15 a day from one connection, 3 an hour from one connection to one mailbox, 10 an hour to one mailbox, 90 a day in all. Five tries for each code. The sender's own limits are checked first, and a refused request writes nothing.
+**Limits on codes:** 15 a day from one connection, 3 an hour from one connection to one mailbox, 10 an hour to one mailbox, 90 a day in all. Five tries for each code. The sender's own limits are checked first, so a stranger runs into them before using up the codes of a mailbox.
 
 ## Live room messages
 

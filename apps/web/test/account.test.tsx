@@ -18,6 +18,8 @@ let calls: { path: string; method: string; body: Record<string, unknown> }[]
 /** Overrides for single routes, as "METHOD /path". */
 let answers: Record<string, () => Response>
 let me: Me
+/** Holds back the next answer about who is signed in. */
+let slow: Promise<void> | null
 
 beforeEach(() => {
   sessionStorage.clear()
@@ -26,6 +28,7 @@ beforeEach(() => {
   calls = []
   answers = {}
   me = NOBODY
+  slow = null
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path: string, init: RequestInit = {}) => {
@@ -35,6 +38,13 @@ beforeEach(() => {
       calls.push({ path, method, body })
       const own = answers[`${method} ${path}`]
       if (own) return own()
+      if (slow && path === '/api/me') {
+        const [now, wait] = [me, slow]
+        slow = null
+        await wait
+        init.signal?.throwIfAborted()
+        return Response.json(now)
+      }
       if (path === '/api/sync/past') return Response.json({ rev: 1, games: body.games })
       if (path === '/api/sign-in/email') me = { ...me, account: ANA }
       if (path === '/api/sign-out' || (path === '/api/me' && method === 'DELETE')) {
@@ -51,12 +61,13 @@ const called = (path: string) => calls.filter((call) => call.path === path)
 
 function open(path = '/account') {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
+  const client = createQueryClient({ retryDelay: 0 })
   render(
-    <QueryClientProvider client={createQueryClient({ retryDelay: 0 })}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
-  return router
+  return client
 }
 
 async function askForCode() {
@@ -224,6 +235,31 @@ describe('the account page', () => {
     expect(currentAccount()).toBeNull()
     expect(currentGames().size).toBe(0)
     expect(Object.keys(localStorage).some((key) => key.includes('@ana'))).toBe(false)
+  })
+
+  it('stays signed out when an older answer comes late', async () => {
+    setAccount(ANA)
+    me = { ...NOBODY, account: ANA }
+    const client = open()
+    await screen.findByRole('button', { name: 'Sign out' })
+    let arrive = () => {}
+    slow = new Promise((resolve) => {
+      arrive = resolve
+    })
+    void client.refetchQueries()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(currentAccount()).toBeNull())
+    await act(async () => arrive())
+    expect(await screen.findByLabelText('Email')).toBeTruthy()
+    expect(currentAccount()).toBeNull()
+  })
+
+  it('says so when it could not sign out the other devices', async () => {
+    setAccount(ANA)
+    answers['POST /api/sign-out'] = refusal(401, 'signed_out', 'Sign in first')
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out on all devices' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Sign in first')
   })
 
   it('stays signed in when signing out did not reach the server', async () => {

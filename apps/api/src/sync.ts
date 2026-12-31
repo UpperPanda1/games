@@ -46,13 +46,18 @@ END`
 /**
  * All games that changed since a revision, and those just sent, whoever won. In the same form
  * as `encodeGames`, joined by the database, so that a whole archive costs little time here.
+ * A browser that knows a later revision than the newest one here has seen the database before it
+ * was set back to an earlier day. It gets everything, and a lower revision, which tells it so.
  */
 const READ_GAMES = `
-SELECT max(rev) AS rev, group_concat(
+WITH newest AS (SELECT coalesce(max(rev), 0) AS rev FROM results WHERE user_id = ?1)
+SELECT (SELECT rev FROM newest) AS rev, group_concat(
   no || ' ' || (hard + 2 * imported) || ' ' || coalesce(finished_at, 0) || ' ' || guesses,
   char(10)) AS games
 FROM (
-  SELECT * FROM results WHERE user_id = ?1 AND rev > ?3 AND pack = ?2
+  SELECT * FROM results
+  WHERE user_id = ?1 AND pack = ?2
+    AND rev > (SELECT CASE WHEN rev < ?3 THEN 0 ELSE ?3 END FROM newest)
   UNION
   SELECT * FROM results
   WHERE user_id = ?1 AND pack = ?2 AND no IN (SELECT value ->> 0 FROM json_each(?4))
@@ -96,11 +101,11 @@ export async function exchange(
   const list = JSON.stringify(rows)
   const save = db.prepare(SAVE_GAMES).bind(player, pack, list, now)
   const read = db.prepare(READ_GAMES).bind(player, pack, since, list)
-  const answers = await db.batch<{ rev: number | null; games: string | null }>(
+  const answers = await db.batch<{ rev: number; games: string | null }>(
     rows.length === 0 ? [read] : [save, read],
   )
   const row = answers.at(-1)?.results[0]
-  return { rev: Math.max(row?.rev ?? 0, since), games: row?.games ?? '' }
+  return { rev: row?.rev ?? 0, games: row?.games ?? '' }
 }
 
 /** The rows to store. Works while the puzzles are switched off too, since it tells no answer. */

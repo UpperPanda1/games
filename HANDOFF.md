@@ -66,7 +66,7 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 | Check | Result on December 31, 2026 |
 | --- | --- |
 | `pnpm check` | Clean |
-| `pnpm test` | 405 tests pass |
+| `pnpm test` | 413 tests pass |
 | `pnpm e2e` | 28 pass in Chromium on GitHub. One runs on desktop only, so phone skips it |
 | `wrangler deploy --dry-run` | Passed. Nothing has been deployed |
 

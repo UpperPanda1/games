@@ -52,12 +52,13 @@ async function exchangeAll(closing: boolean): Promise<void> {
 
   let batch = waiting()
   do {
-    const answer = await exchange(id, batch, closing)
+    const since = revision(id)
+    const answer = await exchange(id, since, batch, closing)
     // Someone signed out or in while the request was under way.
     if (currentAccount()?.id !== id) return
     const rows = decodeGames(answer.games)
     if (!rows) throw new Error('The answer cannot be read')
-    storeSynced(id, new Map(batch), rows, answer.rev)
+    storeSynced(id, new Map(batch), rows, answer.rev, answer.rev < since)
     const known = new Set(rows.map(({ no }) => no))
     for (const [no] of batch) if (!known.has(no)) unknown.add(no)
     batch = waiting()
@@ -67,12 +68,13 @@ async function exchangeAll(closing: boolean): Promise<void> {
 
 async function exchange(
   player: string,
+  since: number,
   games: readonly [number, SavedGame][],
   closing: boolean,
 ): Promise<{ rev: number; games: string }> {
   const body = {
     player,
-    since: revision(player),
+    since,
     games: encodeGames(games.map(([no, game]) => toSynced(no, game))),
   }
   try {

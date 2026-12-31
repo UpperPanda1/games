@@ -23,6 +23,8 @@ export type Games = ReadonlyMap<number, SavedGame>
 const GUEST = `game:${PAST}:`
 const prefixOf = (id: string) => `game@${id}:${PAST}:`
 const REVISION = 'sync@'
+/** The name typed last for a room, see room/player.ts. */
+export const NAME_KEY = 'player-name'
 
 function prefix(): string {
   const account = currentAccount()
@@ -143,16 +145,28 @@ export function revision(id: string): number {
 
 /**
  * Takes over the copies of the server, which has the last word on every game in `asked`. Only a
- * game that went on here in the meantime stays, and is sent again.
+ * game that went on here in the meantime stays, and is sent again. `rewound` means that the
+ * database was set back to an earlier day: then nothing here counts as sent any more, except for
+ * what this answer holds.
  */
 export function storeSynced(
   id: string,
   asked: ReadonlyMap<number, SavedGame>,
   rows: readonly SyncedGame[],
   rev: number,
+  rewound = false,
 ): void {
   const next = new Map(currentGames())
   let kept = true
+  if (rewound) {
+    // Erasing works on a full storage too, so the next answer cannot look like this again.
+    erase(REVISION + id)
+    for (const [no, { sent, ...mine }] of next) {
+      if (!sent) continue
+      write(prefixOf(id) + no, mine)
+      next.set(no, mine)
+    }
+  }
   for (const row of rows) {
     const { no, guesses, hard, imported, finishedAt } = row
     const mine = next.get(no)
@@ -176,7 +190,7 @@ export function storeSynced(
       // Then everything comes again.
     }
   }
-  if (rows.length === 0) return
+  if (rows.length === 0 && !rewound) return
   games = next
   notify()
 }
@@ -223,5 +237,6 @@ export function forgetAccount(which: 'sent' | 'all'): void {
     if (which === 'all' || game.sent) erase(own + no)
   }
   erase(REVISION + account.id)
+  erase(NAME_KEY)
   setAccount(null)
 }

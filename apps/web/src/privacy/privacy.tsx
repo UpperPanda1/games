@@ -45,8 +45,16 @@ export function Privacy() {
         <h2>Against abuse</h2>
         <p>
           Your network address is used to stop floods of requests. For sign-in codes, a scrambled
-          form of it and of your email address is counted for up to three days. Forms may be checked
-          by Cloudflare Turnstile, which tells people from robots.
+          form of it and of your email address is counted for up to three days. An address that asks
+          for a code but never uses it is erased within two days. Forms may be checked by Cloudflare
+          Turnstile, which tells people from robots.
+        </p>
+      </section>
+      <section>
+        <h2>When you write to us</h2>
+        <p>
+          We get your message, the page you were on and, if you add it, your address. They are kept
+          until we have dealt with them.
         </p>
       </section>
       <section>

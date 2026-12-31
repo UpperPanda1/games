@@ -61,7 +61,7 @@ For smaller choices, pick the option that fits this file, say which one, and car
 | Front end | React single-page app with Vite. No server rendering |
 | API | Hono on one Worker. Only `/api/*` reaches the Worker, so page loads stay free |
 | Rooms | One Durable Object per room, sleeping WebSockets, alarms for every deadline. After each change every player gets one full view, never a small update |
-| Database | D1 with hand-written SQL migrations, because the tables use `WITHOUT ROWID` and checks that Drizzle cannot generate. Drizzle comes with accounts in phase 2 if it still helps |
+| Database | D1 with hand-written SQL migrations, because the tables use `WITHOUT ROWID` and checks that Drizzle cannot generate. |
 | Packs | Every answer of a pack sits in one `packs` row, rebuilt from `puzzles` by `REBUILD_PACK` after each change. The server cuts it by date |
 | Solo games | Local storage, one key per puzzle (`game:past:1062`), read once and kept in memory. The guesses decide whether a game is finished, not the saved time |
 | Offline | A hand-written service worker keeps the files of one build. The app itself keeps the pack, so the off switch can erase it. An update waits until the player taps Reload |
@@ -255,6 +255,7 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - **Old servers:** if a check of the preview gives yesterday's answer, look for a preview that is still running on port 4173.
 - **Room connections:** a browser cannot read why a WebSocket was refused. To give a reason, accept it, send `end`, then close.
 - **Better Auth:** it hides a failed email, so `accounts.ts` asks it for a code and sends that itself. Its check of the tables is off because it costs 13 queries on every new server. The tests run it against the real migrations.
+- **Setting the database back:** a browser may then know a later revision than the server. The server answers with its lower one, and the browser sends again whatever is missing. Never answer with a revision below the asked one for another reason.
 - **One sync at a time:** `syncGames` returns the run that is under way, unless the account has changed. Then the next one waits for it.
 - **Promises kept from failure:** when a shared promise can fail at once, clear it in its own `catch`, not in the callback. The assignment comes after the callback and would keep the failed one.
 - **Limits in tests:** local requests have no address, so all share one. Browser tests give each device a `cf-connecting-ip` of its own.

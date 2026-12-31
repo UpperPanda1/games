@@ -56,9 +56,24 @@ No way into someone else's account and no lost games, but 17 flaws. All are fixe
 | A deletion that worked could look failed | The browser lets go of the account first, and asks who is there after |
 | "On all devices" was not true for a device that is offline or open | The text says what happens, and the other device can remove everything |
 | Without the script of the check for robots, the button stayed dead | It says so, and can try again |
-| Over plain http, the session cookie travelled in the open | The Worker sends everyone to https |
+| Over plain http, the session cookie travelled in the open | The API answers only over https. The pages need Cloudflare's "Always Use HTTPS", see the deployment guide |
 | Other devices never heard about results that were judged again | They get a new revision |
 | Smaller ones | A code step that survives a reload, a button for a new code, honest messages when saving fails, the account's name in rooms, one rule for long names, the focus for screen readers, a date for deleting backups |
+
+Then a fresh reader checked the fixes, and again found no way into someone else's account. Eight smaller flaws, all fixed, each with a test that failed first except for the third:
+
+| Problem | Fix |
+| --- | --- |
+| With two tabs open, a corrected word could still make the sync run without end | The game screen no longer changes a game that the server has judged |
+| Visitors on IPv6 sent a cut address to the check for robots | It gets the whole one |
+| With `http://` the page opens, but its puzzles do not load | The deployment guide says that the setting for https is required |
+| After setting the database back to an earlier day, browsers believed that lost games were saved | The server's lower revision tells them, and they send those games again |
+| The name of the last player was filled in for the next one in the same browser | It goes with the account |
+| A late answer could bring back an account on screen after signing out | Signing in or out cancels older questions |
+| A game added to the account lost that mark with its next guess | The mark stays |
+| "On all devices" could claim success without a session | It says that you have to sign in again |
+
+Logs no longer keep each request, because those hold network addresses, and the privacy page names two more things that are stored.
 
 The browser tests found one more: starting the check for robots again after it failed at once kept the first failure.
 

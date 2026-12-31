@@ -3,7 +3,7 @@ import { env, exports } from 'cloudflare:workers'
 import type { Me } from '@games/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import worker, { app } from '../src/index.ts'
-import { Browser, mails, stubServices } from './browser.ts'
+import { Browser, mails, stubServices, visitors } from './browser.ts'
 
 beforeEach(() => stubServices())
 afterEach(async () => {
@@ -280,6 +280,15 @@ describe('an account', () => {
     expect((await other.me()).account).not.toBeNull()
   })
 
+  it('does not claim to have signed out everywhere when it could not', async () => {
+    const [phone, laptop] = [new Browser(), new Browser()]
+    await phone.signIn('ana@example.test')
+    await laptop.signIn('ana@example.test')
+    phone.cookies.clear()
+    expect((await phone.post('/sign-out', { everywhere: true })).status).toBe(401)
+    expect((await laptop.me()).account).not.toBeNull()
+  })
+
   it('never travels in the open', async () => {
     const response = await exports.default.fetch(
       new Request('http://games.test/api/me', { redirect: 'manual' }),
@@ -359,7 +368,11 @@ describe('the check for robots', () => {
     app.fetch(
       new Request('https://games.test/api/sign-in/code', {
         method: 'POST',
-        headers: { origin: 'https://games.test', 'content-type': 'application/json' },
+        headers: {
+          origin: 'https://games.test',
+          'content-type': 'application/json',
+          'cf-connecting-ip': '2001:db8::1',
+        },
         body: JSON.stringify(body),
       }),
       human,
@@ -378,6 +391,8 @@ describe('the check for robots', () => {
     expect((await ask({ email: 'ana@example.test' })).status).toBe(403)
     expect((await ask({ email: 'ana@example.test', human: 'robot' })).status).toBe(403)
     expect((await ask({ email: 'ana@example.test', human: 'person' })).status).toBe(200)
+    // The whole address, not the part that the limits count.
+    expect(visitors.at(-1)).toBe('2001:db8::1')
     expect(mails).toHaveLength(1)
   })
 })

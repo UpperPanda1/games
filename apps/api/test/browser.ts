@@ -33,11 +33,16 @@ export function stubServices({ mailStatus = 200 } = {}) {
       return Response.json({ access_token: 'secret-token', id_token: token, expires_in: 60 })
     }
     if (url === 'https://challenges.cloudflare.com/turnstile/v0/siteverify') {
-      return Response.json({ success: JSON.parse(String(init.body)).response === 'person' })
+      const { response, remoteip } = JSON.parse(String(init.body))
+      visitors.push(remoteip)
+      return Response.json({ success: response === 'person' })
     }
     throw new Error(`A test asked for ${url}`)
   })
 }
+
+/** The addresses that the check for robots was told. */
+export const visitors: unknown[] = []
 
 /** One browser: it keeps cookies, and has an address of its own for the limits. */
 export class Browser {

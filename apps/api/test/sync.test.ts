@@ -202,6 +202,15 @@ describe('the owner', () => {
   })
 })
 
+describe('a database that was set back to an earlier day', () => {
+  it('sends everything it has, with its own lower revision', async () => {
+    await sync(ana, 0, [game(0, 'crane,zebra', 5)])
+    expect(await sync(ana, 40)).toEqual({ rev: 1, games: [game(0, 'crane,zebra', 5)] })
+    await env.DB.prepare('DELETE FROM results').run()
+    expect(await sync(ana, 40)).toEqual({ rev: 0, games: [] })
+  })
+})
+
 describe('a large archive', () => {
   it('reads only what is new', async () => {
     const plan = await env.DB.prepare(

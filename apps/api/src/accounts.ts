@@ -165,7 +165,8 @@ accounts.post('/sign-out', smallBody, async (c) => {
   if (!hasAccounts(c.env)) return fail(c, 404, 'not_found', 'Not found')
   const session = await readSession(c)
   const { everywhere } = Object(await readJson(c))
-  if (everywhere === true && session) {
+  if (everywhere === true) {
+    if (!session) return fail(c, 401, 'signed_out', 'Sign in again to do that')
     await c.env.DB.prepare('DELETE FROM session WHERE userId = ?').bind(session.account.id).run()
   }
   const { headers } = await auth(c).api.signOut({

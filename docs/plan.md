@@ -253,7 +253,7 @@ The gap between the last two columns is why rooms must use Cloudflare's sleeping
 | Stolen session | Cookie that scripts cannot read, same-site, encrypted connections only, all sessions can be ended from the account page |
 | Another site opening a room connection as you | Check the page origin and session before accepting the connection |
 | Guessing room codes | About 887 million codes and a limit on joins. The API checks that a code exists before waking a room object |
-| Sign-in code abuse | Codes last 10 minutes with 5 tries. Cloudflare Turnstile in front, a cooling-off delay in place of a lockout, and a daily email cap for the whole site with an alert |
+| Sign-in code abuse | Codes last 10 minutes with 5 tries. Cloudflare Turnstile in front, limits by sender that come before those of a mailbox, and a daily email cap for the whole site |
 | Scripts using up the free limits | Turnstile and limits on creating guests and rooms, counted by session and address together, since one mobile address can hold many people |
 | Fake results | The server recomputes every result from the guesses and rejects impossible ones |
 | Reading other people's data | Every query is limited to the signed-in user or an accepted friend, with a test for each route |
@@ -264,7 +264,7 @@ The gap between the last two columns is why rooms must use Cloudflare's sleeping
 
 Cloudflare's built-in limiter is [approximate and per location](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/). Use it for general traffic, and keep strict counts for sign-in codes in D1.
 
-Store the minimum: email, name, time zone, settings and game results. Only accepted friends can see a profile, and it can be made private. Export gives a JSON file.
+Store the minimum: email, name and game results. Only accepted friends can see a profile, and it can be made private. Export gives a JSON file.
 
 Deletion removes the account and its results, and changes the name to "deleted player" in rooms shared with others. Guest identities unused for 90 days go through the same steps. A room clears its own storage once its result is saved. Weekly exports are kept for 30 days, so a deleted account leaves the last backup within a month. Say this on the privacy page, and publish it with terms before launch.
 

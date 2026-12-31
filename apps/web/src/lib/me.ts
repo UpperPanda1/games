@@ -10,20 +10,29 @@ const ME = ['me']
 export function useMe() {
   return useQuery<Me>({
     queryKey: ME,
-    queryFn: async () => remember(await (await request('/api/me')).json()),
+    queryFn: async ({ signal }) => {
+      const me: Me = await (await request('/api/me', { signal })).json()
+      signal.throwIfAborted()
+      return remember(me)
+    },
   })
 }
 
 /** Takes over an answer that came with another request. */
 export function useRemember() {
   const client = useQueryClient()
-  return (me: Me) => client.setQueryData<Me>(ME, remember(me))
+  return (me: Me) => {
+    // An older answer that is still on its way must not replace this one.
+    void client.cancelQueries({ queryKey: ME })
+    client.setQueryData<Me>(ME, remember(me))
+  }
 }
 
 /** Takes an account off this browser after the server has let go of it. */
 export function useForget() {
   const client = useQueryClient()
   return (which: 'sent' | 'all') => {
+    void client.cancelQueries({ queryKey: ME })
     forgetAccount(which)
     return client.resetQueries({ queryKey: ME })
   }

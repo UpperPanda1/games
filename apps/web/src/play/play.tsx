@@ -88,15 +88,17 @@ function Puzzle({ no, answer, pack, words }: Props) {
     const next = [...guesses, word]
     const over = statusOf(next, answer) !== 'playing'
     setMine(next.join())
-    setUnsaved(!saveGame(no, { guesses: next, hard, finishedAt: over ? Date.now() : null }))
+    const imported = saved?.imported && { imported: true as const }
+    const finishedAt = over ? Date.now() : null
+    setUnsaved(!saveGame(no, { guesses: next, hard, finishedAt, ...imported }))
     return null
   }
 
-  // Only after a word was corrected: the last guess of an open game is now the answer.
+  // Only after a word was corrected: the last guess of an open game is now the answer. A game
+  // that the server has judged stays as it is, or two tabs would change and send it without end.
   useEffect(() => {
-    if (saved && saved.finishedAt === null && status !== 'playing') {
-      const { sent: _, ...game } = saved
-      saveGame(no, { ...game, finishedAt: Date.now() })
+    if (saved && !saved.sent && saved.finishedAt === null && status !== 'playing') {
+      saveGame(no, { ...saved, finishedAt: Date.now() })
     }
   }, [no, saved, status])
 

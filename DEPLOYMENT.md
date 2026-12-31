@@ -14,9 +14,9 @@ You lose nothing by it. Page files are free and unlimited on Workers too, and a 
 | --- | --- | --- |
 | Worker `games` | The API under `/api`, and pages that are not files | `apps/api/wrangler.jsonc` |
 | Static files | The app, fonts and icons, from `apps/web/dist/client` | made by `pnpm build` |
-| D1 database `games` | Puzzles, the on/off switch, reports | `apps/api/migrations` |
+| D1 database `games` | Puzzles, the on/off switch, reports, accounts and their games | `apps/api/migrations` |
 | Durable Object `Room` | One for each live room | `apps/api/src/room.ts` |
-| Rate limits | New rooms, reports, tries at the owner's key | `apps/api/wrangler.jsonc` |
+| Rate limits | New rooms, reports, sign-in, sync, tries at the owner's key | `apps/api/wrangler.jsonc` |
 | Secret `ADMIN_KEY` | Opens the owner's page at `/admin` | Cloudflare only, never in git |
 | Accounts | Sign-in and saved games. Off until their keys are set | "Accounts" below |
 
@@ -87,7 +87,7 @@ pnpm --filter @games/api exec wrangler secret put NAME
 
 **2. Google.** Works on a `workers.dev` address too.
 
-1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), make a project, fill in the consent screen (name, support email) and publish it. The site asks only for email and profile, which needs no review by Google.
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), make a project, fill in the consent screen (name, support email) and publish it. The site asks only for email and profile, which needs no review of its own. To show the name of the site on the sign-in screen, Google may first want to verify it, with your own domain and the privacy page. Signing in should work before that.
 2. Create a client of the type "Web application". As the authorized redirect address, enter `https://YOUR-ADDRESS/api/auth/callback/google`.
 3. Store its two values as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 
@@ -146,7 +146,7 @@ Once this is on, every push to `main` is a release. Change rule 9 in `CLAUDE.md`
 "routes": [{ "pattern": "example.com", "custom_domain": true }]
 ```
 
-3. In the domain's settings, under SSL/TLS, Edge Certificates, turn on "Always Use HTTPS".
+3. In the domain's settings, under SSL/TLS, Edge Certificates, turn on "Always Use HTTPS". This is required: without it, someone who opens the site with `http://` gets a page with no puzzles.
 4. If accounts are on, add the new address to the Google client and to the Turnstile widget.
 
 Keep "Wordle" and near spellings out of the name. Games without an account are saved per address, so move to the final domain before inviting many people: records on the `workers.dev` address do not come along.
@@ -159,7 +159,7 @@ Keep "Wordle" and near spellings out of the name. Games without an account are s
 | --- | --- |
 | Every few days | Open `/admin`. Add the days that are due, each checked against a second source, and read the reports |
 | Now and then | Copy added days into `data/puzzles.csv`, so that a new database starts complete. A **corrected** word has to go there too, or the next `pnpm live:seed` puts the old one back |
-| Weekly | `pnpm live:backup` writes `.wrangler/backup.sql`. Keep a copy somewhere safe, because it holds the players' email addresses, and **delete copies after 30 days**: the privacy page promises that. Cloudflare can also rewind the database, 7 days on the free plan and 30 on the paid one |
+| Weekly | `pnpm live:backup` writes `.wrangler/backup.sql`. Keep a copy somewhere safe, because it holds the players' email addresses, and **delete copies after 30 days**: the privacy page promises that. Cloudflare can also rewind the database, 7 days on the free plan and 30 on the paid one. After that, players' browsers notice it on their next visit and send again the games that the database lost. Accounts that were deleted since then come back, so delete them again |
 | After a problem | Workers & Pages, `games`, Logs shows every error |
 
 **If someone asks for the puzzles to be removed:** open `/admin` and switch them off. New visitors stop getting them at once. An open page asks again within 15 minutes, and a device that comes back erases its copy. A device that stays offline keeps its copy until it is online again. Rooms with dictionary words go on working. Then answer the message.
