@@ -61,8 +61,8 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 | Check | Result on December 31, 2026 |
 | --- | --- |
 | `pnpm check` | Clean |
-| `pnpm test` | TESTS |
-| `pnpm e2e` | E2E |
+| `pnpm test` | 277 tests pass |
+| `pnpm e2e` | 20 pass in Chromium on GitHub. One runs on desktop only, so phone skips it |
 | `wrangler deploy --dry-run` | Passed. Nothing has been deployed |
 
 Two reviews by a fresh reader found 14 and 13 flaws in phases 0 and 1. All are fixed, each with a test where one was possible. See [docs/phase-0.md](docs/phase-0.md) and [docs/phase-1.md](docs/phase-1.md).
