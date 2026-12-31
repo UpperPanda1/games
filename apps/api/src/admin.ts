@@ -11,6 +11,7 @@ import { type App, addressOf, fail, readJson, smallBody } from './http.ts'
 import { packSwitch, puzzleEntry } from './messages.ts'
 import { rebuildPack } from './packs.ts'
 import { acceptedWords } from './room-words.ts'
+import { judgeAgain } from './sync.ts'
 
 const PACK = 'past'
 /** A shorter secret could be guessed, so it counts as not set. */
@@ -52,6 +53,7 @@ admin.post('/puzzles', smallBody, async (c) => {
        ON CONFLICT (pack, no) DO UPDATE SET answer = excluded.answer`,
     ).bind(PACK, no, dayOf(no), answer),
     rebuildPack(c.env.DB, PACK),
+    ...(no < count ? [judgeAgain(c.env.DB, PACK, no, answer)] : []),
   ])
   console.log({ event: 'puzzle_saved', no })
   return overview(c)

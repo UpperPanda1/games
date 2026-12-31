@@ -58,3 +58,10 @@ function checkHints(word: string, { guesses, answer }: Game): GuessProblem | nul
   }
   return null
 }
+
+/** Whether a whole game was played by the rule of hard mode. */
+export function keepsHints(guesses: readonly string[], answer: string): boolean {
+  return guesses.every(
+    (guess, i) => checkHints(guess, { answer, guesses: guesses.slice(0, i), hard: true }) === null,
+  )
+}

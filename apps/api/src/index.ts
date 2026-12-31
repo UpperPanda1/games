@@ -1,12 +1,17 @@
 import { encodePack, isRoomCode, newRoomCode } from '@games/core'
 import { Hono } from 'hono'
+import { accounts, signedIn } from './accounts.ts'
 import { addReport, admin } from './admin.ts'
+import { cleanUp } from './counts.ts'
 import type { AppEnv } from './env.ts'
 import { type App, addressOf, fail, fromThisSite, readJson, smallBody } from './http.ts'
+import { isHuman } from './human.ts'
 import { report, roomConfig } from './messages.ts'
 import { readPack } from './packs.ts'
 import { page } from './pages.ts'
 import { randomBelow } from './random.ts'
+
+import { sync, syncBody } from './sync.ts'
 
 export { Room } from './room.ts'
 
@@ -31,10 +36,15 @@ app.get('/packs/:pack', async (c) => {
   return c.text(encodePack([pack.answers]))
 })
 
+app.post('/sync/:pack', syncBody, signedIn, sync)
+
 app.post('/reports', smallBody, async (c) => {
   const body = report.safeParse(await readJson(c))
   if (!body.success) return fail(c, 400, 'bad_request', 'Write a few words, up to 1,000 letters')
   if (!fromThisSite(c)) return fail(c, 403, 'wrong_origin', 'Not allowed from another site')
+  if (!(await isHuman(c, body.data.human))) {
+    return fail(c, 403, 'not_human', 'The check for robots did not pass. Try again')
+  }
   const { success } = await c.env.REPORTS.limit({ key: addressOf(c) })
   if (!success) return fail(c, 429, 'slow_down', 'Too many messages. Try again in a minute')
   if (!(await addReport(c.env.DB, body.data, Date.now()))) {
@@ -74,9 +84,13 @@ app.get('/rooms/:code/socket', (c) => {
   return c.env.ROOMS.get(c.env.ROOMS.idFromName(code)).fetch(c.req.raw)
 })
 
+// Last, because its rules on origins and caches are for its own routes only.
+app.route('/', accounts)
+
 export default {
   fetch(request, env, context) {
     const isApi = /^\/api(\/|$)/.test(new URL(request.url).pathname)
     return isApi ? app.fetch(request, env, context) : page(request, env.ASSETS)
   },
+  scheduled: (_, env) => cleanUp(env.DB, Date.now()),
 } satisfies ExportedHandler<AppEnv>

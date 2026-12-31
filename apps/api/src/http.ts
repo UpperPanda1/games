@@ -1,9 +1,14 @@
+import type { Account } from '@games/core'
 import type { Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { AppEnv } from './env.ts'
 
-export type App = { Bindings: AppEnv }
+export type App = {
+  Bindings: AppEnv
+  /** Only there in routes that stand behind `signedIn`. */
+  Variables: { account: Account; signedInAt: number }
+}
 
 export function fail(c: Context, status: ContentfulStatusCode, code: string, message: string) {
   c.header('cache-control', 'no-store')

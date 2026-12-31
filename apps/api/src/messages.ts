@@ -1,5 +1,6 @@
 import {
   type ClientMessage,
+  LONGEST_NAME,
   ROOM_ROUNDS,
   ROOM_SECONDS,
   ROOM_WORDS,
@@ -14,10 +15,7 @@ export const roomConfig = z.object({
   hard: z.boolean(),
 }) satisfies z.ZodType<RoomConfig>
 
-export const report = z.object({
-  page: z.string().max(200),
-  text: z.string().trim().min(1).max(1000),
-})
+export const syncRequest = z.object({ since: z.int().min(0), games: z.string() })
 
 const answer = z
   .string()
@@ -34,12 +32,33 @@ export const puzzleEntry = z.object({
 
 export const packSwitch = z.object({ enabled: z.boolean() })
 
+const email = z.string().trim().toLowerCase().max(200).pipe(z.email())
+/** What the check for robots gave the browser. */
+const human = z.string().max(2048).optional()
+
+export const report = z.object({
+  page: z.string().max(200),
+  text: z.string().trim().min(1).max(1000),
+  human,
+})
+
+export const codeRequest = z.object({ email, human })
+export const codeSignIn = z.object({
+  email,
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/),
+})
+
 const playerName = z
   .string()
   .max(200)
   // Control and invisible characters could reorder or hide the names next to them.
   .transform((name) => name.replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim())
-  .pipe(z.string().min(1).max(20))
+  .pipe(z.string().min(1).max(LONGEST_NAME))
+
+export const nameChange = z.object({ name: playerName })
 
 const clientMessage = z.discriminatedUnion('type', [
   z.object({

@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@games/core": "workspace:*",
+    "better-auth": "1.7.32",
     "hono": "5.0.7",
     "zod": "4.6.7"
   },

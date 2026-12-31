@@ -1,0 +1,143 @@
+import {
+  decodeGames,
+  openCount,
+  SYNC_LIMIT,
+  type SyncedGame,
+  settle,
+  WORD_LENGTH,
+} from '@games/core'
+import type { Context } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { type App, fail, fromThisSite, readJson } from './http.ts'
+import { syncRequest } from './messages.ts'
+
+/** 200 games of six guesses are 12 KB. */
+export const syncBody = bodyLimit({
+  maxSize: 16_000,
+  onError: (c) => fail(c, 413, 'too_large', 'Too much data'),
+})
+
+/**
+ * Saves games by the merge rules of `replaces` in core. The rules stand in the statement itself,
+ * so that two devices that write at the same moment cannot both win. A copy that loses changes
+ * nothing, and costs no write.
+ */
+const SAVE_GAMES = `
+INSERT INTO results (user_id, pack, no, status, guesses, n, hard, imported, finished_at,
+                     received_at, rev)
+SELECT ?1, ?2, game ->> 0, game ->> 1, game ->> 2, game ->> 3, game ->> 4, game ->> 5, game ->> 6,
+       ?4, (SELECT coalesce(max(rev), 0) + 1 FROM results WHERE user_id = ?1)
+FROM (SELECT value AS game FROM json_each(?3))
+WHERE true
+ON CONFLICT (user_id, pack, no) DO UPDATE SET
+  status = excluded.status, guesses = excluded.guesses, n = excluded.n, hard = excluded.hard,
+  imported = excluded.imported, finished_at = excluded.finished_at,
+  received_at = excluded.received_at, rev = excluded.rev
+WHERE CASE
+  WHEN results.finished_at IS NULL THEN
+    excluded.finished_at IS NOT NULL
+    OR (excluded.n > results.n
+        AND substr(excluded.guesses, 1, length(results.guesses)) = results.guesses)
+  ELSE excluded.finished_at IS NOT NULL
+    AND (excluded.finished_at, excluded.n, excluded.guesses)
+      < (results.finished_at, results.n, results.guesses)
+END`
+
+/**
+ * All games that changed since a revision, and those just sent, whoever won. In the same form
+ * as `encodeGames`, joined by the database, so that a whole archive costs little time here.
+ */
+const READ_GAMES = `
+SELECT max(rev) AS rev, group_concat(
+  no || ' ' || (hard + 2 * imported) || ' ' || coalesce(finished_at, 0) || ' ' || guesses,
+  char(10)) AS games
+FROM (
+  SELECT * FROM results WHERE user_id = ?1 AND rev > ?3 AND pack = ?2
+  UNION
+  SELECT * FROM results
+  WHERE user_id = ?1 AND pack = ?2 AND no IN (SELECT value ->> 0 FROM json_each(?4))
+)`
+
+/** Takes the games that changed in a browser, and gives back what changed elsewhere. */
+export async function sync(c: Context<App>) {
+  const { id } = c.var.account
+  if (!fromThisSite(c)) return fail(c, 403, 'wrong_origin', 'Not allowed from another site')
+  const { success } = await c.env.SYNC.limit({ key: id })
+  if (!success) return fail(c, 429, 'slow_down', 'Too many changes at once. Wait a minute')
+  const body = syncRequest.safeParse(await readJson(c))
+  const games = body.success ? decodeGames(body.data.games) : null
+  if (!body.success || !games || games.length > SYNC_LIMIT) {
+    return fail(c, 400, 'bad_request', 'These games cannot be read')
+  }
+
+  c.header('cache-control', 'no-store')
+  const { since } = body.data
+  return c.json(await exchange(c.env.DB, id, c.req.param('pack') ?? '', since, games))
+}
+
+interface Exchange {
+  /** Ask with this number next time. */
+  rev: number
+  games: string
+}
+
+export async function exchange(
+  db: D1Database,
+  player: string,
+  pack: string,
+  since: number,
+  games: readonly SyncedGame[],
+): Promise<Exchange> {
+  const now = Date.now()
+  const rows = games.length === 0 ? [] : await settleAll(db, pack, games, now)
+  const list = JSON.stringify(rows)
+  const save = db.prepare(SAVE_GAMES).bind(player, pack, list, now)
+  const read = db.prepare(READ_GAMES).bind(player, pack, since, list)
+  const answers = await db.batch<{ rev: number | null; games: string | null }>(
+    rows.length === 0 ? [read] : [save, read],
+  )
+  const row = answers.at(-1)?.results[0]
+  return { rev: Math.max(row?.rev ?? 0, since), games: row?.games ?? '' }
+}
+
+/** The rows to store. Works while the puzzles are switched off too, since it tells no answer. */
+async function settleAll(db: D1Database, pack: string, games: readonly SyncedGame[], now: number) {
+  const answers = await db
+    .prepare('SELECT answers FROM packs WHERE pack = ?')
+    .bind(pack)
+    .first<string>('answers')
+  const count = Math.min((answers?.length ?? 0) / WORD_LENGTH, openCount(now))
+  return games
+    .filter(({ no }) => no < count)
+    .map((game) => {
+      const answer = answers?.slice(game.no * WORD_LENGTH, (game.no + 1) * WORD_LENGTH) ?? ''
+      const { no, guesses, hard, imported, finishedAt } = settle(game, answer, now)
+      const status = finishedAt === null ? 'playing' : guesses.at(-1) === answer ? 'won' : 'lost'
+      return [
+        no,
+        status,
+        guesses.join(),
+        guesses.length,
+        hard ? 1 : 0,
+        imported ? 1 : 0,
+        finishedAt,
+      ]
+    })
+}
+
+/**
+ * Judges the stored results of one puzzle again, after the owner corrected its word. Goes through
+ * every result, which is fine for something so rare.
+ */
+export function judgeAgain(db: D1Database, pack: string, no: number, answer: string) {
+  return db
+    .prepare(
+      `UPDATE results SET
+         status = CASE WHEN guesses LIKE '%' || ?3 THEN 'won' WHEN n = 6 THEN 'lost'
+                       ELSE 'playing' END,
+         finished_at = CASE WHEN guesses LIKE '%' || ?3 OR n = 6
+                            THEN coalesce(finished_at, received_at) END
+       WHERE pack = ?1 AND no = ?2`,
+    )
+    .bind(pack, no, answer)
+}
