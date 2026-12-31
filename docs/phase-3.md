@@ -102,7 +102,7 @@ The owner wants people to sign in with a username and a password, and nothing el
 | Changing a password | On the account page, with the current one. Signs out every other device | The only answer when someone else has learned it |
 | Making an account | Two rows in one batch, by this site's own SQL. The library only signs in | Its own way takes two steps, and a stop between them would leave a name that nobody can open |
 | No migration | The username is stored in the `email` column as `ana@name.invalid`, an address that cannot exist | The library wants an address, and the column is already unique |
-| Limits | Sign-in: 10 tries an hour for one name from one place, 100 an hour for one name, 200 a day from one place. New accounts: 20 a day from one place, 1,000 a day in all. On top, 10 requests a minute from one place | Guessing gets nowhere, one stranger cannot lock a name, and one script cannot use up the rows that may be written in a day |
+| Limits | Sign-in: 10 tries an hour for one name from one place, 60 an hour from one place, 100 an hour for one name. New accounts: 40 a day from one place, 1,000 a day in all. Saved games: 5,000 a day for one account. On top, 30 requests a minute from one place | Guessing gets nowhere, one home connection cannot lock a name, and one account cannot use up the rows that may be written in a day |
 | What is said | The same words for a wrong password and an unknown name. That a name is taken has to be said when making an account | As little as possible |
 | Removed | Google, emailed codes, Resend, the local mailbox | Not wanted, and what is not there cannot break |
 
@@ -111,8 +111,32 @@ The owner wants people to sign in with a username and a password, and nothing el
 - [x] Rules for names and passwords in `core`, with unit tests
 - [x] Server: sign up, sign in, change the password, the limits. Tested against a real local database
 - [x] Page: sign in, create an account, change the password. Component tests, and browser tests on two devices
-- [ ] A second reader tries to break in
-- [ ] The documents and the privacy page
+- [x] A second reader tries to break in
+- [x] The documents and the privacy page
+
+### What the second reader found
+
+No way into someone else's account, but twelve flaws. All are fixed, each with a test that failed first where one was possible.
+
+| Problem | Fix |
+| --- | --- |
+| One account could use up the site's written rows of a day in four minutes, by sending the same games again and again | 5,000 saved games a day for one account |
+| One home connection with IPv6 counted as 256 places, enough to lock a name or to use up the new accounts of a day | IPv6 counts by its first 56 bits |
+| Strangers who guess at a name could keep its owner from changing the password | The limit for a name from anywhere holds for signing in only |
+| Tries that were refused still counted against everyone behind the same address, until midnight | The narrow limit comes first, and the wide one lasts an hour |
+| After making an account and signing out, the page offered to make another one | It asks to sign in |
+| A sign-in with the old password could slip in while the password was changing | All other sessions end once more afterwards |
+| The other form could be opened while a request was running | Not until the answer is there |
+| The check of a new password looked at another text form than the key is made from | It looks at the same one |
+| Changing the password or name after the session had ended led nowhere | The page asks to sign in again |
+| The old password was taken as the new one | It says so |
+| The privacy page left out one case of counting | Added |
+| Leftovers of codes and Google | Removed |
+
+### Left open
+
+- A forgotten password. The owner could later get a button for it on `/admin`.
+- Processor time on Cloudflare, and how long the hashing takes on an old phone. On this project's computer it takes a tenth of a second.
 
 ## Part 3: rooms
 

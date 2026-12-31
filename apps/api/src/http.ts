@@ -32,8 +32,8 @@ export function fromThisSite(c: Context): boolean {
 }
 
 /**
- * Where a request comes from, for the limits. One IPv6 connection owns all addresses that share
- * the first four groups, so only those count.
+ * Where a request comes from, for the limits. One home with IPv6 often owns all addresses that
+ * share the first 56 bits, three groups and a half, so only those count.
  */
 export function addressOf(c: Context): string {
   const address = c.req.header('cf-connecting-ip') ?? 'unknown'
@@ -42,5 +42,6 @@ export function addressOf(c: Context): string {
   const groups = front === '' ? [] : front.split(':')
   // "::" stands for as many zeros as are missing.
   if (back !== undefined) while (groups.length < 4) groups.push('0')
-  return groups.slice(0, 4).join(':')
+  const [last = '0'] = groups.slice(3, 4)
+  return [...groups.slice(0, 3), last.padStart(4, '0').slice(0, 2)].join(':')
 }

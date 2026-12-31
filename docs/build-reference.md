@@ -14,10 +14,10 @@ This file holds what a developer needs open while building. The `puzzles` and `p
 | Offline (phase 1) | Service worker, written by hand | Keeps the app, the words and the pack on the device |
 | API | Hono on Workers, Zod for input checks | Small, typed, runs natively on Workers |
 | Database access | Hand-written SQL migrations and queries | The tables use `WITHOUT ROWID` and checks that Drizzle cannot generate. |
-| Sign-in | Better Auth with Google and email code. Guests come with room history | Guests can be [linked to a real account](https://better-auth.com/docs/plugins/anonymous) |
+| Sign-in | Better Auth with a username and a password. Guests come with room history | It looks after sessions and cookies. Guests can be [linked to a real account](https://better-auth.com/docs/plugins/anonymous) |
 | Tests | Vitest 5 with Cloudflare's test plugin, Playwright | Tests run against real local D1 and room objects |
 
-Email codes and Google avoid password hashing, which is likely to exceed the free plan's 10 ms of processor time per request.
+The slow part of the password hashing runs in the browser, because it exceeds the free plan's 10 ms of processor time per request. See part 2 of [phase-3.md](phase-3.md).
 
 ## Folders
 
@@ -41,7 +41,7 @@ Test cases, worked out with the same method (R right, N near, dash absent):
 
 ## Database tables
 
-Built: `puzzles`, `packs`, `reports`, and with accounts `user`, `session`, `account` and `verification` (named by Better Auth), `results` and `counts`. **For these the files in `apps/api/migrations` are the truth.** `results` there has `no`, `imported`, `received_at` and `rev` in place of some columns below, and no `profiles` table exists yet, since the name sits in `user`.
+Built: `puzzles`, `packs`, `reports`, and with accounts `user`, `session`, `account` and `verification` (named by Better Auth), `results` and `counts`. **For these the files in `apps/api/migrations` are the truth.** `results` there has `no`, `imported`, `received_at` and `rev` in place of some columns below, and no `profiles` table exists yet, since the name sits in `user`. The username sits in the column `email`, as `ana@name.invalid`, and `verification` is not used.
 
 The design for everything, written before the build:
 
@@ -221,19 +221,20 @@ ON CONFLICT DO UPDATE SET finished = finished + 1 RETURNING finished;
 
 ## API
 
-Built so far: `GET /packs/:pack`, `POST /rooms`, `GET /rooms/:code/socket`, `POST /reports`, everything under `/sign-in`, `/sign-out`, `/me` and `/sync`, and everything under `/admin` except `/admin/users`. The rest is design.
+Built so far: `GET /packs/:pack`, `POST /rooms`, `GET /rooms/:code/socket`, `POST /reports`, `/sign-up`, `/sign-in`, `/sign-out`, everything under `/me` and `/sync`, and everything under `/admin` except `/admin/users`. The rest is design.
 
 All routes start with `/api`. Every write needs an origin check, and those marked "Self" need a session.
 
 | Route | Does | Who |
 | --- | --- | --- |
 | `GET /packs/:pack` | The encoded puzzles, or "switched off" | Everyone |
-| `GET /me` | The account or null, the ways to sign in, the Turnstile key | Everyone |
-| `POST /sign-in/code`, `POST /sign-in/email` | Send a code, sign in with it | Everyone, limited |
-| `POST /sign-in/google`, `GET /auth/callback/google` | Google's address, and the way back | Everyone, limited |
+| `GET /me` | The account or null, whether accounts are open, the Turnstile key | Everyone |
+| `POST /sign-up` | `username`, `key` and, if it is on, the answer of the check for robots. Makes an account and signs in | Everyone, limited |
+| `POST /sign-in` | `username` and `key`, which `lib/password.ts` makes from the password | Everyone, limited |
+| `POST /me/password` | `current` and `next`, both keys. Ends every other session | Self, limited |
 | `POST /sign-out` | End this session, or with `everywhere` all of them | Self |
 | `PATCH /me` | Change the name | Self |
-| `POST /sync/:pack` | `player`, `since` (a revision) and up to 200 `games`. Answers with the new revision and every game that changed or was sent, in the form of `encodeGames` | Self, 60 a minute |
+| `POST /sync/:pack` | `player`, `since` (a revision) and up to 200 `games`. Answers with the new revision and every game that changed or was sent, in the form of `encodeGames` | Self, 60 a minute and 5,000 games a day |
 | `GET /puzzles/:pack/:no/stats` | Site average, after 20 finishes | Everyone |
 | `POST /invites`, `POST /invites/:token/accept` | Make and accept a one-use friend link | Signed in |
 | `GET /friends`, `DELETE /friends/:id` | List, remove | Signed in |
@@ -250,7 +251,7 @@ All routes start with `/api`. Every write needs an origin check, and those marke
 | `DELETE /admin/reports/:id`, `DELETE /admin/reports?upTo=` | Remove one report, or all up to one | Owner's key |
 | `PATCH /admin/users/:id` | Rename or suspend | Admin only |
 
-**Limits on codes:** 15 a day from one connection, 3 an hour from one connection to one mailbox, 10 an hour to one mailbox, 90 a day in all. Five tries for each code. The sender's own limits are checked first, so a stranger runs into them before using up the codes of a mailbox.
+**Limits on accounts:** signing in takes 10 tries an hour for one name from one connection, 60 an hour from one connection, and 100 an hour for one name from anywhere. Changing a password has the first two. New accounts: 40 a day from one connection, 1,000 a day in all. On top, 30 requests a minute from one connection. An IPv6 connection counts by its first 56 bits.
 
 ## Live room messages
 

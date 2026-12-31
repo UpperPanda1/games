@@ -12,7 +12,7 @@ The product is one dark, keyboard-first web app where anyone can play every past
 | Front end | React, TypeScript, Vite, installable and offline-capable | Play needs instant feedback, not server-rendered pages |
 | API and rooms | Cloudflare Workers with Hono, Durable Objects for rooms | Every player in a room reaches the same object, which owns the clock and the answers |
 | Database | Cloudflare D1 (SQLite) | Plain SQL, free to start, same platform |
-| Sign-in | Play as a guest, then Google or an emailed code | No passwords to store or leak |
+| Sign-in | Play as a guest, then a username and a password | The owner's choice on December 31, 2026, in place of Google and emailed codes. It needs no outside service and no email address, but nobody can reset a forgotten password |
 | Build order | Archive, accounts, rooms, friends, analytics, launch | Each step is usable by itself |
 
 Assumptions: one developer or a small team, a running cost near zero, players mostly in Asia-Pacific, and English words only.
@@ -72,7 +72,7 @@ Typical words are "cabin", "bread" and "fruit" in Easy, "elbow", "stern" and "li
 | --- | --- | --- |
 | Archive | Calendar by year and month, jump to a number or date, random unplayed, next unplayed, filters, offline play | Collections such as "hardest 50", notes on a puzzle |
 | Play | Hard mode, color settings, optional timer, share text, resume | Other word lengths, custom puzzles by link |
-| Accounts | Guest play, Google or email code, merge, export, delete | Passkeys |
+| Accounts | Guest play, username and password, merge, export, delete | Passkeys |
 | Track record | Win rate, guess spread, streaks, months completed, full history | Yearly summary |
 | Analytics | Trends, opening words, repeated-letter results, information gained per guess | Compare against a solver |
 | Friends | Invite link, side-by-side comparison, friends boards | Groups |
@@ -89,7 +89,7 @@ People play first and sign up only when they want to keep or compare something.
 
 1. **Guest archive play** stays in the browser's own storage. It works offline and writes nothing to the server.
 2. **Joining a room** creates a guest identity on the server, because a room needs to know who is who.
-3. **Signing in** uses Google or a six-digit emailed code. The browser then asks "Add 37 games from this device?" before uploading. Any guest room history moves to the account.
+3. **Signing in** uses a username and a password. The browser then asks "Add 37 games from this device?" before uploading. Any guest room history moves to the account.
 4. **A second device** downloads the account's results when it opens, then sends only changes.
 5. **Signing out** hides that account's games on the device. Local data is stored per account, with one separate guest area, so two people sharing a browser never mix records.
 
@@ -219,7 +219,6 @@ Host everything on Cloudflare, as one Worker with static files. Start free, and 
 | [Workers](https://developers.cloudflare.com/workers/platform/pricing/) | 100,000 requests a day, 10 ms of processor time each, static files free | $5 a month: 10 million requests, then $0.30 a million |
 | [D1](https://developers.cloudflare.com/d1/platform/pricing/) | 5 million rows read and 100,000 written a day, 500 MB per database | Within the $5: 25 billion read, 50 million written, 5 GB |
 | [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) | 100,000 requests and 13,000 GB-seconds a day | Within the $5: 1 million requests and 400,000 GB-seconds a month |
-| [Resend](https://resend.com/pricing.md) (sign-in emails) | 3,000 a month, at most 100 a day | $20 a month for 50,000 |
 | [Supabase](https://supabase.com/pricing) | 500 MB, 200 live connections, paused after a week without use | From $25 a month |
 | [Vercel](https://vercel.com/pricing) | Personal or [non-commercial use only](https://vercel.com/legal/terms) | $20 a month for each developer |
 | [Convex](https://www.convex.dev/pricing) | 1 million calls, 0.5 GB | Pay per use past the free amounts, or $25 a developer each month |
@@ -236,11 +235,11 @@ Host everything on Cloudflare, as one Worker with static files. Start free, and 
 | 10,000 | 750 | $5 | $32 |
 | 50,000 | 3,750 | $24 | $166 |
 
-The gap between the last two columns is why rooms must use Cloudflare's sleeping connections and alarms, not running timers. The table leaves out two things. Sign-in email needs a paid plan past 100 codes a day. Database storage past 5 GB costs $0.75 a GB each month, about $4 at 10 GB. At 50,000 daily players the database would pass 10 GB within a year and need splitting by user.
+The gap between the last two columns is why rooms must use Cloudflare's sleeping connections and alarms, not running timers. The table leaves out one thing. Database storage past 5 GB costs $0.75 a GB each month, about $4 at 10 GB. At 50,000 daily players the database would pass 10 GB within a year and need splitting by user.
 
 **Free-plan behavior.** When a daily limit is reached, requests fail until 00:00 UTC. Nothing is billed. Solo play keeps working on devices that already hold the app and the pack.
 
-**Domain.** Development can use the free `workers.dev` address. The project's own domain is needed for sign-in emails and the launch. A .com at Cloudflare is [about $10 to $11 a year](https://webfin.org/cloudflare-review/) according to a review site, so confirm it at checkout.
+**Domain.** Development can use the free `workers.dev` address. The project's own domain is needed for the launch. A .com at Cloudflare is [about $10 to $11 a year](https://webfin.org/cloudflare-review/) according to a review site, so confirm it at checkout.
 
 **Protecting staging.** Cloudflare Access can hide the staging site, [free for up to 50 people](https://www.cloudflare.com/plans/sase-zero-trust.md). Use the hostname-based kind, because its Worker-level policies [block live room connections](https://developers.cloudflare.com/workers/configuration/cloudflare-access/).
 
@@ -253,7 +252,7 @@ The gap between the last two columns is why rooms must use Cloudflare's sleeping
 | Stolen session | Cookie that scripts cannot read, same-site, encrypted connections only, all sessions can be ended from the account page |
 | Another site opening a room connection as you | Check the page origin and session before accepting the connection |
 | Guessing room codes | About 887 million codes and a limit on joins. The API checks that a code exists before waking a room object |
-| Sign-in code abuse | Codes last 10 minutes with 5 tries. Cloudflare Turnstile in front, limits by sender that come before those of a mailbox, and a daily email cap for the whole site |
+| Guessing passwords | Strict limits by name and connection, one text for a wrong name and a wrong password, and 600,000 rounds of hashing for each guess at a stolen database |
 | Scripts using up the free limits | Turnstile and limits on creating guests and rooms, counted by session and address together, since one mobile address can hold many people |
 | Fake results | The server recomputes every result from the guesses and rejects impossible ones |
 | Reading other people's data | Every query is limited to the signed-in user or an accepted friend, with a test for each route |
@@ -262,9 +261,9 @@ The gap between the last two columns is why rooms must use Cloudflare's sleeping
 | Flooding a room | At most 10 messages a second per connection, 1 KB each, then disconnect. Connections that never join make way for players |
 | Forwarded friend invites | Each link works once and expires after 7 days |
 
-Cloudflare's built-in limiter is [approximate and per location](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/). Use it for general traffic, and keep strict counts for sign-in codes in D1.
+Cloudflare's built-in limiter is [approximate and per location](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/). Use it for general traffic, and keep strict counts for sign-in and new accounts in D1.
 
-Store the minimum: email, name and game results. Only accepted friends can see a profile, and it can be made private. Export gives a JSON file.
+Store the minimum: username, name, a hash made from the password, and game results. Only accepted friends can see a profile, and it can be made private. Export gives a JSON file.
 
 Deletion removes the account and its results, and changes the name to "deleted player" in rooms shared with others. Guest identities unused for 90 days go through the same steps. A room clears its own storage once its result is saved. Weekly exports are kept for 30 days, so a deleted account leaves the last backup within a month. Say this on the privacy page, and publish it with terms before launch.
 

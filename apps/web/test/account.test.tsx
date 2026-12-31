@@ -176,6 +176,22 @@ describe('making an account', () => {
     expect(called('/api/sign-up')).toHaveLength(0)
   })
 
+  it('asks to sign in, not to make another account, after signing out', async () => {
+    await newAccount('ana_b', 'correct horse')
+    press('Create account')
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy()
+    expect(screen.queryByLabelText('Password again')).toBeNull()
+  })
+
+  it('cannot turn to the other form while a request is running', async () => {
+    await newAccount('ana_b', 'correct horse')
+    const other = screen.getByRole('button', { name: 'Sign in' })
+    press('Create account')
+    await waitFor(() => expect(other).toHaveProperty('disabled', true))
+    expect(await screen.findByRole('heading', { name: 'Account' })).toBeTruthy()
+  })
+
   it('says when the name is gone, and forgets that on the way to signing in', async () => {
     answers['POST /api/sign-up'] = refusal(409, 'taken', 'Someone has this username already')
     await newAccount('ana_b', 'correct horse')
@@ -275,6 +291,35 @@ describe('the account page', () => {
       next: await keyFrom('battery staple', 'ana_b'),
     })
     expect(screen.getByLabelText('Current password')).toHaveProperty('value', '')
+  })
+
+  it('does not take the old password as the new one', async () => {
+    setAccount(ANA)
+    open()
+    await screen.findByRole('heading', { name: 'Change password' })
+    for (const label of ['Current password', 'New password', 'New password again']) {
+      fill(label, 'correct horse')
+    }
+    press('Change password')
+    expect((await screen.findByRole('alert')).textContent).toBe('That is your current password')
+    expect(called('/api/me/password')).toHaveLength(0)
+  })
+
+  it.each([
+    ['POST /api/me/password', 'Change password'],
+    ['PATCH /api/me', 'Save name'],
+  ])('asks to sign in again when %s finds no session', async (route, button) => {
+    setAccount(ANA)
+    answers[route] = refusal(401, 'signed_out', 'Sign in first')
+    open()
+    await screen.findByRole('heading', { name: 'Change password' })
+    fill('Name', 'Anna')
+    fill('Current password', 'correct horse')
+    fill('New password', 'battery staple')
+    fill('New password again', 'battery staple')
+    press(button)
+    expect(await screen.findByText(/^You were signed out as ana_b/)).toBeTruthy()
+    expect(screen.getByLabelText('Username')).toHaveProperty('value', 'ana_b')
   })
 
   it('signs out, and takes the games off this browser', async () => {

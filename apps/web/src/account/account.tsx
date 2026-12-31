@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { Problem } from '../app/problem.tsx'
 import { useAccount } from '../lib/account.ts'
 import { addGuestGames, guestGames, useGames } from '../lib/games.ts'
-import { useForget, useMe, useRemember } from '../lib/me.ts'
+import { noteEnd, useForget, useMe, useRemember } from '../lib/me.ts'
 import { keyFrom } from '../lib/password.ts'
 import { request } from '../lib/queries.ts'
 import { syncGames } from '../lib/sync.ts'
@@ -23,6 +23,8 @@ export function AccountPage() {
   const shown = useRef(0)
   const signedIn = account !== null && !account.ended
 
+  // Whoever has an account now will want to sign in next time.
+  if (signedIn && creating) setCreating(false)
   // Without a connection the last known account still shows.
   if (signedIn) return <Signed account={account} shown={shown} />
   if (me.isError) {
@@ -221,6 +223,7 @@ function Name({ account }: { account: Account }) {
       return response.json()
     },
     onSuccess: remember,
+    onError: noteEnd,
   })
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -263,7 +266,10 @@ function ChangePassword({ username }: { username: string }) {
   const remember = useRemember()
   const change = useMutation({
     mutationFn: async () => {
-      const problem = passwordProblem(next, username) ?? sameTwice(next, again)
+      const problem =
+        passwordProblem(next, username) ??
+        sameTwice(next, again) ??
+        (next === current ? 'That is your current password' : null)
       if (problem) throw new Error(problem)
       const [from, to] = await Promise.all([keyFrom(current, username), keyFrom(next, username)])
       return post('/api/me/password', { current: from, next: to })
@@ -272,6 +278,7 @@ function ChangePassword({ username }: { username: string }) {
       remember(me)
       for (const empty of [setCurrent, setNext, setAgain]) empty('')
     },
+    onError: noteEnd,
   })
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -306,7 +313,7 @@ function ChangePassword({ username }: { username: string }) {
           ]}
         />
         <button type="submit" className={controls.button} disabled={change.isPending}>
-          Change password
+          {change.isPending ? 'One moment' : 'Change password'}
         </button>
         <p role="status">
           {change.isSuccess && 'Password changed. Your other devices are signed out.'}

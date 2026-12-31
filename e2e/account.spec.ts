@@ -155,7 +155,9 @@ test('wrong passwords, a name that is gone, and a new password', async ({
   await thief.getByLabel('Password', { exact: true }).fill('another password')
   await thief.getByLabel('Password again').fill('another password')
   await thief.getByRole('button', { name: 'Create account' }).click()
-  await expect(thief.getByRole('alert')).toHaveText('Someone has this username already')
+  await expect(thief.getByRole('alert')).toHaveText(
+    'This username is taken. If it is yours, sign in',
+  )
   await thief.getByRole('button', { name: 'Sign in', exact: true }).click()
   await signIn(thief, username, 'another password')
   await expect(thief.getByRole('alert')).toHaveText('The username or the password is wrong')

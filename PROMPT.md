@@ -8,7 +8,7 @@ Keep it short, and update it together with [HANDOFF.md](HANDOFF.md) at the end o
 You are taking over a web app in this repository (github.com/UpperPanda1/games, branch main).
 
 TASK
-Build part 2 of phase 3, "More for rooms", as described under NEXT. Then stop and report.
+Build part 3 of phase 3, "More for rooms", as described under NEXT. Then stop and report.
 
 READ FIRST
 1. CLAUDE.md: rules, decisions, layout, commands, lessons. It wins over this prompt.
@@ -23,16 +23,16 @@ WHAT I WANT
 - Dark mode first, modern and sleek, intuitive. No decoration that looks AI-made: no gradients, glow, glass, emoji or badges.
 - Hosted on Cloudflare, fast, close to free. Easy to extend.
 
-DONE SO FAR (phases 0 to 2 and part 1 of phase 3, tested. The site is online)
+DONE SO FAR (phases 0 to 2 and parts 1 and 2 of phase 3, tested. The site is online)
 - Archive calendar with filters, solo game with previous, random and next, statistics, offline play, settings.
 - Live rooms for 2 to 8 players: code or link, 3 to 10 rounds, time limit, hard mode, scores, reconnecting, rematch.
-- Sign-in by emailed code or Google, sync, download, deletion, privacy page.
+- Accounts with a username and a password, sync, download, deletion, privacy page.
 - Owner's page at /admin: add or correct a day, switch the puzzles off, read reports.
 
 NEXT
 - Phase 3, more for rooms: keep results and show past rooms, a seat that follows the account, remove a player, lock a room, the missing room options, limits against floods of rooms. Work through "Phase 3 checklist" in CLAUDE.md.
 - Phase 4: friends and boards. Phase 5: analytics. Phase 6: launch.
-- Mine, not yours: every release, the site name, the players' region, the keys for accounts.
+- Mine, not yours: every release, the site name, the players' region, the secrets.
 
 KEY FACTS
 - TypeScript, pnpm workspace. apps/web is React with Vite, apps/api is one Cloudflare Worker (Hono, D1, one Durable Object per room), packages/core holds every rule as pure functions.
@@ -42,8 +42,8 @@ KEY FACTS
 - Free plan: 10 ms of processor time per request, 100,000 requests and 100,000 rows written a day.
 
 HOW TO WORK
-1. Run: pnpm install, pnpm check, pnpm test. All must pass before you change anything. pnpm dev opens the site at localhost:5173, and sign-in codes are printed in the terminal.
-2. Write a short plan under "Part 2" in docs/phase-3.md: steps, decisions with a reason, how each will be checked.
+1. Run: pnpm install, pnpm check, pnpm test. All must pass before you change anything. pnpm dev opens the site at localhost:5173.
+2. Write a short plan under "Part 3" in docs/phase-3.md: steps, decisions with a reason, how each will be checked.
 3. Take small steps. Write the test first, see it fail, then make it pass. Rules go into packages/core, with no platform code there.
 4. Follow the patterns already in the code. Simple and clean, no unrelated edits, comments only for the why.
 5. Look up library APIs, prices and limits in current documentation, not from memory.

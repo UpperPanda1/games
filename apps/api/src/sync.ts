@@ -8,6 +8,7 @@ import {
 } from '@games/core'
 import type { Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { allowed } from './counts.ts'
 import { type App, fail, fromThisSite, readJson } from './http.ts'
 import { syncRequest } from './messages.ts'
 
@@ -63,6 +64,9 @@ FROM (
   WHERE user_id = ?1 AND pack = ?2 AND no IN (SELECT value ->> 0 FROM json_each(?4))
 )`
 
+/** More than twice the whole archive. Each game can cost two of the 100,000 rows of a day. */
+const SAVED_IN_A_DAY = { hours: 24, limit: 5000 }
+
 /** Takes the games that changed in a browser, and gives back what changed elsewhere. */
 export async function sync(c: Context<App>) {
   const { id } = c.var.account
@@ -77,6 +81,9 @@ export async function sync(c: Context<App>) {
 
   if (body.data.player !== id) {
     return fail(c, 409, 'other_account', 'Someone else has signed in here')
+  }
+  if (games.length > 0 && !(await allowed(c.env.DB, `games ${id}`, SAVED_IN_A_DAY, games.length))) {
+    return fail(c, 429, 'slow_down', 'Too many games in one day. The rest waits until tomorrow')
   }
   c.header('cache-control', 'no-store')
   const { since } = body.data

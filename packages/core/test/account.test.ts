@@ -32,6 +32,11 @@ describe('a password', () => {
     expect(passwordProblem('🦊🦊🦊🦊', 'ana')).toBe('A password has at least 8 characters')
   })
 
+  it('is judged in the form that the key is made from', () => {
+    expect(passwordProblem('１２３４５６７８', 'ana')).toBe('That is too easy to guess')
+    expect(passwordProblem('e\u0301e\u0301a\u0301a\u0301', 'ana')).toMatch(/at least 8/)
+  })
+
   it('is not what everyone tries first', () => {
     for (const password of ['analovelace', 'AnaLovelace', 'aaaaaaaaaa', 'password', '12345678']) {
       expect(passwordProblem(password, ' AnaLovelace ')).toBe('That is too easy to guess')

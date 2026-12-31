@@ -97,7 +97,7 @@ describe('signing up', () => {
   it('stops after many accounts from one place, and writes nothing after that', async () => {
     const browser = new Browser()
     expect((await browser.signUp('ana')).status).toBe(201)
-    await env.DB.prepare("UPDATE counts SET n = 20 WHERE what LIKE 'new %'").run()
+    await env.DB.prepare("UPDATE counts SET n = 40 WHERE what LIKE 'new %'").run()
     const before = await count('counts')
     const response = await browser.signUp('ben')
     expect([response.status, await browser.errorOf(response)]).toEqual([429, 'slow_down'])
@@ -171,9 +171,23 @@ describe('signing in', () => {
   it('slows down one place that tries many names', async () => {
     const thief = new Browser()
     const statuses: number[] = []
-    for (let i = 0; i < 12; i++) statuses.push((await thief.signIn(`name${i}`, 'x')).status)
-    expect(statuses.slice(0, 10)).toEqual(Array(10).fill(401))
+    for (let i = 0; i < 32; i++) statuses.push((await thief.signIn(`name${i}`, 'x')).status)
+    expect(statuses.slice(0, 30)).toEqual(Array(30).fill(401))
     expect(statuses.at(-1)).toBe(429)
+  })
+
+  it('does not count tries against everyone behind an address once they are refused', async () => {
+    await new Browser().signUp('ana')
+    const from = { 'cf-connecting-ip': '203.0.113.7' }
+    const body = (username: string, password: string) => ({ username, key: keyOf(password) })
+    const send = (username: string, password: string) =>
+      new Browser().send('POST', '/sign-in', body(username, password), from)
+    for (let i = 0; i < 15; i++) await send('nobody', 'a guess')
+    const { results } = await env.DB.prepare(
+      "SELECT n FROM counts WHERE what LIKE 'from %' OR what LIKE 'try %'",
+    ).all()
+    expect(results).toEqual([{ n: 10 }, { n: 10 }])
+    expect((await send('ana', 'ana password')).status).toBe(200)
   })
 
   it('counts all addresses of one IPv6 connection as one', async () => {
@@ -183,11 +197,13 @@ describe('signing in', () => {
         'POST',
         '/sign-in',
         { username: 'ana', key: keyOf('a guess') },
-        { 'cf-connecting-ip': `2001:db8:1:0:${end}` },
+        { 'cf-connecting-ip': `2001:db8:1:${end}` },
       )
-    await from('0:0:0:1')
+    // One home often has 256 of these networks.
+    await from('100::1')
     await env.DB.prepare("UPDATE counts SET n = 10 WHERE what LIKE 'try %'").run()
-    expect((await from('a:b:c:d')).status).toBe(429)
+    expect((await from('1ff:b:c:d:e')).status).toBe(429)
+    expect((await from('200::1')).status).toBe(401)
   })
 })
 
@@ -216,6 +232,34 @@ describe('changing the password', () => {
     await change(phone, 'a guess', 'the new one')
     await env.DB.prepare("UPDATE counts SET n = 10 WHERE what LIKE 'try %'").run()
     expect((await change(phone, 'the old one', 'the new one')).status).toBe(429)
+  })
+
+  it('works while strangers are guessing at the name', async () => {
+    const phone = new Browser()
+    await phone.signUp('ana', 'the old one')
+    await new Browser().signIn('ana', 'a guess')
+    await env.DB.prepare("UPDATE counts SET n = 100 WHERE what LIKE 'name %'").run()
+    expect((await new Browser().signIn('ana', 'the old one')).status).toBe(429)
+    expect((await change(phone, 'the old one', 'the new one')).status).toBe(200)
+  })
+
+  it('leaves one session, even if another began while it was changing', async () => {
+    const phone = new Browser()
+    await phone.signUp('ana', 'the old one')
+    // Stands for a sign-in with the old password between the two steps of the library.
+    await env.DB.prepare(
+      `CREATE TRIGGER thief AFTER UPDATE OF password ON account BEGIN
+         INSERT INTO session (id, expiresAt, token, createdAt, updatedAt, userId)
+         VALUES ('t', '2099-01-01', 'thief', '2026-01-01', '2026-01-01', NEW.userId);
+       END`,
+    ).run()
+    try {
+      expect((await change(phone, 'the old one', 'the new one')).status).toBe(200)
+    } finally {
+      await env.DB.prepare('DROP TRIGGER thief').run()
+    }
+    expect(await count('session')).toBe(1)
+    expect((await phone.me()).account).not.toBeNull()
   })
 
   it('is only for someone who is signed in', async () => {

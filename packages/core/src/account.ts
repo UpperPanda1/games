@@ -58,8 +58,12 @@ const COMMON = new Set([
   'letmein1',
 ])
 
+/** One form for letters that keyboards write in different ways. */
+export const cleanPassword = (text: string) => text.normalize('NFKC')
+
 /** What to tell the player, or null if the password will do. */
-export function passwordProblem(password: string, username: string): string | null {
+export function passwordProblem(typed: string, username: string): string | null {
+  const password = cleanPassword(typed)
   const letters = [...password]
   if (letters.length < SHORTEST_PASSWORD) {
     return `A password has at least ${SHORTEST_PASSWORD} characters`

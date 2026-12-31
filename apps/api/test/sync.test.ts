@@ -41,6 +41,21 @@ async function sync(browser: Browser, since: number, games: SyncedGame[] = []) {
   return { rev: answer.rev, games: decodeGames(answer.games) }
 }
 
+describe('the games of a day', () => {
+  it('are limited for one account, so that one script cannot use up the writes', async () => {
+    await sync(ana, 0, [game(0, 'zebra', 5), game(1, 'mango', 5)])
+    expect(await env.DB.prepare("SELECT n FROM counts WHERE what LIKE 'games %'").first('n')).toBe(
+      2,
+    )
+    await env.DB.prepare("UPDATE counts SET n = 5000 WHERE what LIKE 'games %'").run()
+    const response = await ana.sync(0, encodeGames([game(2, 'tulip', 5)]))
+    expect([response.status, await ana.errorOf(response)]).toEqual([429, 'slow_down'])
+    // Asking for what is new still works.
+    expect((await sync(ana, 0)).games).toHaveLength(2)
+    await env.DB.prepare('DELETE FROM counts').run()
+  })
+})
+
 describe('two devices with one account', () => {
   it('get what the other one played, and only that', async () => {
     const first = await sync(ana, 0, [game(0, 'crane,zebra', 5), game(1, 'slate')])

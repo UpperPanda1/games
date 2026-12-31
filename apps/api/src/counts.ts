@@ -3,20 +3,21 @@ import type { AppEnv } from './env.ts'
 /**
  * Counts one more of something, unless the limit for this stretch of time is reached. Exact and
  * the same everywhere, unlike the rate limit bindings, so it guards what costs money. A refusal
- * writes nothing.
+ * writes nothing. `more` counts several at once, and may go over the limit with the last lot.
  */
 export async function allowed(
   db: D1Database,
   what: string,
   { hours, limit }: { hours: number; limit: number },
+  more = 1,
 ): Promise<boolean> {
   const period = Math.floor(Date.now() / (hours * 3_600_000)) * hours
   const n = await db
     .prepare(
-      `INSERT INTO counts (what, period, n) VALUES (?1, ?2, 1)
-       ON CONFLICT DO UPDATE SET n = n + 1 WHERE n < ?3 RETURNING n`,
+      `INSERT INTO counts (what, period, n) VALUES (?1, ?2, ?4)
+       ON CONFLICT DO UPDATE SET n = n + ?4 WHERE n < ?3 RETURNING n`,
     )
-    .bind(what, period, limit)
+    .bind(what, period, limit, more)
     .first<number>('n')
   return n !== null
 }

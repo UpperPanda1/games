@@ -18,7 +18,7 @@ You lose nothing by it. Page files are free and unlimited on Workers too, and a 
 | Durable Object `Room` | One for each live room | `apps/api/src/room.ts` |
 | Rate limits | New rooms, reports, sign-in, sync, tries at the owner's key | `apps/api/wrangler.jsonc` |
 | Secret `ADMIN_KEY` | Opens the owner's page at `/admin` | Cloudflare only, never in git |
-| Accounts | Sign-in and saved games. Off until their keys are set | "Accounts" below |
+| Accounts | Sign-in and saved games. Off until `AUTH_SECRET` is set | "Accounts" below |
 
 ## First deploy
 
@@ -75,33 +75,27 @@ pnpm --filter @games/api exec wrangler secret put ADMIN_KEY
 
 ## Accounts
 
-Optional, and possible at any later time. Until step 1 is done, the sign-in page says that accounts are not open yet, and everything else works.
+People sign in with a username and a password. This needs one secret and no outside service. Until it is set, the sign-in page says that accounts are not open yet, and everything else works.
 
-Set each secret with this command, which asks for the value:
+**1. Open accounts.** This makes a random secret and stores it, without showing it:
+
+```
+node -e "console.log(require('crypto').randomBytes(48).toString('base64'))" | pnpm --filter @games/api exec wrangler secret put AUTH_SECRET
+```
+
+Setting it again later signs everyone out, and does no other harm. The passwords do not depend on it.
+
+**2. The check for robots.** Not needed, but a good idea before many people come: without it, a script can make up to 40 accounts a day from one connection, and 1,000 a day in all. In Cloudflare, open Turnstile and add a widget for your address, type "Managed". It is free. Store its two keys, each with this command, as `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`:
 
 ```
 pnpm --filter @games/api exec wrangler secret put NAME
 ```
 
-**1. The secret for sessions.** Make it with `openssl rand -base64 48` and store it as `AUTH_SECRET`. Changing it later signs everyone out.
+**A forgotten password cannot be reset,** not by you either, because the site knows no email address. The page says so before an account is made.
 
-**2. Google.** Works on a `workers.dev` address too.
+**3. Check it.**
 
-1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), make a project, fill in the consent screen (name, support email) and publish it. The site asks only for email and profile, which needs no review of its own. To show the name of the site on the sign-in screen, Google may first want to verify it, with your own domain and the privacy page. Signing in should work before that.
-2. Create a client of the type "Web application". As the authorized redirect address, enter `https://YOUR-ADDRESS/api/auth/callback/google`.
-3. Store its two values as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-
-**3. Codes by email.** Needs your own domain, because no service sends from a `workers.dev` address.
-
-1. In Cloudflare, open Turnstile and add a widget for your address, type "Managed". Store its keys as `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`. Emails stay off without them, since a script could otherwise use up a whole day's emails in minutes.
-2. Create a [Resend](https://resend.com) account, add the domain, and add the DNS records it shows. The free plan sends 100 emails a day and 3,000 a month.
-3. Store the API key as `MAIL_KEY`, and the sender as `MAIL_FROM`, for example `Word archive <codes@example.com>`.
-
-The site stops at 90 codes a day. On a larger mail plan, raise that with the secret `MAIL_PER_DAY`. The only code that knows the mail service is `apps/api/src/mail.ts`. Cloudflare's own Email Service can take its place on the $5 plan. On the free plan it sends only to addresses you have confirmed.
-
-**4. Check it.**
-
-- [ ] Signing in works with Google and with a code, and the email does not land in spam
+- [ ] An account can be made, and opens on a second device
 - [ ] A game finished on a phone shows on a computer after a reload
 - [ ] Deleting the account works
 - [ ] In Workers & Pages, `games`, Metrics, the processor time of requests stays below 10 ms. Error 1102 means that it does not. The $5 plan lifts the limit
@@ -147,7 +141,7 @@ Once this is on, every push to `main` is a release. Change rule 9 in `CLAUDE.md`
 ```
 
 3. In the domain's settings, under SSL/TLS, Edge Certificates, turn on "Always Use HTTPS". This is required: without it, someone who opens the site with `http://` gets a page with no puzzles.
-4. If accounts are on, add the new address to the Google client and to the Turnstile widget.
+4. If the check for robots is on, add the new address to the Turnstile widget. Accounts move along, and people sign in once more.
 
 Keep "Wordle" and near spellings out of the name. Games without an account are saved per address, so move to the final domain before inviting many people: records on the `workers.dev` address do not come along.
 
@@ -159,7 +153,7 @@ Keep "Wordle" and near spellings out of the name. Games without an account are s
 | --- | --- |
 | Every few days | Open `/admin`. Add the days that are due, each checked against a second source, and read the reports |
 | Now and then | Copy added days into `data/puzzles.csv`, so that a new database starts complete. A **corrected** word has to go there too, or the next `pnpm live:seed` puts the old one back |
-| Weekly | `pnpm live:backup` writes `.wrangler/backup.sql`. Keep a copy somewhere safe, because it holds the players' email addresses, and **delete copies after 30 days**: the privacy page promises that. Cloudflare can also rewind the database, 7 days on the free plan and 30 on the paid one. After that, players' browsers notice it on their next visit and send again the games that the database lost. Accounts that were deleted since then come back, so delete them again |
+| Weekly | `pnpm live:backup` writes `.wrangler/backup.sql`. Keep a copy somewhere safe, because it holds the players' usernames and the hashes of their passwords, and **delete copies after 30 days**: the privacy page promises that. Cloudflare can also rewind the database, 7 days on the free plan and 30 on the paid one. After that, players' browsers notice it on their next visit and send again the games that the database lost. Accounts that were deleted since then come back, so delete them again |
 | After a problem | Workers & Pages, `games`, Logs shows every error |
 
 **If someone asks for the puzzles to be removed:** open `/admin` and switch them off. New visitors stop getting them at once. An open page asks again within 15 minutes, and a device that comes back erases its copy. A device that stays offline keeps its copy until it is online again. Rooms with dictionary words go on working. Then answer the message.
@@ -174,10 +168,8 @@ Keep "Wordle" and near spellings out of the name. Games without an account are s
 | "These puzzles are not available" | They are switched off in `/admin`, or `pnpm live:seed` has not run |
 | `/admin` says "Not found" | `ADMIN_KEY` is missing or shorter than 20 characters |
 | "Too many tries. Wait a minute" | More than 30 requests to the owner's page in a minute |
-| "Accounts are not open yet" | `AUTH_SECRET` is missing or shorter than 32 characters, or neither Google nor email is complete |
-| Google says "redirect_uri_mismatch" | The address in the Google client differs, even by one letter |
-| "The email could not be sent" | The log shows the answer of the mail service: 401 or 403 is the key or the domain |
-| "No more emails can be sent today" | The daily limit is reached. It starts again at 00:00 UTC |
+| "Accounts are not open yet" | `AUTH_SECRET` is missing or shorter than 32 characters |
+| "No more accounts can be made today" | 1,000 were made since 00:00 UTC, most likely by a script. Set up the check for robots |
 | Deploy fails on `database_id` | Step 2 was not finished |
 | Someone sees an old version | They have not pressed "Reload" yet. Closing every tab of the site does the same |
 

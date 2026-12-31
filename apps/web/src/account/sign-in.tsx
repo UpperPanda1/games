@@ -119,7 +119,7 @@ export function SignIn({ me: { open, human }, creating, onSwitch, known }: Props
         className={controls.primary}
         disabled={enter.isPending || (checked && token === null)}
       >
-        {creating ? 'Create account' : 'Sign in'}
+        {enter.isPending ? 'One moment' : creating ? 'Create account' : 'Sign in'}
       </button>
       <ErrorText error={enter.error} />
       <p className={styles.switch}>
@@ -127,6 +127,7 @@ export function SignIn({ me: { open, human }, creating, onSwitch, known }: Props
         <button
           type="button"
           className={controls.button}
+          disabled={enter.isPending}
           onClick={() => {
             enter.reset()
             onSwitch()

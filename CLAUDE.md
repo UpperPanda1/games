@@ -10,9 +10,9 @@ It is independent and unofficial. The New York Times owns the Wordle trademark.
 
 ## Current state
 
-- **Phase:** 0, 1 and 2 are built and tested. Phase 3 has begun: part 1, a fuller puzzle screen, is done. Part 2 (rooms: history, host controls, limits) is next.
+- **Phase:** 0, 1 and 2 are built and tested. Phase 3 has begun: part 1, a fuller puzzle screen, and part 2, accounts with a username and a password, are done. Part 3 (rooms: history, host controls, limits) is next.
 - **Works now:** the calendar with filters, the solo game, statistics, offline play, settings, live rooms from lobby to rematch, accounts with sync, export and deletion, the About and privacy pages, and the owner's page at `/admin`. All of it runs locally with `pnpm dev`. The owner put the site online on December 31, 2026, at https://rafgames.rafeedaboy.workers.dev.
-- **Not there yet:** part 1 of phase 3 waits for the owner's release. No friends, boards or room history. Google, Resend and Turnstile have only been tested with stand-ins.
+- **Not there yet:** parts 1 and 2 of phase 3 wait for the owner's release, and accounts for `AUTH_SECRET` on the live site. No friends, boards or room history. Turnstile has only been tested with a stand-in.
 - **Next:** the owner releases with `pnpm live:release`, then "Phase 3 checklist" below.
 
 Update this section in the same change that finishes a phase or moves the next step.
@@ -68,9 +68,9 @@ For smaller choices, pick the option that fits this file, say which one, and car
 | Offline | A hand-written service worker keeps the files of one build. The app itself keeps the pack, so the off switch can erase it. An update waits until the player taps Reload |
 | Owner's page | One secret, `ADMIN_KEY`, sent with each request. Without the secret the routes answer 404. An owner account could replace it later |
 | Pages that are not files | The Worker answers them with `index.html`, and a missing file with 404 (`src/pages.ts`). Cloudflare's own fallback would answer a missing script with a page |
-| Sign-in | Better Auth: Google and a six-digit email code. No passwords. Its own routes stay closed except Google's way back. `accounts.ts` holds the site's routes and limits. Guests on the server come with room history |
+| Sign-in | A username and a password, nothing else, by the owner's choice of December 31, 2026. No email address, so no reset. Better Auth looks after sessions, and its own routes stay closed. `accounts.ts` holds the site's routes and limits. Guests on the server come with room history |
+| Passwords | The browser runs the slow hash (`apps/web/src/lib/password.ts`), because the server has 10 ms. The server stores a salted HMAC of the result (`apps/api/src/passwords.ts`) and never sees the password |
 | Sync | Only through an account, by one route: `POST /api/sync/past` sends what changed here and returns what changed elsewhere. A revision that rises with every write of a player says what is new, never a time |
-| Email codes | Off until the Turnstile keys are set, because emails are few and shared by everyone |
 | Solo guesses | Checked in the browser for speed and offline play, then checked again by the server on save |
 | Puzzle source | The database, after the first load. Handed out by `GET /api/packs/:pack`, which checks the on/off switch |
 | Order of work | Archive, accounts, rooms, friends, analytics, launch |
@@ -103,7 +103,7 @@ apps/api              Worker: routes and live rooms
 packages/core         Pure rules: mark, game, score, dates, stats, sync, pack, room, room-view
 data                  puzzles.csv, word lists, ATTRIBUTION.md, scripts, checks
 e2e                   Playwright tests
-scripts               Local mailbox and keys
+scripts               Local keys
 docs                  Plan, design, build reference
 ```
 
@@ -114,7 +114,7 @@ docs                  Plan, design, build reference
 | Command | Does |
 | --- | --- |
 | `pnpm install` | First step. Node 22.22 or newer, pnpm 10 |
-| `pnpm dev` | Fills the local database, then runs the site, Worker, rooms and a mailbox that prints sign-in codes, at http://localhost:5173 |
+| `pnpm dev` | Fills the local database, then runs the site, Worker and rooms, at http://localhost:5173 |
 | `pnpm check` | Biome, then `tsc` across the workspace. `pnpm fix` repairs what it can |
 | `pnpm test` | Every unit, Worker and screen test, in about 6 seconds. `pnpm test <path>` runs one file, `--project core`, `data`, `api` or `web` one part |
 | `pnpm e2e` | Builds, then Playwright at 360 px and 1280 px. Needs `pnpm exec playwright install chromium` once |
@@ -193,7 +193,7 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 **API and database**
 
 - Each route checks, in this order: input, session, permission, limit. Every query is limited to the signed-in user or an accepted friend.
-- Errors return `{ error: { code, message } }` with the right status. Never leak stack traces, SQL or whether an email exists.
+- Errors return `{ error: { code, message } }` with the right status. Never leak stack traces, SQL or, when signing in, whether a username exists.
 - Always bind values, never build SQL from strings. D1 allows 100 bound values per query, so send lists as one JSON value.
 - Group related writes with `db.batch()`. Look at the query plan for anything on a hot path, and avoid full scans.
 - Migrations add first and remove in a later release, so the running version keeps working.
@@ -220,7 +220,7 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 
 ## Limits to design for
 
-- Free plan each day: 100,000 Worker requests, 100,000 D1 rows written, 5 million rows read, 13,000 GB-seconds of rooms, 100 sign-in emails.
+- Free plan each day: 100,000 Worker requests, 100,000 D1 rows written, 5 million rows read, 13,000 GB-seconds of rooms.
 - 10 ms of processor time per request on the free plan. Keep heavy work in the browser or in batches.
 - About 10 row writes per finished game. Save an unfinished game when the page is hidden, not after every guess.
 - D1 databases stop at 500 MB on the free plan and 10 GB on paid.
@@ -260,11 +260,12 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - **Clean-up in tests:** `saveGame` keeps games in memory. After clearing local storage, send a `storage` event with key `null`.
 - **Old servers:** if a check of the preview gives yesterday's answer, look for a preview that is still running on port 4173.
 - **Room connections:** a browser cannot read why a WebSocket was refused. To give a reason, accept it, send `end`, then close.
-- **Better Auth:** it hides a failed email, so `accounts.ts` asks it for a code and sends that itself. Its check of the tables is off because it costs 13 queries on every new server. The tests run it against the real migrations.
+- **Better Auth:** it knows people by address only, so a username is stored as `ana@name.invalid`. It makes an account and changes a password in several steps that can stop halfway, because D1 has no transactions for it. So `accounts.ts` makes accounts in one batch, and ends all other sessions again after a new password. Its check of the tables is off because it costs 13 queries on every new server. The tests run it against the real migrations.
 - **Setting the database back:** a browser may then know a later revision than the server. The server answers with its lower one, and the browser sends again whatever is missing. Never answer with a revision below the asked one for another reason.
 - **One sync at a time:** `syncGames` returns the run that is under way, unless the account has changed. Then the next one waits for it.
 - **Promises kept from failure:** when a shared promise can fail at once, clear it in its own `catch`, not in the callback. The assignment comes after the callback and would keep the failed one.
 - **Limits in tests:** local requests have no address, so all share one. Browser tests give each device a `cf-connecting-ip` of its own.
+- **The key of a password** depends on the 600,000 rounds, the salt `games:` plus the username, and the text form NFKC. Change any of them and nobody can sign in. A test holds a known value.
 - **Guest accounts:** Better Auth deletes the guest when it is linked to a real account. Move room history inside the link callback, before that happens.
 - **Previews:** Workers with Durable Objects do not get per-version addresses. Use Cloudflare Previews with the staging database.
 - **Cloudflare Access:** its Worker-level policies block WebSockets. Use a hostname-based one if staging needs protecting.
@@ -273,6 +274,7 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 
 ## Phase 3 checklist
 
+- [x] Part 2: accounts with a username and a password
 - [x] Part 1: a bigger board and keyboard, previous, random and next, a slower reveal, a way back from the settings (`docs/phase-3.md`)
 - [ ] Keep the results of a finished room, and show past rooms to signed-in players
 - [ ] A seat for the account, so that a player can change devices during a game

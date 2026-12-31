@@ -52,7 +52,7 @@ The keyboard sits below the board and is left out of this drawing. The clock and
 2. **Find a date:** type it in the jump box, or tap the month, year and day.
 3. **Join a room:** open the link, type a name, wait in the lobby, play. No account.
 4. **Create a room:** Rooms, then "New room". Defaults are already set, so the next tap is "Copy link".
-5. **Sign up:** Google or an emailed code, choose a display name, then answer "Add 37 games from this device?"
+5. **Sign up:** a username and a password, typed twice, then answer "Add 37 games from this device?"
 6. **Compare:** share an invite link. When the friend accepts, the comparison opens straight away.
 
 ## Layout of the other screens

@@ -1,4 +1,4 @@
-import { cleanUsername } from '@games/core'
+import { cleanPassword, cleanUsername } from '@games/core'
 
 /**
  * How often each guess has to be hashed by a thief of the database. OWASP asks for this many.
@@ -12,8 +12,7 @@ const ROUNDS = 600_000
  */
 export async function keyFrom(password: string, username: string): Promise<string> {
   const bytes = (text: string) => new TextEncoder().encode(text)
-  // One form for letters that keyboards write in two ways.
-  const typed = bytes(password.normalize('NFKC'))
+  const typed = bytes(cleanPassword(password))
   // Not the name of the site, which may still change.
   const salt = bytes(`games:${cleanUsername(username)}`)
   const material = await crypto.subtle.importKey('raw', typed, 'PBKDF2', false, ['deriveBits'])

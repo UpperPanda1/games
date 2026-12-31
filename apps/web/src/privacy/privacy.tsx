@@ -47,9 +47,10 @@ export function Privacy() {
       <section>
         <h2>Against abuse</h2>
         <p>
-          Your network address is used to stop floods of requests. When someone signs in or makes an
-          account, a scrambled form of it and of the username is counted for up to three days. Forms
-          may be checked by Cloudflare Turnstile, which tells people from robots.
+          Your network address is used to stop floods of requests. When someone signs in, makes an
+          account or changes a password, a scrambled form of it and of the username is counted for
+          up to three days. Forms may be checked by Cloudflare Turnstile, which tells people from
+          robots.
         </p>
       </section>
       <section>

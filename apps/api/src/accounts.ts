@@ -10,11 +10,11 @@ import { hashKey } from './passwords.ts'
 
 const SHORTEST_SECRET = 32
 /** From one connection, which can be a whole school or a mobile network. */
-const NEW_FROM_ONE_PLACE = { hours: 24, limit: 20 }
+const NEW_FROM_ONE_PLACE = { hours: 24, limit: 40 }
 /** Stands between one script and the 100,000 rows that may be written in a day. */
 const NEW_IN_A_DAY = { hours: 24, limit: 1000 }
-const TRIES_FROM_ONE_PLACE = { hours: 24, limit: 200 }
-/** For one name from one connection. Below the next limit, so no stranger alone locks a name. */
+const TRIES_FROM_ONE_PLACE = { hours: 1, limit: 60 }
+/** For one name from one connection. Below the next limit, so one place alone locks no name. */
 const TRIES_FROM_ONE_PLACE_FOR_ONE_NAME = { hours: 1, limit: 10 }
 const TRIES_FOR_ONE_NAME = { hours: 1, limit: 100 }
 const FRESH = 24 * 3_600_000
@@ -70,20 +70,23 @@ const slowDown: MiddlewareHandler<App> = async (c, next) => {
   return next()
 }
 
-/** Whether one more try at the password of this name is fine. Right ones count too. */
-async function mayTry(c: Context<App>, username: string): Promise<boolean> {
+/** Whether one more try at the password of this name is fine from here. Right ones count too. */
+async function mayTryHere(c: Context<App>, username: string): Promise<boolean> {
   const { DB } = c.env
   const place = addressOf(c)
-  const [here, both, name] = await Promise.all(
-    [place, `${place} ${username}`, username].map((text) => scramble(c.env, text)),
+  const [here, both] = await Promise.all(
+    [place, `${place} ${username}`].map((text) => scramble(c.env, text)),
   )
-  // The limits of the place come first, so that being refused costs nobody else anything.
+  // The narrow limit comes first, so that being refused costs nobody else anything.
   return (
-    (await allowed(DB, `from ${here}`, TRIES_FROM_ONE_PLACE)) &&
     (await allowed(DB, `try ${both}`, TRIES_FROM_ONE_PLACE_FOR_ONE_NAME)) &&
-    (await allowed(DB, `name ${name}`, TRIES_FOR_ONE_NAME))
+    (await allowed(DB, `from ${here}`, TRIES_FROM_ONE_PLACE))
   )
 }
+
+/** The same for tries from anywhere. Only for signing in, or strangers could stop its owner. */
+const mayTryAnywhere = async ({ env }: Context<App>, username: string) =>
+  allowed(env.DB, `name ${await scramble(env, username)}`, TRIES_FOR_ONE_NAME)
 
 /** Null if the name and the password do not belong together. */
 async function startSession(c: Context<App>, username: string, key: string): Promise<Me | null> {
@@ -109,7 +112,7 @@ accounts.post('/sign-up', smallBody, slowDown, async (c) => {
     return fail(c, 403, 'not_human', 'The check for robots did not pass. Try again')
   }
   const { DB } = c.env
-  const taken = () => fail(c, 409, 'taken', 'Someone has this username already')
+  const taken = () => fail(c, 409, 'taken', 'This username is taken. If it is yours, sign in')
   const email = addressFor(username.stored)
   // Looking first, so that trying names that are gone does not use up the accounts of a place.
   if (await DB.prepare('SELECT 1 FROM user WHERE email = ?').bind(email).first()) return taken()
@@ -146,7 +149,9 @@ accounts.post('/sign-in', smallBody, slowDown, async (c) => {
   const wrong = () => fail(c, 401, 'wrong_password', 'The username or the password is wrong')
   if (!body.success) return wrong()
   const { username, key } = body.data
-  if (!(await mayTry(c, username.stored))) return tooManyTries(c)
+  if (!(await mayTryHere(c, username.stored)) || !(await mayTryAnywhere(c, username.stored))) {
+    return tooManyTries(c)
+  }
   const me = await startSession(c, username.stored, key)
   return me ? c.json(me) : wrong()
 })
@@ -157,9 +162,9 @@ accounts.post('/me/password', smallBody, slowDown, signedIn, async (c) => {
   const body = passwordChange.safeParse(await readJson(c))
   if (!body.success) return fail(c, 400, 'bad_request', 'That password does not work')
   const { account } = c.var
-  if (!(await mayTry(c, account.username))) return tooManyTries(c)
+  if (!(await mayTryHere(c, account.username))) return tooManyTries(c)
   try {
-    const { headers } = await auth(c).api.changePassword({
+    const { headers, response } = await auth(c).api.changePassword({
       body: {
         currentPassword: body.data.current,
         newPassword: body.data.next,
@@ -169,6 +174,10 @@ accounts.post('/me/password', smallBody, slowDown, signedIn, async (c) => {
       headers: c.req.raw.headers,
       returnHeaders: true,
     })
+    // The library ends the sessions before it stores the password, so one could begin between.
+    await c.env.DB.prepare('DELETE FROM session WHERE userId = ? AND token <> ?')
+      .bind(account.id, response.token)
+      .run()
     passCookies(c, headers)
     return c.json(meOf(c.env, account))
   } catch (error) {

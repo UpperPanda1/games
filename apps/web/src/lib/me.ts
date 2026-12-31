@@ -2,7 +2,7 @@ import type { Me } from '@games/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { currentAccount, setAccount } from './account.ts'
 import { forgetAccount } from './games.ts'
-import { request } from './queries.ts'
+import { RequestError, request } from './queries.ts'
 
 const ME = ['me']
 
@@ -36,6 +36,13 @@ export function useForget() {
     forgetAccount(which)
     return client.resetQueries({ queryKey: ME })
   }
+}
+
+/** For requests that need a session: if there is none, the page asks to sign in again. */
+export function noteEnd(error: Error): void {
+  const account = currentAccount()
+  const over = error instanceof RequestError && error.code === 'signed_out'
+  if (over && account) setAccount({ ...account, ended: true })
 }
 
 /** Keeps the browser's own note of the account in step with the server. */

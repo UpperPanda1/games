@@ -2,15 +2,15 @@
 
 For whoever takes over next, a person or a new Claude session. This page says where things stand. [CLAUDE.md](CLAUDE.md) has the rules and the lessons, so read that one before changing code. To start a new Claude session, paste the prompt in [PROMPT.md](PROMPT.md).
 
-Last updated December 31, 2026, after part 1 of phase 3, the fuller puzzle screen. Update it at the end of every phase.
+Last updated December 31, 2026, after parts 1 and 2 of phase 3, the fuller puzzle screen and accounts with a password. Update it at the end of every phase.
 
 ## In one minute
 
 - **What it is:** a website to play every past Wordle since June 19, 2021, alone or in live rooms, with an account for those who want their games on every device. Unofficial, no account needed.
-- **What works:** everything in phases 0, 1 and 2, and the puzzle screen the owner asked for in phase 3. See the list below.
+- **What works:** everything in phases 0, 1 and 2, and the puzzle screen and password accounts the owner asked for in phase 3. See the list below.
 - **Rooms already work,** from the lobby to the rematch. Phase 3 adds to them.
-- **What does not exist yet:** past rooms and host controls (phase 3), friends and boards (4), analytics (5). **The site is online** at https://rafgames.rafeedaboy.workers.dev, still without the new puzzle screen.
-- **What comes next:** the owner runs `pnpm live:release`. Then part 2 of phase 3, more for rooms.
+- **What does not exist yet:** past rooms and host controls (phase 3), friends and boards (4), analytics (5). **The site is online** at https://rafgames.rafeedaboy.workers.dev, still without the new puzzle screen and without accounts.
+- **What comes next:** the owner runs `pnpm live:release`. Then part 3 of phase 3, more for rooms.
 
 ```
 pnpm install
@@ -18,7 +18,7 @@ pnpm dev                    # http://localhost:5173, with real puzzles and rooms
 pnpm check && pnpm test     # before every commit
 ```
 
-The owner's page is at `/admin`. On your own computer the key is in `apps/api/.dev.vars`. Signing in works there too: the code is printed in the terminal in place of an email.
+The owner's page is at `/admin`. On your own computer the key is in `apps/api/.dev.vars`. Accounts work there too.
 
 ## What is built
 
@@ -30,7 +30,7 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 | Statistics | Streaks, guess spread, years, full months, latest games | `apps/web/src/stats`, `packages/core/src/stats.ts` |
 | Offline | The app and all puzzles stay on the device. Updates wait for the player | `apps/web/sw`, `apps/web/precache.ts`, `apps/web/src/lib/updates.ts` |
 | Owner's page | Add or correct a day, switch the puzzles off, read reports | `apps/web/src/admin`, `apps/api/src/admin.ts` |
-| Accounts | Emailed code or Google, name, download, deletion, sign-out on all devices | `apps/web/src/account`, `apps/api/src/accounts.ts`, `auth.ts` |
+| Accounts | Username and password, change of password, name, download, deletion, sign-out on all devices | `apps/web/src/account`, `apps/api/src/accounts.ts`, `auth.ts` |
 | Sync | Games of an account on every device, also after playing offline | `packages/core/src/sync.ts`, `apps/api/src/sync.ts`, `apps/web/src/lib/sync.ts`, `games.ts` |
 | About, Privacy | Unofficial statement, how it works, data, credits, report form | `apps/web/src/about`, `apps/web/src/privacy` |
 | Settings | Dark, light, two color schemes, high contrast, outlined tiles, large keyboard, hard mode, and a way back to the screen before | `apps/web/src/settings` |
@@ -47,11 +47,12 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 ## Waiting for the owner
 
 - [x] First deploy ([DEPLOYMENT.md](DEPLOYMENT.md))
-- [ ] Release of the new puzzle screen: `pnpm live:release`. No migration is needed
+- [ ] Release of the new puzzle screen and accounts: `pnpm live:release`. No migration is needed
+- [ ] Open accounts by setting `AUTH_SECRET` ("Accounts" in [DEPLOYMENT.md](DEPLOYMENT.md)). On December 31 the live site still said that they are not open
+- [ ] The check for robots, before many people come. Free, two keys
 - [ ] Site name. "Word archive" is a working title, in `apps/web/src/site.ts`, `index.html` and `manifest.webmanifest`
 - [ ] Where most players are, which sets the place of the database for good
 - [ ] Whether search engines may list the site
-- [ ] Keys for accounts: Google, and for codes by email a domain, Turnstile and Resend ("Accounts" in [DEPLOYMENT.md](DEPLOYMENT.md))
 
 ## Known gaps
 
@@ -62,23 +63,25 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 - **Someone patient can fill the report box** (200 messages) from one address in about an hour, as long as the Turnstile keys are not set. The owner can clear it with one button.
 - **No automatic alerts or backups.** `pnpm live:backup` and the dashboard do it by hand.
 - **Clearing browser data erases games** of players without an account.
-- **Google, Resend and Turnstile were tested with stand-ins only.** Their real answers come once their keys are set.
-- **Sign-in is the heaviest request.** The session check takes about 2 ms of processor time and 200 games about 2 ms here, but loading the sign-in library takes about 50 ms when a server starts. That should count as start-up, not as a request. Watch it on the live site.
+- **A forgotten password cannot be reset.** There is no email address to prove who is asking. The page says so.
+- **Someone with very many addresses can keep a name from signing in,** with 100 wrong tries an hour. Whoever is signed in already is not touched. More limits would only make this easier.
+- **Turnstile was tested with a stand-in only.** Its real answers come once its keys are set.
+- **Processor time is not measured on Cloudflare.** The slow part of a sign-in runs in the browser. The session check takes about 2 ms of processor time and 200 games about 2 ms here, but loading the sign-in library takes about 50 ms when a server starts. That should count as start-up, not as a request. Watch it on the live site.
 
 ## Checks
 
 | Check | Result on December 31, 2026 |
 | --- | --- |
 | `pnpm check` | Clean |
-| `pnpm test` | 427 tests pass |
-| `pnpm e2e` | 39 pass in Chromium on GitHub. Four run on desktop only, so phone skips them |
+| `pnpm test` | 475 tests pass |
+| `pnpm e2e` | 41 pass in Chromium on GitHub. Four run on desktop only, so phone skips them |
 | `wrangler deploy --dry-run` | Passed at the end of phase 2 |
 
-A fresh reader reviewed each phase and found 14, 13 and 17 flaws, and 8 more when checking the fixes of phase 2. All are fixed, each with a test where one was possible. The new puzzle screen had nine more, see [docs/phase-3.md](docs/phase-3.md). The others are in [docs/phase-0.md](docs/phase-0.md), [docs/phase-1.md](docs/phase-1.md) and [docs/phase-2.md](docs/phase-2.md).
+A fresh reader reviewed each phase and found 14, 13 and 17 flaws, and 8 more when checking the fixes of phase 2. All are fixed, each with a test where one was possible. The new puzzle screen had nine more and the password accounts twelve, see [docs/phase-3.md](docs/phase-3.md). The others are in [docs/phase-0.md](docs/phase-0.md), [docs/phase-1.md](docs/phase-1.md) and [docs/phase-2.md](docs/phase-2.md).
 
 ## Start phase 3 here
 
-Part 1, the puzzle screen, is done. This is part 2.
+Part 1, the puzzle screen, and part 2, accounts with a password, are done. This is part 3.
 
 1. Read section 7 (rooms) of [docs/plan.md](docs/plan.md), and "Live room messages" in [docs/build-reference.md](docs/build-reference.md).
 2. This is what the plan has and the code does not:

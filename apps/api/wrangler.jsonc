@@ -25,7 +25,7 @@
     { "name": "NEW_ROOMS", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
     { "name": "REPORTS", "namespace_id": "1002", "simple": { "limit": 3, "period": 60 } },
     { "name": "ADMIN", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } },
-    { "name": "SIGN_IN", "namespace_id": "1004", "simple": { "limit": 10, "period": 60 } },
+    { "name": "SIGN_IN", "namespace_id": "1004", "simple": { "limit": 30, "period": 60 } },
     { "name": "SYNC", "namespace_id": "1005", "simple": { "limit": 60, "period": 60 } }
   ],
   // Once a night: removes expired sessions and old counts.
