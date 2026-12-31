@@ -1,4 +1,4 @@
-import { decodeGames, encodeGames, type SyncedGame } from '@games/core'
+import { decodeGames, encodeGames, type SyncedGame, settle } from '@games/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { currentAccount, setAccount } from '../src/lib/account.ts'
 import {
@@ -129,6 +129,29 @@ describe('syncing', () => {
     expect(sent.at(-1)?.games).toEqual([])
   })
 
+  it('ends when the server judges a finished game differently, after a corrected word', async () => {
+    setAccount(ANA)
+    saveGame(1, game('crane,mango', 5))
+    answer = ({ since, games }) => {
+      const settled = games.map((sentGame) => settle(sentGame, 'melon', Date.now()))
+      return Response.json({ rev: since + 1, games: encodeGames(settled) })
+    }
+    expect(await syncGames()).toBe(true)
+    expect(sent).toHaveLength(1)
+    expect(currentGames().get(1)).toMatchObject({ finishedAt: null, sent: true })
+  })
+
+  it('asks for the next account at once when somebody else signs in', async () => {
+    setAccount(ANA)
+    const stop = startSync()
+    await syncGames()
+    answer = (request) => accept(request, request.player === 'ben' ? [row(3, 'slate')] : [])
+    forgetAccount('sent')
+    setAccount(BEN)
+    await vi.waitFor(() => expect(numbers()).toEqual([3]))
+    stop()
+  })
+
   it('goes on without a game that the server does not know', async () => {
     setAccount(ANA)
     saveGame(1, game('crane', 5))
@@ -196,7 +219,7 @@ describe('games from before the account', () => {
     setAccount(ANA)
     saveGame(2, game('mango', 3))
     expect(guestGames().size).toBe(2)
-    expect(addGuestGames()).toBe(1)
+    expect(addGuestGames()).toEqual({ added: 1, known: 1 })
     expect(guestGames().size).toBe(0)
     expect(currentGames().get(1)).toMatchObject({ guesses: ['crane'], imported: true })
     expect(currentGames().get(2)?.guesses).toEqual(['mango'])

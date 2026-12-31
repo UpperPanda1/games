@@ -130,7 +130,7 @@ async function settleAll(db: D1Database, pack: string, games: readonly SyncedGam
 
 /**
  * Judges the stored results of one puzzle again, after the owner corrected its word. Goes through
- * every result, which is fine for something so rare.
+ * every result, which is fine for something so rare. A new revision tells every device.
  */
 export function judgeAgain(db: D1Database, pack: string, no: number, answer: string) {
   return db
@@ -139,7 +139,8 @@ export function judgeAgain(db: D1Database, pack: string, no: number, answer: str
          status = CASE WHEN guesses LIKE '%' || ?3 THEN 'won' WHEN n = 6 THEN 'lost'
                        ELSE 'playing' END,
          finished_at = CASE WHEN guesses LIKE '%' || ?3 OR n = 6
-                            THEN coalesce(finished_at, received_at) END
+                            THEN coalesce(finished_at, received_at) END,
+         rev = (SELECT max(rev) + 1 FROM results AS own WHERE own.user_id = results.user_id)
        WHERE pack = ?1 AND no = ?2`,
     )
     .bind(pack, no, answer)

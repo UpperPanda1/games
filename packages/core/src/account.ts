@@ -14,3 +14,14 @@ export interface Me {
 }
 
 export const LONGEST_NAME = 20
+
+/** Without invisible letters, which could hide or reorder text, and short enough for all screens. */
+export function cleanName(name: string): string {
+  const visible = name.replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim()
+  let short = ''
+  for (const letter of visible) {
+    if (short.length + letter.length > LONGEST_NAME) break
+    short += letter
+  }
+  return short.trim()
+}

@@ -142,16 +142,22 @@ export function revision(id: string): number {
 }
 
 /**
- * Takes over the copies of the server. One that lost to a guess made in the meantime stays out,
- * and that game is sent again.
+ * Takes over the copies of the server, which has the last word on every game in `asked`. Only a
+ * game that went on here in the meantime stays, and is sent again.
  */
-export function storeSynced(id: string, rows: readonly SyncedGame[], rev: number): void {
+export function storeSynced(
+  id: string,
+  asked: ReadonlyMap<number, SavedGame>,
+  rows: readonly SyncedGame[],
+  rev: number,
+): void {
   const next = new Map(currentGames())
   let kept = true
   for (const row of rows) {
     const { no, guesses, hard, imported, finishedAt } = row
     const mine = next.get(no)
-    if (mine && !mine.sent && replaces(toSynced(no, mine), row)) continue
+    const changed = mine && !mine.sent && mine !== asked.get(no)
+    if (changed && replaces(toSynced(no, mine), row)) continue
     const game: SavedGame = {
       guesses,
       hard,
@@ -185,10 +191,10 @@ export function guestGames(): Games {
   return loadGames(GUEST)
 }
 
-/** Moves the guest's games into the account. Returns how many of them the account keeps. */
-export function addGuestGames(): number {
+/** Moves the guest's games into the account. `known` are those it had a better copy of. */
+export function addGuestGames(): { added: number; known: number } {
   const next = new Map(currentGames())
-  let added = 0
+  let [added, known] = [0, 0]
   for (const [no, game] of guestGames()) {
     const incoming: SavedGame = { ...game, imported: true }
     const mine = next.get(no)
@@ -197,12 +203,12 @@ export function addGuestGames(): number {
       if (!write(prefix() + no, incoming)) continue
       next.set(no, incoming)
       added++
-    }
+    } else known++
     erase(GUEST + no)
   }
   games = next
   notify()
-  return added
+  return { added, known }
 }
 
 /**
@@ -212,8 +218,9 @@ export function addGuestGames(): number {
 export function forgetAccount(which: 'sent' | 'all'): void {
   const account = currentAccount()
   if (!account) return
+  const own = prefixOf(account.id)
   for (const [no, game] of loadGames()) {
-    if (which === 'all' || game.sent) erase(prefix() + no)
+    if (which === 'all' || game.sent) erase(own + no)
   }
   erase(REVISION + account.id)
   setAccount(null)

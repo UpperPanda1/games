@@ -1,4 +1,4 @@
-import { LONGEST_NAME } from '@games/core'
+import { cleanName } from '@games/core'
 import { betterAuth } from 'better-auth'
 import { emailOTP } from 'better-auth/plugins/email-otp'
 import type { AppEnv } from './env.ts'
@@ -20,7 +20,12 @@ function createAuth(env: AppEnv, origin: string) {
     telemetry: { enabled: false },
     // The limits are in accounts.ts, where they hold across all servers.
     rateLimit: { enabled: false },
-    advanced: { cookiePrefix: 'games', ipAddress: { disableIpTracking: true } },
+    advanced: {
+      cookiePrefix: 'games',
+      ipAddress: { disableIpTracking: true },
+      // The tests run against the real migrations. In use, the check costs 13 queries.
+      database: { validateSchema: false },
+    },
     session: { expiresIn: 90 * DAY, updateAge: 7 * DAY },
     ...(GOOGLE_CLIENT_ID &&
       GOOGLE_CLIENT_SECRET && {
@@ -67,12 +72,6 @@ function createAuth(env: AppEnv, origin: string) {
 
 /** They would open more at Google than the site needs. The first sign-in has all it uses. */
 const NO_TOKENS = { accessToken: null, refreshToken: null, idToken: null }
-
-/** Without invisible characters, and short enough for every screen. */
-export function cleanName(name: string): string {
-  const visible = name.replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim()
-  return [...visible].slice(0, LONGEST_NAME).join('').trim()
-}
 
 type Auth = ReturnType<typeof createAuth>
 const ready = new Map<string, Auth>()

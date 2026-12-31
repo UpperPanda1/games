@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import controls from './controls.module.css'
 
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
 
@@ -11,6 +12,7 @@ interface Turnstile {
       size: 'flexible'
       callback(token: string): void
       'expired-callback'(): void
+      'error-callback'(): boolean
     },
   ): string
   remove(id: string): void
@@ -28,11 +30,12 @@ function load(): Promise<Turnstile> {
   loading ??= new Promise((resolve, reject) => {
     const script = document.createElement('script')
     script.src = SCRIPT
-    script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject())
-    script.onerror = () => {
+    const fail = () => {
       loading = null
       reject()
     }
+    script.onload = () => (window.turnstile ? resolve(window.turnstile) : fail())
+    script.onerror = fail
     document.head.append(script)
   })
   return loading
@@ -50,6 +53,8 @@ interface Props {
  */
 export function HumanCheck({ siteKey, onToken }: Props) {
   const box = useRef<HTMLDivElement>(null)
+  const [tries, setTries] = useState(0)
+  const [broken, setBroken] = useState(false)
   const report = useRef(onToken)
   useEffect(() => {
     report.current = onToken
@@ -68,17 +73,33 @@ export function HumanCheck({ siteKey, onToken }: Props) {
           size: 'flexible',
           callback: (token) => report.current(token),
           'expired-callback': () => report.current(null),
+          'error-callback': () => {
+            setBroken(true)
+            return true
+          },
         })
       },
-      () => {
-        // Without the script no token comes, and the server says what is missing.
-      },
+      () => setBroken(true),
     )
     return () => {
       gone = true
       if (id !== undefined) window.turnstile?.remove(id)
     }
-  }, [siteKey])
+  }, [siteKey, tries])
 
+  if (broken) {
+    const again = () => {
+      setBroken(false)
+      setTries((n) => n + 1)
+    }
+    return (
+      <p role="alert">
+        The check for robots did not load. A content blocker may have stopped it.{' '}
+        <button type="button" className={controls.button} onClick={again}>
+          Try again
+        </button>
+      </p>
+    )
+  }
   return <div ref={box} />
 }

@@ -71,3 +71,8 @@
   border-color: var(--danger);
   color: var(--danger);
 }
+
+/* It takes the focus only to be read out. */
+.page h1:focus {
+  outline: none;
+}

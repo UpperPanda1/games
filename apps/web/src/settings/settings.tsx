@@ -7,6 +7,7 @@ import styles from './settings.module.css'
 export function SettingsPage() {
   const settings = useSettings()
   const account = useAccount()
+  const saving = account && !account.ended
   return (
     <main className={styles.page}>
       <title>Settings</title>
@@ -68,10 +69,10 @@ export function SettingsPage() {
         </p>
       </div>
       <p className={styles.note}>
-        {account
+        {saving
           ? 'Your games are saved in your account. These settings are for this browser.'
           : 'Games are saved in this browser only. Clearing its data removes them.'}{' '}
-        <Link to="/account">{account ? 'Account' : 'Sign in'}</Link>
+        <Link to="/account">{saving ? 'Account' : 'Sign in'}</Link>
       </p>
     </main>
   )

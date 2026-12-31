@@ -1,6 +1,10 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
 import { answersFrom, checkScreen, guess, openPuzzle } from './helpers.ts'
 
+/** Every device sits in a network of its own, or the limits on codes would stop the tests. */
+const elsewhere = () => ({ 'cf-connecting-ip': `10.0.0.${Math.random()}` })
+test.use({ extraHTTPHeaders: async ({ browserName: _ }, use) => use(elsewhere()) })
+
 /** Signs in on the page that is open, with the code from the mailbox. */
 async function enterCode(page: Page, email: string) {
   await page.getByLabel('Email').fill(email)
@@ -13,7 +17,8 @@ async function enterCode(page: Page, email: string) {
 }
 
 async function otherDevice(browser: Browser, email: string): Promise<Page> {
-  const page = await (await browser.newContext()).newPage()
+  const context = await browser.newContext({ extraHTTPHeaders: elsewhere() })
+  const page = await context.newPage()
   await page.goto('/account')
   await enterCode(page, email)
   return page
@@ -36,7 +41,7 @@ test('one account on two devices', async ({ page: phone, browser }, info) => {
   await phone.getByRole('button', { name: 'Email me a code' }).click()
   await expect(phone.getByLabel('Six-digit code')).toBeVisible()
   await checkScreen(phone, info, 'sign-in-code')
-  await phone.getByRole('button', { name: 'Use another address' }).click()
+  await phone.getByRole('button', { name: 'New code or another address' }).click()
   await enterCode(phone, email)
   await checkScreen(phone, info, 'account-import')
 
@@ -66,13 +71,15 @@ test('one account on two devices', async ({ page: phone, browser }, info) => {
 
 test('playing without a network, then signing out', async ({ page, context }, info) => {
   const email = `off-${info.project.name}-${Date.now()}@example.test`
-  await page.goto('/account')
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
   const answers = await answersFrom(page)
   await page.evaluate(async () => {
     const { serviceWorker } = navigator
     if (serviceWorker.controller) return
     await new Promise((done) => serviceWorker.addEventListener('controllerchange', done))
   })
+  await page.goto('/account')
   await enterCode(page, email)
 
   await context.setOffline(true)

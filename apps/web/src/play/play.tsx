@@ -95,7 +95,8 @@ function Puzzle({ no, answer, pack, words }: Props) {
   // Only after a word was corrected: the last guess of an open game is now the answer.
   useEffect(() => {
     if (saved && saved.finishedAt === null && status !== 'playing') {
-      saveGame(no, { ...saved, finishedAt: Date.now() })
+      const { sent: _, ...game } = saved
+      saveGame(no, { ...game, finishedAt: Date.now() })
     }
   }, [no, saved, status])
 

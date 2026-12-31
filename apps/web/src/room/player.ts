@@ -20,13 +20,14 @@ export function playerToken(): string {
   }
 }
 
-/** The name used last, or that of the account. */
+/** The name of the account, or the one used last in this browser. */
 export function savedName(): string {
-  const known = currentAccount()?.name ?? ''
+  const known = currentAccount()?.name
+  if (known) return known
   try {
-    return localStorage.getItem(NAME) || known
+    return localStorage.getItem(NAME) ?? ''
   } catch {
-    return known
+    return ''
   }
 }
 

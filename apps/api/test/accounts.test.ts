@@ -1,12 +1,10 @@
 import { createScheduledController } from 'cloudflare:test'
-import { env } from 'cloudflare:workers'
+import { env, exports } from 'cloudflare:workers'
 import type { Me } from '@games/core'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import worker, { app } from '../src/index.ts'
 import { Browser, mails, stubServices } from './browser.ts'
 
-// Only slow here, where every file of the library is loaded on its own.
-beforeAll(async () => void (await import('../src/auth.ts')), 60_000)
 beforeEach(() => stubServices())
 afterEach(async () => {
   vi.useRealTimers()
@@ -94,17 +92,39 @@ describe('signing in with an emailed code', () => {
     expect(JSON.stringify(counts.results)).not.toMatch(/ana|10\.0/)
   })
 
-  it('sends one address at most five codes an hour, and says so', async () => {
+  it('sends three codes an hour to one mailbox, and says so', async () => {
+    const browser = new Browser()
+    const ask = async (email: string) => (await browser.post('/sign-in/code', { email })).status
     const statuses: number[] = []
-    for (let i = 0; i < 6; i++) {
-      statuses.push(
-        (await new Browser().post('/sign-in/code', { email: 'ana@example.test' })).status,
-      )
+    for (let i = 0; i < 4; i++) statuses.push(await ask('ana@example.test'))
+    expect(statuses).toEqual([200, 200, 200, 429])
+    expect(await ask('ben@example.test')).toBe(200)
+  })
+
+  it('does not let a stranger lock someone out', async () => {
+    const stranger = new Browser()
+    for (let i = 0; i < 9; i++) await stranger.post('/sign-in/code', { email: 'ana@example.test' })
+    expect((await new Browser().signIn('ana@example.test')).status).toBe(200)
+  })
+
+  it('writes nothing for a request that is over the limit', async () => {
+    const stranger = new Browser()
+    const ask = (i: number) => stranger.post('/sign-in/code', { email: `p${i}@example.test` })
+    for (let i = 0; i < 9; i++) expect((await ask(i)).status).toBe(200)
+    await env.DB.prepare("UPDATE counts SET n = 15 WHERE what LIKE 'place %'").run()
+    const before = await count('counts')
+    expect((await ask(20)).status).toBe(429)
+    expect(await count('counts')).toBe(before)
+  })
+
+  it('counts all addresses of one IPv6 connection as one', async () => {
+    const statuses = new Set<number>()
+    for (const end of ['1', 'a:b:c:d', '0:0:0:7', 'ffff:1:2:3']) {
+      const from = { 'cf-connecting-ip': end === '1' ? '2001:db8:1::1' : `2001:db8:1:0:${end}` }
+      const body = { email: 'ana@example.test' }
+      statuses.add((await new Browser().send('POST', '/sign-in/code', body, from)).status)
     }
-    expect(statuses).toEqual([200, 200, 200, 200, 200, 429])
-    expect((await new Browser().post('/sign-in/code', { email: 'ben@example.test' })).status).toBe(
-      200,
-    )
+    expect([...statuses]).toEqual([200, 429])
   })
 
   it('stops at the daily number of messages for the whole site', async () => {
@@ -231,7 +251,9 @@ describe('an account', () => {
     const response = await browser.send('PATCH', '/me', { name: '  Ana \u200b B ' })
     expect((await response.json<Me>()).account?.name).toBe('Ana B')
     expect((await browser.me()).account?.name).toBe('Ana B')
-    expect((await browser.send('PATCH', '/me', { name: 'x'.repeat(21) })).status).toBe(400)
+    const long = await browser.send('PATCH', '/me', { name: '🦊'.repeat(20) })
+    expect((await long.json<Me>()).account?.name).toBe('🦊'.repeat(10))
+    expect((await browser.send('PATCH', '/me', { name: ' \u200b ' })).status).toBe(400)
     expect((await new Browser().send('PATCH', '/me', { name: 'Eve' })).status).toBe(401)
   })
 
@@ -245,6 +267,27 @@ describe('an account', () => {
     browser.cookies = cookies
     expect((await browser.me()).account).toBeNull()
     expect(await count('session')).toBe(0)
+  })
+
+  it('can be signed out on every device at once', async () => {
+    const [phone, laptop, other] = [new Browser(), new Browser(), new Browser()]
+    await phone.signIn('ana@example.test')
+    await laptop.signIn('ana@example.test')
+    await other.signIn('ben@example.test')
+    await phone.post('/sign-out', { everywhere: true })
+    expect((await phone.me()).account).toBeNull()
+    expect((await laptop.me()).account).toBeNull()
+    expect((await other.me()).account).not.toBeNull()
+  })
+
+  it('never travels in the open', async () => {
+    const response = await exports.default.fetch(
+      new Request('http://games.test/api/me', { redirect: 'manual' }),
+    )
+    expect([response.status, response.headers.get('location')]).toEqual([
+      308,
+      'https://games.test/api/me',
+    ])
   })
 
   it('cannot be reached with a changed cookie', async () => {
@@ -321,6 +364,15 @@ describe('the check for robots', () => {
       }),
       human,
     )
+
+  it('is needed before any email goes out', async () => {
+    const { MAIL_URL: _, ...live } = env
+    const me = async (bindings: typeof live) =>
+      (await app.fetch(new Request('https://games.test/api/me'), bindings)).json<Me>()
+    expect((await me(live)).ways.email).toBe(false)
+    const keys = { TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET: 'secret' }
+    expect(await me({ ...live, ...keys })).toMatchObject({ ways: { email: true }, human: 'site' })
+  })
 
   it('guards codes once its keys are set', async () => {
     expect((await ask({ email: 'ana@example.test' })).status).toBe(403)

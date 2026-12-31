@@ -31,6 +31,16 @@ export function fromThisSite(c: Context): boolean {
   return c.req.header('origin') === new URL(c.req.url).origin
 }
 
+/**
+ * Where a request comes from, for the limits. One IPv6 connection owns all addresses that share
+ * the first four groups, so only those count.
+ */
 export function addressOf(c: Context): string {
-  return c.req.header('cf-connecting-ip') ?? 'unknown'
+  const address = c.req.header('cf-connecting-ip') ?? 'unknown'
+  if (!address.includes(':')) return address
+  const [front = '', back] = address.split('::')
+  const groups = front === '' ? [] : front.split(':')
+  // "::" stands for as many zeros as are missing.
+  if (back !== undefined) while (groups.length < 4) groups.push('0')
+  return groups.slice(0, 4).join(':')
 }

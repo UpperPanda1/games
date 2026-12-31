@@ -14,22 +14,31 @@ import { RequestError, request } from './queries.ts'
 const LONG_AWAY = 5 * 60_000
 
 let lastSync = 0
-let running: Promise<boolean> | null = null
+let running: { player: string | undefined; done: Promise<boolean> } | null = null
 
 /**
  * Brings this browser and the account to the same state. Returns false if that did not work, and
  * then the games wait here. Only one runs at a time, since a second would send the same games.
  */
 export function syncGames({ closing = false } = {}): Promise<boolean> {
-  running ??= exchangeAll(closing)
-    .then(
-      () => true,
-      () => false,
-    )
-    .finally(() => {
-      running = null
-    })
-  return running
+  const player = currentAccount()?.id
+  if (running && running.player === player) return running.done
+  // One for somebody else has to end first. It stops by itself after its request.
+  const before = running?.done ?? Promise.resolve(true)
+  const mine = {
+    player,
+    done: before
+      .then(() => exchangeAll(closing))
+      .then(
+        () => true,
+        () => false,
+      )
+      .finally(() => {
+        if (running === mine) running = null
+      }),
+  }
+  running = mine
+  return mine.done
 }
 
 async function exchangeAll(closing: boolean): Promise<void> {
@@ -48,7 +57,7 @@ async function exchangeAll(closing: boolean): Promise<void> {
     if (currentAccount()?.id !== id) return
     const rows = decodeGames(answer.games)
     if (!rows) throw new Error('The answer cannot be read')
-    storeSynced(id, rows, answer.rev)
+    storeSynced(id, new Map(batch), rows, answer.rev)
     const known = new Set(rows.map(({ no }) => no))
     for (const [no] of batch) if (!known.has(no)) unknown.add(no)
     batch = waiting()

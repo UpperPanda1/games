@@ -89,7 +89,13 @@ app.route('/', accounts)
 
 export default {
   fetch(request, env, context) {
-    const isApi = /^\/api(\/|$)/.test(new URL(request.url).pathname)
+    const url = new URL(request.url)
+    // Session cookies must never travel in the open. A computer talking to itself is fine.
+    if (url.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) {
+      url.protocol = 'https:'
+      return Response.redirect(url.href, 308)
+    }
+    const isApi = /^\/api(\/|$)/.test(url.pathname)
     return isApi ? app.fetch(request, env, context) : page(request, env.ASSETS)
   },
   scheduled: (_, env) => cleanUp(env.DB, Date.now()),

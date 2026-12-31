@@ -15,10 +15,36 @@ const post = (path: string, body: unknown) =>
     body: JSON.stringify(body),
   })
 
+const NOTE = 'code-sent-to'
+const CODE_LIFE = 10 * 60_000
+
+/** A phone may drop the page while the player reads the mail, so this survives a reload. */
+function noteCode(email: string | null) {
+  try {
+    if (email === null) sessionStorage.removeItem(NOTE)
+    else sessionStorage.setItem(NOTE, `${Date.now()} ${email}`)
+  } catch {
+    // Then a reload starts over.
+  }
+}
+
+function codeOnItsWay(): string | null {
+  try {
+    const [, at, email] = /^(\d+) (.+)$/.exec(sessionStorage.getItem(NOTE) ?? '') ?? []
+    return email !== undefined && Date.now() - Number(at) < CODE_LIFE ? email : null
+  } catch {
+    return null
+  }
+}
+
 export function SignIn({ me: { ways, human }, email: known }: { me: Me; email: string }) {
   /** The address that a code went to. */
-  const [asked, setAsked] = useState<string | null>(null)
-  const [email, setEmail] = useState(known)
+  const [asked, setAsked] = useState(codeOnItsWay)
+  const [email, setEmail] = useState(asked ?? known)
+  const change = (address: string | null) => {
+    noteCode(address)
+    setAsked(address)
+  }
   const google = useMutation({
     mutationFn: async (): Promise<{ url: string }> =>
       (await post('/api/sign-in/google', {})).json(),
@@ -28,7 +54,7 @@ export function SignIn({ me: { ways, human }, email: known }: { me: Me; email: s
   if (!ways.google && !ways.email) {
     return <p>Accounts are not open yet. Your games are kept in this browser.</p>
   }
-  if (asked !== null) return <EnterCode email={asked} onBack={() => setAsked(null)} />
+  if (asked !== null) return <EnterCode email={asked} onBack={() => change(null)} />
   return (
     <div className={styles.form}>
       {ways.google && (
@@ -43,9 +69,7 @@ export function SignIn({ me: { ways, human }, email: known }: { me: Me; email: s
       )}
       <ErrorText error={google.error} />
       {ways.google && ways.email && <p className={styles.or}>or</p>}
-      {ways.email && (
-        <AskForCode email={email} human={human} onChange={setEmail} onSent={setAsked} />
-      )}
+      {ways.email && <AskForCode email={email} human={human} onChange={setEmail} onSent={change} />}
       <p className={styles.muted}>
         No password needed. <Link to="/privacy">What is stored</Link>
       </p>
@@ -108,7 +132,10 @@ function EnterCode({ email, onBack }: { email: string; onBack(): void }) {
   const check = useMutation({
     mutationFn: async (digits: string): Promise<Me> =>
       (await post('/api/sign-in/email', { email, code: digits })).json(),
-    onSuccess: remember,
+    onSuccess: (me) => {
+      noteCode(null)
+      remember(me)
+    },
     onError: () => setCode(''),
   })
   // People paste the code with spaces, or let the phone fill it in.
@@ -139,7 +166,7 @@ function EnterCode({ email, onBack }: { email: string; onBack(): void }) {
       </div>
       <ErrorText error={check.error} />
       <button type="button" className={controls.button} onClick={onBack}>
-        Use another address
+        New code or another address
       </button>
     </div>
   )

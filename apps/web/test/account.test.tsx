@@ -1,7 +1,7 @@
 import type { Me } from '@games/core'
 import { encodePack } from '@games/core'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,6 +20,7 @@ let answers: Record<string, () => Response>
 let me: Me
 
 beforeEach(() => {
+  sessionStorage.clear()
   setAccount(null)
   window.dispatchEvent(new StorageEvent('storage', { key: null }))
   calls = []
@@ -97,8 +98,48 @@ describe('signing in', () => {
   it('can go back to another address', async () => {
     open()
     await askForCode()
-    fireEvent.click(screen.getByRole('button', { name: 'Use another address' }))
+    fireEvent.click(screen.getByRole('button', { name: 'New code or another address' }))
     expect(screen.getByLabelText('Email')).toHaveProperty('value', 'ana@example.test')
+  })
+
+  it('still asks for the code after a reload', async () => {
+    open()
+    await askForCode()
+    cleanup()
+    open()
+    expect(await screen.findByLabelText('Six-digit code')).toBeTruthy()
+    expect(called('/api/sign-in/code')).toHaveLength(1)
+  })
+
+  it('says what stops the check for robots, and can try again', async () => {
+    me = { ...NOBODY, human: 'site-key' }
+    open()
+    await screen.findByLabelText('Email')
+    expect(screen.getByRole('button', { name: 'Email me a code' })).toHaveProperty('disabled', true)
+    expect(await screen.findByText(/^The check for robots did not load/)).toBeTruthy()
+
+    let pass = (_: string) => {}
+    vi.stubGlobal('turnstile', {
+      render: (_: unknown, options: { callback(token: string): void }) => {
+        pass = options.callback
+        return 'id'
+      },
+      remove: () => {},
+    })
+    // This browser loads no scripts. The setting decides whether it calls that a failure.
+    const { settings } = (window as unknown as { happyDOM: { settings: Record<string, boolean> } })
+      .happyDOM
+    settings.handleDisabledFileLoadingAsSuccess = true
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    settings.handleDisabledFileLoadingAsSuccess = false
+    act(() => pass('a-token'))
+    await askForCode()
+    expect(called('/api/sign-in/code')[0]?.body).toEqual({
+      email: 'ana@example.test',
+      human: 'a-token',
+    })
+    vi.unstubAllGlobals()
   })
 
   it('shows only the ways that are set up', async () => {
@@ -195,6 +236,44 @@ describe('the account page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect((await screen.findByRole('alert')).textContent).toBe('There is no connection')
     expect(currentAccount()).toEqual(ANA)
+  })
+
+  it('is gone here once the server has deleted it, whatever happens next', async () => {
+    setAccount(ANA)
+    saveGame(1, { guesses: ['zebra'], hard: false, finishedAt: 5 })
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }))
+    answers['GET /api/me'] = () => {
+      throw new TypeError('offline')
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete everything' }))
+    await waitFor(() => expect(currentAccount()).toBeNull())
+    expect(currentGames().size).toBe(0)
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+
+  it('can sign out on all devices', async () => {
+    setAccount(ANA)
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out on all devices' }))
+    await waitFor(() => expect(called('/api/sign-out')[0]?.body).toEqual({ everywhere: true }))
+  })
+
+  it('says when saving did not work', async () => {
+    setAccount(ANA)
+    saveGame(1, { guesses: ['zebra'], hard: false, finishedAt: 5 })
+    answers['POST /api/sync/past'] = refusal(500, 'server_error', 'Something went wrong')
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Save now' }))
+    expect(await screen.findByText(/^That did not work/)).toBeTruthy()
+  })
+
+  it('puts the focus on the new heading when the page changes', async () => {
+    setAccount(ANA)
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    const heading = await screen.findByRole('heading', { name: 'Sign in' })
+    await waitFor(() => expect(document.activeElement).toBe(heading))
   })
 
   it('deletes only after a second press', async () => {

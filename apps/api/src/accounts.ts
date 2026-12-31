@@ -1,6 +1,7 @@
 import type { Account, Me } from '@games/core'
 import { type Context, Hono, type MiddlewareHandler } from 'hono'
-import { countUp, scramble } from './counts.ts'
+import { authFor } from './auth.ts'
+import { allowed, scramble } from './counts.ts'
 import type { AppEnv } from './env.ts'
 import { type App, addressOf, fail, fromThisSite, readJson, smallBody } from './http.ts'
 import { isHuman } from './human.ts'
@@ -8,30 +9,32 @@ import { sendCode } from './mail.ts'
 import { codeRequest, codeSignIn, nameChange } from './messages.ts'
 
 const SHORTEST_SECRET = 32
-const CODES_PER_EMAIL = 5
-const CODES_PER_ADDRESS = 30
+/** From one connection in a day, which can be a whole school or a mobile network. */
+const FROM_ONE_PLACE = { hours: 24, limit: 15 }
+/** For one mailbox from one connection. Below the next limit, so no stranger can use it up. */
+const FROM_ONE_PLACE_TO_ONE_MAILBOX = { hours: 1, limit: 3 }
+const TO_ONE_MAILBOX = { hours: 1, limit: 10 }
 const CODES_PER_DAY = 90
 const FRESH = 24 * 3_600_000
 
-/** Loads the sign-in library only when someone needs it. Rooms and puzzles start without it. */
-async function auth(c: Context<App>) {
-  const { authFor } = await import('./auth.ts')
-  return authFor(c.env, c.req.url)
-}
+const auth = (c: Context<App>) => authFor(c.env, c.req.url)
 
 const hasAccounts = ({ AUTH_SECRET = '' }: AppEnv) => AUTH_SECRET.length >= SHORTEST_SECRET
+
+const siteKey = (env: AppEnv) => (env.TURNSTILE_SECRET && env.TURNSTILE_SITE_KEY) || null
 
 function waysIn(env: AppEnv): Me['ways'] {
   const on = hasAccounts(env)
   return {
     google: on && Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
-    email: on && Boolean(env.MAIL_KEY && env.MAIL_FROM),
+    // Without the check for robots, one script could use up the emails of a day for everyone.
+    email: on && Boolean(env.MAIL_KEY && env.MAIL_FROM) && Boolean(siteKey(env) || env.MAIL_URL),
   }
 }
 
 async function readSession(c: Context<App>): Promise<App['Variables'] | null> {
   if (!hasAccounts(c.env) || !c.req.header('cookie')) return null
-  const { headers, response } = await (await auth(c)).api.getSession({
+  const { headers, response } = await auth(c).api.getSession({
     headers: c.req.raw.headers,
     returnHeaders: true,
   })
@@ -82,18 +85,27 @@ accounts.post('/sign-in/code', async (c) => {
   }
 
   const { DB } = c.env
-  if ((await countUp(DB, await scramble(c.env, email), 1)) > CODES_PER_EMAIL) {
-    return fail(c, 429, 'slow_down', 'Too many codes for this address. Try again in an hour')
-  }
-  if ((await countUp(DB, await scramble(c.env, addressOf(c)), 24)) > CODES_PER_ADDRESS) {
+  const place = addressOf(c)
+  const [here, both, there] = await Promise.all(
+    [place, `${place} ${email}`, email].map((text) => scramble(c.env, text)),
+  )
+  // The sender's own limits come first, so that being refused costs nobody else anything.
+  if (!(await allowed(DB, `place ${here}`, FROM_ONE_PLACE))) {
     return fail(c, 429, 'slow_down', 'Too many codes from here. Try again tomorrow')
   }
-  if ((await countUp(DB, 'codes', 24)) > Number(c.env.MAIL_PER_DAY ?? CODES_PER_DAY)) {
+  if (
+    !(await allowed(DB, `both ${both}`, FROM_ONE_PLACE_TO_ONE_MAILBOX)) ||
+    !(await allowed(DB, `mailbox ${there}`, TO_ONE_MAILBOX))
+  ) {
+    return fail(c, 429, 'slow_down', 'Too many codes for this address. Try again in an hour')
+  }
+  const perDay = { hours: 24, limit: Number(c.env.MAIL_PER_DAY ?? CODES_PER_DAY) }
+  if (!(await allowed(DB, 'codes', perDay))) {
     console.error({ event: 'mail_limit_reached' })
     return fail(c, 503, 'mail_full', 'No more emails can be sent today. Try again tomorrow')
   }
   try {
-    const code = await (await auth(c)).api.createVerificationOTP({
+    const code = await auth(c).api.createVerificationOTP({
       body: { email, type: 'sign-in' },
     })
     await sendCode(c.env, email, code)
@@ -110,7 +122,7 @@ accounts.post('/sign-in/email', async (c) => {
   if (!body.success) return fail(c, 400, 'wrong_code', 'The code has six digits')
   const { email, code } = body.data
   try {
-    const { headers, response } = await (await auth(c)).api.signInEmailOTP({
+    const { headers, response } = await auth(c).api.signInEmailOTP({
       body: { email, otp: code },
       returnHeaders: true,
     })
@@ -119,7 +131,13 @@ accounts.post('/sign-in/email', async (c) => {
     return c.json(meOf(c.env, { id, name, email }))
   } catch (error) {
     const reason = codeOf(error)
-    if (reason === 'INVALID_OTP') return fail(c, 400, 'wrong_code', 'That is not the code')
+    if (reason === 'INVALID_OTP')
+      return fail(
+        c,
+        400,
+        'wrong_code',
+        'That is not the code. After several tries, ask for a new one',
+      )
     if (reason === 'OTP_EXPIRED' || reason === 'TOO_MANY_ATTEMPTS') {
       return fail(c, 400, 'code_used_up', 'This code no longer works. Ask for a new one')
     }
@@ -129,7 +147,7 @@ accounts.post('/sign-in/email', async (c) => {
 
 accounts.post('/sign-in/google', async (c) => {
   if (!waysIn(c.env).google) return fail(c, 404, 'not_found', 'Not found')
-  const { headers, response } = await (await auth(c)).api.signInSocial({
+  const { headers, response } = await auth(c).api.signInSocial({
     body: { provider: 'google', callbackURL: '/account', errorCallbackURL: '/account' },
     returnHeaders: true,
   })
@@ -140,12 +158,17 @@ accounts.post('/sign-in/google', async (c) => {
 /** The only address of the library itself that is open. Google sends people here. */
 accounts.get('/auth/callback/google', async (c) => {
   if (!waysIn(c.env).google) return fail(c, 404, 'not_found', 'Not found')
-  return (await auth(c)).handler(c.req.raw)
+  return auth(c).handler(c.req.raw)
 })
 
-accounts.post('/sign-out', async (c) => {
+accounts.post('/sign-out', smallBody, async (c) => {
   if (!hasAccounts(c.env)) return fail(c, 404, 'not_found', 'Not found')
-  const { headers } = await (await auth(c)).api.signOut({
+  const session = await readSession(c)
+  const { everywhere } = Object(await readJson(c))
+  if (everywhere === true && session) {
+    await c.env.DB.prepare('DELETE FROM session WHERE userId = ?').bind(session.account.id).run()
+  }
+  const { headers } = await auth(c).api.signOut({
     headers: c.req.raw.headers,
     returnHeaders: true,
   })
@@ -195,8 +218,7 @@ accounts.delete('/me', signedIn, async (c) => {
 })
 
 function meOf(env: AppEnv, account: Account | null): Me {
-  const human = env.TURNSTILE_SECRET ? (env.TURNSTILE_SITE_KEY ?? null) : null
-  return { account, ways: waysIn(env), human }
+  return { account, ways: waysIn(env), human: siteKey(env) }
 }
 
 function codeOf(error: unknown): string {

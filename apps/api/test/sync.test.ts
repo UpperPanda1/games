@@ -21,7 +21,6 @@ const game = (no: number, guesses: string, finishedAt: number | null = null): Sy
 
 let ana: Browser
 beforeAll(async () => {
-  await import('../src/auth.ts')
   stubServices()
   ana = new Browser()
   await ana.signIn('ana@example.test')
@@ -177,12 +176,16 @@ describe('the owner', () => {
   const status = () => env.DB.prepare('SELECT status, finished_at FROM results').first()
 
   it('can correct a word, and the stored results follow', async () => {
-    await sync(ana, 0, [game(1, 'crane,melon')])
+    const { rev } = await sync(ana, 0, [game(1, 'crane,melon')])
     const fix = (answer: string) =>
       change('/puzzles', { no: 1, answer, again: answer, confirm: true })
     try {
       expect((await (await fix('melon')).json<AdminOverview>()).count).toBe(10)
       expect(await status()).toEqual({ status: 'won', finished_at: expect.any(Number) })
+      // Devices that have the game already hear about it.
+      expect((await sync(ana, rev)).games).toEqual([
+        { ...game(1, 'crane,melon'), finishedAt: expect.any(Number) },
+      ])
     } finally {
       await fix('mango')
     }

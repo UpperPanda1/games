@@ -11,7 +11,6 @@ export function useMe() {
   return useQuery<Me>({
     queryKey: ME,
     queryFn: async () => remember(await (await request('/api/me')).json()),
-    staleTime: 0,
   })
 }
 
@@ -19,6 +18,15 @@ export function useMe() {
 export function useRemember() {
   const client = useQueryClient()
   return (me: Me) => client.setQueryData<Me>(ME, remember(me))
+}
+
+/** Takes an account off this browser after the server has let go of it. */
+export function useForget() {
+  const client = useQueryClient()
+  return (which: 'sent' | 'all') => {
+    forgetAccount(which)
+    return client.resetQueries({ queryKey: ME })
+  }
 }
 
 /** Keeps the browser's own note of the account in step with the server. */

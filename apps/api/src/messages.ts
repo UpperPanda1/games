@@ -1,6 +1,6 @@
 import {
   type ClientMessage,
-  LONGEST_NAME,
+  cleanName,
   ROOM_ROUNDS,
   ROOM_SECONDS,
   ROOM_WORDS,
@@ -56,12 +56,7 @@ export const codeSignIn = z.object({
     .regex(/^\d{6}$/),
 })
 
-const playerName = z
-  .string()
-  .max(200)
-  // Control and invisible characters could reorder or hide the names next to them.
-  .transform((name) => name.replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim())
-  .pipe(z.string().min(1).max(LONGEST_NAME))
+const playerName = z.string().max(200).transform(cleanName).pipe(z.string().min(1))
 
 export const nameChange = z.object({ name: playerName })
 

@@ -1,19 +1,24 @@
 import type { AppEnv } from './env.ts'
 
 /**
- * Counts one more of something in the current stretch of time, and returns the total. Exact and
- * the same everywhere, unlike the rate limit bindings, so it guards what costs money.
+ * Counts one more of something, unless the limit for this stretch of time is reached. Exact and
+ * the same everywhere, unlike the rate limit bindings, so it guards what costs money. A refusal
+ * writes nothing.
  */
-export async function countUp(db: D1Database, what: string, hours: number): Promise<number> {
+export async function allowed(
+  db: D1Database,
+  what: string,
+  { hours, limit }: { hours: number; limit: number },
+): Promise<boolean> {
   const period = Math.floor(Date.now() / (hours * 3_600_000)) * hours
   const n = await db
     .prepare(
-      `INSERT INTO counts (what, period, n) VALUES (?, ?, 1)
-       ON CONFLICT DO UPDATE SET n = n + 1 RETURNING n`,
+      `INSERT INTO counts (what, period, n) VALUES (?1, ?2, 1)
+       ON CONFLICT DO UPDATE SET n = n + 1 WHERE n < ?3 RETURNING n`,
     )
-    .bind(what, period)
+    .bind(what, period, limit)
     .first<number>('n')
-  return n ?? 1
+  return n !== null
 }
 
 /** Stands for an email or network address in `counts`, so that neither is stored there. */
