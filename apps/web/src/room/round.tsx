@@ -9,6 +9,7 @@ import {
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { problemText } from '../lib/problem-text.ts'
 import { Board, spokenGuess } from '../ui/board.tsx'
+import controls from '../ui/controls.module.css'
 import { Keyboard } from '../ui/keyboard.tsx'
 import { useGuessEntry } from '../ui/use-guess-entry.ts'
 import { Clock } from './clock.tsx'
@@ -132,7 +133,7 @@ function OwnBoard({ view, board, round, lost, send, notice }: OwnProps) {
 
   return (
     <div className={styles.play}>
-      <div className={styles.middle}>
+      <div className={controls.game}>
         <Board
           guesses={guesses}
           marks={marks}
@@ -140,7 +141,7 @@ function OwnBoard({ view, board, round, lost, send, notice }: OwnProps) {
           revealing={entry.revealing}
           refusals={entry.refusals}
         />
-        <p className={styles.notice} role="status">
+        <p className={controls.message} role="status">
           {entry.notice}
         </p>
         <p className="sr-only" aria-live="polite">

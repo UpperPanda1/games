@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { answersFrom, checkScreen, guess, openPuzzle } from './helpers.ts'
+import { answersFrom, checkFit, checkScreen, guess, openPuzzle } from './helpers.ts'
 
 test('find a day, solve it and see it in the calendar', async ({ page }, info) => {
   await page.goto('/?m=2024-05')
@@ -9,10 +9,9 @@ test('find a day, solve it and see it in the calendar', async ({ page }, info) =
   await page.getByRole('link', { name: /16 May 2024, number 1062, not played/ }).click()
   await expect(page.getByRole('heading', { name: '#1062' })).toBeVisible()
   await checkScreen(page, info, 'game-start')
+  await checkFit(page)
 
   const keyboard = page.getByRole('group', { name: 'Keyboard' })
-  await expect(keyboard).toBeInViewport({ ratio: 1 })
-  await expect(page.getByRole('group', { name: 'Board', exact: true })).toBeInViewport({ ratio: 1 })
 
   await guess(page, 'stare')
   await guess(page, 'zzzzz', true)
@@ -40,6 +39,85 @@ test('find a day, solve it and see it in the calendar', async ({ page }, info) =
   else await page.goBack()
   await expect(page.getByRole('link', { name: /number 1062, solved in 3 guesses/ })).toBeVisible()
   await expect(page).toHaveURL(/m=2024-05/)
+})
+
+// Window sizes of phones with the browser's bars, short laptops and large screens, and how big a
+// tile and a key were on them before the board and the keyboard grew.
+const WINDOWS = [
+  { width: 360, height: 640, tile: 55, key: 52 },
+  { width: 375, height: 553, tile: 40, key: 40 },
+  { width: 390, height: 664, tile: 59, key: 52 },
+  { width: 412, height: 839, tile: 60, key: 52 },
+  { width: 768, height: 1024, tile: 60, key: 52 },
+  { width: 1280, height: 650, tile: 56, key: 52 },
+  { width: 1536, height: 730, tile: 60, key: 52 },
+  { width: 1280, height: 800, tile: 60, key: 52 },
+  { width: 1920, height: 950, tile: 60, key: 52 },
+]
+
+test('board and keyboard use the window, whatever its size', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'Sets the sizes itself')
+  await openPuzzle(page, 1062)
+  await guess(page, 'crane')
+  for (const { width, height, ...before } of WINDOWS) {
+    await test.step(`${width} by ${height}`, async () => {
+      await page.setViewportSize({ width, height })
+      const now = await checkFit(page)
+      expect(now.tile).toBeGreaterThan(before.tile)
+      expect(now.key).toBeGreaterThan(before.key)
+      await page.screenshot({ path: `test-results/screens/game-${width}x${height}.png` })
+    })
+  }
+})
+
+test('a message lies between board and keyboard and hides no letter', async ({ page }, info) => {
+  await openPuzzle(page, 1062)
+  for (let i = 0; i < 5; i++) await guess(page, 'crane')
+  await guess(page, 'zzzzz', true)
+  const message = page.getByText('Not in the word list')
+  await expect(message).toBeVisible()
+  await checkFit(page)
+  await checkScreen(page, info, 'game-message')
+  // The key below the message still takes a tap.
+  await page.keyboard.press('Backspace')
+  await expect(message).toBeHidden()
+})
+
+test('previous, random and next lead from puzzle to puzzle', async ({ page }, info) => {
+  await openPuzzle(page, 1062)
+  await page.getByRole('link', { name: 'Next puzzle, #1063' }).click()
+  await expect(page.getByRole('heading', { name: '#1063' })).toBeVisible()
+  // The click must not leave the focus on the link, or Enter would open the next puzzle.
+  await guess(page, 'stare')
+  await expect(page.getByRole('heading', { name: '#1063' })).toBeVisible()
+  await page.getByRole('link', { name: 'Previous puzzle, #1062' }).click()
+  await expect(page.getByRole('img', { name: 'Empty row' })).toHaveCount(6)
+  await page.getByRole('button', { name: 'Random' }).click()
+  await expect(page.getByRole('heading', { name: '#1062' })).toHaveCount(0)
+
+  await page.goto('/play/past/0')
+  await expect(page.getByRole('button', { name: 'Previous' })).toBeDisabled()
+  await checkScreen(page, info, 'game-first')
+})
+
+test('the settings lead back to the puzzle they were opened from', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'A phone has no link to the settings in a game')
+  await openPuzzle(page, 1062)
+  await guess(page, 'stare')
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByText('Light', { exact: true }).click()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('heading', { name: '#1062' })).toBeVisible()
+  await expect(page.getByRole('img', { name: /^Guess 1/ })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.reload()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('heading', { name: '#1062' })).toBeVisible()
+
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
 })
 
 test('a guess turns over slowly, and the keys follow the last tile', async ({ page }) => {
@@ -102,10 +180,7 @@ test('every display setting at once still fits and reads well', async ({ page },
     await checkScreen(page, info, `settings-contrast-${theme.toLowerCase()}`)
     await openPuzzle(page, theme === 'Dark' ? 1062 : 1064)
     await guess(page, 'clods')
-    await expect(page.getByRole('group', { name: 'Keyboard' })).toBeInViewport({ ratio: 1 })
-    await expect(page.getByRole('group', { name: 'Board', exact: true })).toBeInViewport({
-      ratio: 1,
-    })
+    await checkFit(page)
     await checkScreen(page, info, `game-contrast-${theme.toLowerCase()}`)
   }
 })

@@ -160,7 +160,7 @@ function Puzzle({ no, answer, pack, words }: Props) {
           <Arrow to="right" />
         </Step>
       </nav>
-      <div className={styles.middle}>
+      <div className={controls.game}>
         <Board
           guesses={guesses}
           marks={marks}
@@ -168,7 +168,7 @@ function Puzzle({ no, answer, pack, words }: Props) {
           revealing={entry.revealing}
           refusals={entry.refusals}
         />
-        <p className={styles.notice} role="status">
+        <p className={controls.message} role="status">
           {entry.notice ||
             (elsewhere && 'Continued on another device or tab') ||
             (unsaved && 'This browser is not saving your games')}

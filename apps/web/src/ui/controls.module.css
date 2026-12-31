@@ -36,6 +36,42 @@
   background: color-mix(in srgb, var(--right) 88%, var(--text));
 }
 
+/* Holds the board and the message of a game, close above the keyboard. Spare height goes above
+   this and below the keyboard, never between them. */
+.game {
+  position: relative;
+  margin: auto auto var(--gap);
+}
+
+.game + * {
+  margin-bottom: auto;
+}
+
+/* Lies over the gap to the keyboard, so it needs no room of its own. It covers the edge of the
+   last row and of the first keys, but no letter. */
+.message {
+  position: absolute;
+  top: calc(100% + var(--gap) / 2);
+  left: 50%;
+  z-index: 1;
+  width: max-content;
+  max-width: calc(100vw - var(--space-16));
+  padding: 3px var(--space-12);
+  border-radius: var(--corner-tile);
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--size-14);
+  font-weight: 600;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* Stays on the page, because screen readers only announce changes in what is already there. */
+.message:empty {
+  padding: 0;
+}
+
 /* Leads to the screen before. Looks the same as a link and as a button. */
 .back {
   display: inline-flex;

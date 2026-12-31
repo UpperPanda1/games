@@ -42,6 +42,21 @@
   --on-near: light-dark(#ffffff, #0f1113);
   /* What the large keyboard adds to every key. */
   --key-extra: 0px;
+  /* The height of a key. The board takes what the keys leave, see --around where it is used. */
+  --key: calc(clamp(54px, 8dvh, 72px) + var(--key-extra));
+}
+
+/* A phone is narrow, which limits the board, so the keys can take more of the height. */
+@media (max-width: 639px) {
+  :root {
+    --key: calc(clamp(54px, 8.6dvh, 72px) + var(--key-extra));
+  }
+}
+
+@media (max-height: 560px) {
+  :root {
+    --key: calc(44px + var(--key-extra));
+  }
 }
 
 :root[data-near="outline"] {

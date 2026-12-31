@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, type TestInfo } from '@playwright/test'
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { answerAt, decodePack } from '../packages/core/src/index.ts'
 
 /** The real answers, as the page itself gets them. */
@@ -21,6 +21,25 @@ export async function guess(page: Page, word: string, refused = false) {
   await page.keyboard.type(word)
   await page.keyboard.press('Enter')
   if (!refused) await expect(marked).toHaveCount(before + 1)
+}
+
+/** The whole game is in view without scrolling, with the keyboard right below the board. */
+export async function checkFit(page: Page): Promise<{ tile: number; key: number }> {
+  const box = async (locator: Locator) => {
+    await expect(locator).toBeInViewport({ ratio: 1 })
+    return (await locator.boundingBox()) ?? { y: 0, width: 0, height: 0 }
+  }
+  const board = await box(page.getByRole('group', { name: 'Board', exact: true }))
+  const keyboard = await box(page.getByRole('group', { name: 'Keyboard' }))
+  const between = keyboard.y - (board.y + board.height)
+  expect(between, 'gap between board and keyboard').toBeGreaterThanOrEqual(8)
+  expect(between, 'gap between board and keyboard').toBeLessThanOrEqual(12)
+  const extra = await page.evaluate(
+    () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+  )
+  expect(extra, 'scrolling down').toBe(0)
+  const key = await box(page.getByRole('button', { name: /^q(,|$)/ }))
+  return { tile: (board.height - 25) / 6, key: key.height }
 }
 
 /** Every screen has to pass this: no accessibility errors, and nothing wider than the window. */

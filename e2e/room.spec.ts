@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { checkScreen, guess } from './helpers.ts'
+import { checkFit, checkScreen, guess } from './helpers.ts'
 
 // Real words that no room list holds, so none of them can be the answer by chance.
 const ANA = ['salet', 'roate', 'soare', 'oater', 'raile', 'tarse']
@@ -28,7 +28,7 @@ test('two people play a room, and a refresh loses nothing', async ({
   await expect(others.getByText('2 of 6 guesses')).toBeAttached()
   await guess(ana, ANA[0] ?? '')
   await expect(ana.getByRole('img', { name: /^Guess 1/ })).toBeVisible()
-  await expect(ana.getByRole('group', { name: 'Keyboard' })).toBeInViewport({ ratio: 1 })
+  await checkFit(ana)
   await checkScreen(ana, info, 'room-playing')
 
   await ana.reload()

@@ -178,7 +178,9 @@
 }
 
 .play {
-  --around: calc(350px + 3 * var(--key-extra));
+  --gap: var(--space-8);
+  /* As on the puzzle screen: the title, the clock, the gaps and the keyboard. */
+  --around: calc(143px + 3 * var(--key));
   display: flex;
   grid-column: 1 / -1;
   flex-direction: column;
@@ -186,14 +188,6 @@
 
 .watch {
   grid-column: 1 / -1;
-}
-
-.middle {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
 }
 
 .notice {
@@ -208,7 +202,7 @@
   display: grid;
   place-content: center;
   gap: var(--space-4);
-  min-height: 168px;
+  min-height: calc(3 * var(--key) + 12px);
   color: var(--muted);
   text-align: center;
 }
@@ -221,7 +215,8 @@
   }
   .play,
   .watch {
-    --around: calc(335px + 3 * var(--key-extra));
+    --gap: var(--space-12);
+    --around: calc(147px + 3 * var(--key));
     grid-row: 1 / -1;
     grid-column: 1;
   }
