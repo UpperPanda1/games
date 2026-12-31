@@ -26,9 +26,9 @@ export function About() {
       <section>
         <h2>How it works</h2>
         <p>
-          Find the word in six guesses. After each guess, a solid blue tile means the letter is in
-          the right place, an orange outline means it belongs somewhere else, and a gray tile means
-          it is not in the word.
+          Find the word in six guesses. After each guess, a blue tile means the letter is in the
+          right place, an orange one means it belongs somewhere else, and a gray one means it is not
+          in the word.
         </p>
         <p>
           Hard mode makes you use every hint you have been shown. Averages count a missed word as

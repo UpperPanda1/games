@@ -36,6 +36,25 @@
   background: color-mix(in srgb, var(--right) 88%, var(--text));
 }
 
+/* Leads to the screen before. Looks the same as a link and as a button. */
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 var(--space-8) 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.back:hover {
+  color: var(--text);
+}
+
 .input {
   min-height: 44px;
   min-width: 0;

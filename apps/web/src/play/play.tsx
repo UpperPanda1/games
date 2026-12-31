@@ -19,6 +19,7 @@ import { saveGame, useGames } from '../lib/games.ts'
 import { problemText } from '../lib/problem-text.ts'
 import { usePack, useWords } from '../lib/queries.ts'
 import { changeSettings, useSettings } from '../lib/settings.ts'
+import { Arrow } from '../ui/arrow.tsx'
 import { Board, spokenGuess } from '../ui/board.tsx'
 import controls from '../ui/controls.module.css'
 import { Keyboard } from '../ui/keyboard.tsx'
@@ -112,16 +113,8 @@ function Puzzle({ no, answer, pack, words }: Props) {
     <main className={styles.page}>
       <title>{`#${no}, ${longDate(dayOf(no))}`}</title>
       <div className={styles.top}>
-        <Link className={styles.back} to={`/?m=${dayOf(no).slice(0, 7)}${filter}`}>
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            aria-hidden="true"
-          >
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
+        <Link className={controls.back} to={`/?m=${dayOf(no).slice(0, 7)}${filter}`}>
+          <Arrow to="left" />
           Archive
         </Link>
         <div className={styles.title}>

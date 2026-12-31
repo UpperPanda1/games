@@ -79,7 +79,7 @@ test('the calendar with many games, dark and light', async ({ page }, info) => {
 
 test('every display setting at once still fits and reads well', async ({ page }, info) => {
   await page.goto('/settings')
-  for (const name of ['High', 'Solid', 'Large']) {
+  for (const name of ['High', 'Outline', 'Large']) {
     await page.getByText(name, { exact: true }).click()
   }
   for (const theme of ['Dark', 'Light']) {

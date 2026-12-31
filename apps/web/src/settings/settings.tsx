@@ -1,17 +1,33 @@
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useAccount } from '../lib/account.ts'
 import { changeSettings, useSettings } from '../lib/settings.ts'
+import { Arrow } from '../ui/arrow.tsx'
 import { Choices } from '../ui/choices.tsx'
+import controls from '../ui/controls.module.css'
 import styles from './settings.module.css'
 
+/** The router numbers the entries of a tab. Its own key also changes when an entry is replaced. */
+const cameFromHere = () => Number(window.history.state?.idx) > 0
+
 export function SettingsPage() {
+  const navigate = useNavigate()
   const settings = useSettings()
   const account = useAccount()
   const saving = account && !account.ended
   return (
     <main className={styles.page}>
       <title>Settings</title>
-      <h1>Settings</h1>
+      <div>
+        <button
+          type="button"
+          className={controls.back}
+          onClick={() => (cameFromHere() ? navigate(-1) : navigate('/'))}
+        >
+          <Arrow to="left" />
+          Back
+        </button>
+        <h1>Settings</h1>
+      </div>
       <Choices
         legend="Colors"
         name="theme"
@@ -35,13 +51,13 @@ export function SettingsPage() {
       />
       <Choices
         legend="Letters in the wrong place"
-        name="tiles"
-        value={settings.tiles}
+        name="near"
+        value={settings.near}
         options={[
-          { value: 'outline', label: 'Outline' },
           { value: 'solid', label: 'Solid' },
+          { value: 'outline', label: 'Outline' },
         ]}
-        onChange={(tiles) => changeSettings({ tiles })}
+        onChange={(near) => changeSettings({ near })}
       />
       <Choices
         legend="Keyboard"

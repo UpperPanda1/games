@@ -1,7 +1,7 @@
 import { type AdminOverview, encodePack } from '@games/core'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { createMemoryRouter } from 'react-router'
+import { createBrowserRouter, createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../src/app/routes.tsx'
@@ -141,25 +141,68 @@ describe('settings', () => {
     await waitFor(() =>
       expect(screen.getByRole('radio', { name: 'High' })).toHaveProperty('checked', true),
     )
-    fireEvent.click(screen.getByRole('radio', { name: 'Solid' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Outline' }))
     expect(JSON.parse(localStorage.getItem('settings') ?? '')).toMatchObject({
       contrast: 'high',
       keyboard: 'large',
-      tiles: 'solid',
+      near: 'outline',
     })
   })
 
   it('puts every choice about looks on the page', async () => {
     open('/settings')
-    fireEvent.click(await screen.findByRole('radio', { name: 'Solid' }))
+    fireEvent.click(await screen.findByRole('radio', { name: 'Outline' }))
     fireEvent.click(screen.getByRole('radio', { name: 'High' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Large' }))
     expect(document.documentElement.dataset).toMatchObject({
-      tiles: 'solid',
+      near: 'outline',
       contrast: 'high',
       keyboard: 'large',
     })
-    expect(JSON.parse(localStorage.getItem('settings') ?? '')).toMatchObject({ tiles: 'solid' })
+    expect(JSON.parse(localStorage.getItem('settings') ?? '')).toMatchObject({ near: 'outline' })
+  })
+
+  it('shows solid tiles, also where the old outline was saved without being chosen', async () => {
+    // What a browser holds after changing only the colors, before solid became the default.
+    localStorage.setItem('settings', '{"theme":"light","tiles":"outline","hard":"on"}')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'settings' }))
+    open('/settings')
+    expect(await screen.findByRole('radio', { name: 'Solid' })).toHaveProperty('checked', true)
+    expect(document.documentElement.dataset).toMatchObject({ near: 'solid', theme: 'light' })
+    expect(screen.getByRole('radio', { name: 'On' })).toHaveProperty('checked', true)
+  })
+})
+
+describe('the way back from the settings', () => {
+  /** The browser's own history, because the way back depends on it. */
+  async function openInBrowser(path: string) {
+    window.history.replaceState(null, '', path)
+    const router = createBrowserRouter(routes)
+    render(
+      <QueryClientProvider client={createQueryClient({ retryDelay: 0 })}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+    return router
+  }
+  const goBack = async () => fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
+
+  it('leads to the screen before, with its address', async () => {
+    const router = await openInBrowser('/?m=2022-02&show=open')
+    fireEvent.click(await screen.findByRole('link', { name: 'Settings' }))
+    await goBack()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(router.state.location.search).toBe('?m=2022-02&show=open')
+    router.dispose()
+  })
+
+  it('leads to the archive when the page was opened directly', async () => {
+    const router = await openInBrowser('/settings')
+    // A second click on the same link replaces the entry and leaves nothing to go back to.
+    fireEvent.click(await screen.findByRole('link', { name: 'Settings' }))
+    await goBack()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    router.dispose()
   })
 })
 
