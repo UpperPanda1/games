@@ -37,6 +37,10 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return
   // Every page is the same file. The app reads the address and shows the right screen.
   const wanted = request.mode === 'navigate' ? '/' : request
-  const answer = async () => (await (await caches.open(CACHE)).match(wanted)) ?? fetch(request)
+  // Every file has one form, so a Vary header from a server or proxy must not hide it.
+  const answer = async () => {
+    const cache = await caches.open(CACHE)
+    return (await cache.match(wanted, { ignoreVary: true })) ?? fetch(request)
+  }
   event.respondWith(answer())
 })

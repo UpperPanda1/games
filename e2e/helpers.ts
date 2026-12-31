@@ -8,6 +8,12 @@ export async function answersFrom(page: Page): Promise<string[]> {
   return Array.from({ length: pack.count }, (_, no) => answerAt(pack, no) ?? '')
 }
 
+/** Opens a puzzle, and waits until it takes letters and can judge a word. */
+export async function openPuzzle(page: Page, no: number) {
+  await page.goto(`/play/past/${no}`, { waitUntil: 'networkidle' })
+  await expect(page.getByRole('group', { name: 'Keyboard' })).toBeVisible()
+}
+
 /** Types a word, and waits for its row to be marked unless it should be refused. */
 export async function guess(page: Page, word: string, refused = false) {
   const marked = page.getByRole('img', { name: /^Guess \d/ })

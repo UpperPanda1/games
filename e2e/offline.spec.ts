@@ -51,12 +51,13 @@ test('a new version waits until the player reloads', async ({ page }, info) => {
     const body = await readFile(new URL(path, files)).catch(() => null)
     if (!body || path.startsWith('api/')) return response.writeHead(503).end()
     response.writeHead(200, type ? { 'content-type': type } : {})
-    if (path === 'index.html') return response.end(`${body}<!-- version ${version} -->`)
+    if (path === 'index.html')
+      return response.end(`${body}`.replace('<body', `<body data-version="${version}"`))
     if (path === 'sw.js') return response.end(`${body}`.replace(/site-/, `site-${version}-`))
     response.end(body)
   }).listen(0)
   await new Promise((done) => server.once('listening', done))
-  const shown = () => page.evaluate(() => document.documentElement.outerHTML)
+  const shown = () => page.evaluate(() => document.body.dataset.version)
 
   try {
     await page.goto(`http://localhost:${(server.address() as AddressInfo).port}/`)
@@ -67,10 +68,10 @@ test('a new version waits until the player reloads', async ({ page }, info) => {
     version = 2
     await page.reload()
     await expect(page.getByText('A new version is ready')).toBeVisible()
-    expect(await shown()).toContain('version 1')
+    expect(await shown()).toBe('1')
     await checkScreen(page, info, 'new-version')
     await page.getByRole('button', { name: 'Reload' }).click()
-    await expect.poll(shown).toContain('version 2')
+    await expect.poll(shown).toBe('2')
     await expect(page.getByText('A new version is ready')).toHaveCount(0)
   } finally {
     server.close()

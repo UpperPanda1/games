@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { answersFrom, checkScreen, guess } from './helpers.ts'
+import { answersFrom, checkScreen, guess, openPuzzle } from './helpers.ts'
 
 test('find a day, solve it and see it in the calendar', async ({ page }, info) => {
   await page.goto('/?m=2024-05')
@@ -86,7 +86,7 @@ test('every display setting at once still fits and reads well', async ({ page },
     await page.goto('/settings')
     await page.getByText(theme, { exact: true }).click()
     await checkScreen(page, info, `settings-contrast-${theme.toLowerCase()}`)
-    await page.goto(`/play/past/${theme === 'Dark' ? 1062 : 1064}`)
+    await openPuzzle(page, theme === 'Dark' ? 1062 : 1064)
     await guess(page, 'clods')
     await expect(page.getByRole('group', { name: 'Keyboard' })).toBeInViewport({ ratio: 1 })
     await expect(page.getByRole('group', { name: 'Board', exact: true })).toBeInViewport({
@@ -99,7 +99,7 @@ test('every display setting at once still fits and reads well', async ({ page },
 test('report a problem from a finished game', async ({ page }, info) => {
   await page.goto('/')
   const answers = await answersFrom(page)
-  await page.goto('/play/past/241')
+  await openPuzzle(page, 241)
   await guess(page, answers[241] ?? '')
   await expect(page.getByText(/AGORA/)).toBeVisible()
   await checkScreen(page, info, 'game-two-answers')
