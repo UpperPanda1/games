@@ -1,5 +1,5 @@
-import type { Circle } from '@games/core'
-import { type FormEvent, useState } from 'react'
+import { type Circle, cleanUsername, usernameProblem } from '@games/core'
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAccount } from '../lib/account.ts'
 import { useCircle, useFriendChange } from '../lib/friends.ts'
@@ -13,7 +13,11 @@ import { Leaderboard } from './leaderboard.tsx'
 export function FriendsPage() {
   const account = useAccount()
   const [params, setParams] = useSearchParams()
-  const invited = params.get('add')?.trim() ?? ''
+  const [news, setNews] = useState<{ text: string } | null>(null)
+  const tell = (text: string) => setNews({ text })
+  const add = cleanUsername(params.get('add') ?? '')
+  // Anyone can make a link, so nothing but a username from it reaches the page.
+  const invited = usernameProblem(add) ? '' : add
   if (!account || account.ended) return <SignedOut invited={invited} />
   return (
     <main className={styles.page}>
@@ -27,11 +31,27 @@ export function FriendsPage() {
         </div>
         <CopyLink username={account.username} />
       </div>
-      {invited && invited.toLowerCase() !== account.username && (
-        <Invited username={invited} onDone={() => setParams({}, { replace: true })} />
+      <News news={news} />
+      {invited && invited !== account.username && (
+        <Invited username={invited} tell={tell} onDone={() => setParams({}, { replace: true })} />
       )}
-      <Everything />
+      <Everything tell={tell} />
     </main>
+  )
+}
+
+type Tell = (text: string) => void
+
+/** What came of the last button, which is often gone by now. So the focus moves here. */
+function News({ news }: { news: { text: string } | null }) {
+  const place = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (news) place.current?.focus()
+  }, [news])
+  return (
+    <p ref={place} className={styles.news} role="status" tabIndex={-1}>
+      {news?.text}
+    </p>
   )
 }
 
@@ -80,8 +100,18 @@ function CopyLink({ username }: { username: string }) {
   )
 }
 
-function Invited({ username, onDone }: { username: string; onDone(): void }) {
+function Invited({ username, tell, onDone }: { username: string; tell: Tell; onDone(): void }) {
   const change = useFriendChange()
+  const add = () =>
+    change.mutate(
+      { add: username },
+      {
+        onSuccess: (circle) => {
+          tell(outcome(circle, username))
+          onDone()
+        },
+      },
+    )
   return (
     <section className={controls.panel} data-accent="right" aria-labelledby="invited">
       <h2 id="invited">Add {username} as a friend?</h2>
@@ -90,7 +120,7 @@ function Invited({ username, onDone }: { username: string; onDone(): void }) {
           type="button"
           className={controls.primary}
           disabled={change.isPending}
-          onClick={() => change.mutate({ add: username }, { onSuccess: onDone })}
+          onClick={add}
         >
           Send request
         </button>
@@ -103,7 +133,13 @@ function Invited({ username, onDone }: { username: string; onDone(): void }) {
   )
 }
 
-function Everything() {
+/** What adding someone came to: they may have asked before. */
+function outcome({ friends }: Circle, username: string): string {
+  const friend = friends.find((person) => person.username === username)
+  return friend ? `${friend.name} is your friend now` : `Asked ${username}`
+}
+
+function Everything({ tell }: { tell: Tell }) {
   const { data, error, refetch } = useCircle({ live: true })
   if (!data) {
     if (!error) return <p className={styles.muted}>Loading your friends</p>
@@ -124,14 +160,15 @@ function Everything() {
           {error.message}. This is how it was last time.
         </p>
       )}
-      <Requests circle={data} />
+      <Requests circle={data} tell={tell} />
       <FriendRooms circle={data} />
       <div className={styles.columns}>
         <Leaderboard circle={data} />
         <div className={styles.column}>
           <List circle={data} />
           <Add />
-          <Waiting circle={data} />
+          <Waiting circle={data} tell={tell} />
+          <Declined circle={data} tell={tell} />
           <Privacy circle={data} />
         </div>
       </div>
@@ -139,7 +176,7 @@ function Everything() {
   )
 }
 
-function Requests({ circle }: { circle: Circle }) {
+function Requests({ circle, tell }: { circle: Circle; tell: Tell }) {
   const change = useFriendChange()
   if (circle.asked.length === 0) return null
   return (
@@ -159,7 +196,12 @@ function Requests({ circle }: { circle: Circle }) {
                 className={controls.primary}
                 aria-label={`Accept ${username}`}
                 disabled={change.isPending}
-                onClick={() => change.mutate({ add: username })}
+                onClick={() =>
+                  change.mutate(
+                    { add: username },
+                    { onSuccess: (circle) => tell(outcome(circle, username)) },
+                  )
+                }
               >
                 Accept
               </button>
@@ -167,9 +209,13 @@ function Requests({ circle }: { circle: Circle }) {
                 type="button"
                 className={controls.button}
                 aria-label={`Decline ${username}`}
-                title="They are not told, and cannot ask again"
                 disabled={change.isPending}
-                onClick={() => change.mutate({ decline: username })}
+                onClick={() =>
+                  change.mutate(
+                    { decline: username },
+                    { onSuccess: () => tell(`Turned down ${username}`) },
+                  )
+                }
               >
                 Decline
               </button>
@@ -177,6 +223,9 @@ function Requests({ circle }: { circle: Circle }) {
           </li>
         ))}
       </ul>
+      <p className={styles.note}>
+        Someone you decline is not told, and cannot ask again unless you let them.
+      </p>
       <ErrorText error={change.error} />
     </section>
   )
@@ -230,9 +279,8 @@ function Add() {
     change.mutate(
       { add: wanted },
       {
-        onSuccess: ({ friends }) => {
-          const already = friends.some((friend) => friend.username === wanted)
-          setAsked(already ? `${wanted} is your friend` : `Asked ${wanted}`)
+        onSuccess: (circle) => {
+          setAsked(outcome(circle, wanted))
           setUsername('')
         },
       },
@@ -263,24 +311,60 @@ function Add() {
   )
 }
 
-function Waiting({ circle: { waiting } }: { circle: Circle }) {
-  const change = useFriendChange()
-  if (waiting.length === 0) return null
+function Waiting({ circle: { waiting }, tell }: { circle: Circle; tell: Tell }) {
   return (
-    <section className={controls.panel} aria-labelledby="waiting">
-      <h2 id="waiting">Waiting for an answer</h2>
+    <Undo
+      title="Waiting for an answer"
+      people={waiting}
+      button="Take back"
+      label={(username) => `Take back the request to ${username}`}
+      done={(username) => tell(`Took back the request to ${username}`)}
+    />
+  )
+}
+
+function Declined({ circle: { declined }, tell }: { circle: Circle; tell: Tell }) {
+  return (
+    <Undo
+      title="Turned down"
+      people={declined}
+      button="Let them ask"
+      label={(username) => `Let ${username} ask again`}
+      done={(username) => tell(`${username} can ask you again`)}
+    />
+  )
+}
+
+interface UndoProps {
+  title: string
+  people: readonly string[]
+  button: string
+  label(username: string): string
+  done(username: string): void
+}
+
+/** People about whom only one thing can be done: forget what was decided. */
+function Undo({ title, people, button, label, done }: UndoProps) {
+  const change = useFriendChange()
+  const id = useId()
+  if (people.length === 0) return null
+  return (
+    <section className={controls.panel} aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
       <ul className={styles.list}>
-        {waiting.map((username) => (
+        {people.map((username) => (
           <li key={username}>
             <span className={styles.who}>{username}</span>
             <button
               type="button"
               className={controls.button}
-              aria-label={`Take back the request to ${username}`}
+              aria-label={label(username)}
               disabled={change.isPending}
-              onClick={() => change.mutate({ remove: username })}
+              onClick={() =>
+                change.mutate({ remove: username }, { onSuccess: () => done(username) })
+              }
             >
-              Take back
+              {button}
             </button>
           </li>
         ))}

@@ -31,7 +31,8 @@ export function Privacy() {
             Your games: the puzzle, your guesses, whether hard mode was on, and when you finished
           </li>
           <li>
-            Your friends, open friend requests, and how many games in rooms you have played and won
+            Your friends, the requests you sent or turned down, and how many games in rooms you have
+            played and won
           </li>
           <li>A cookie that keeps you signed in for up to 90 days after your last visit</li>
         </ul>

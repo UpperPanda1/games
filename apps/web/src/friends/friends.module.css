@@ -26,8 +26,15 @@
   font-weight: 400;
 }
 
+/* Takes the focus, so that a keyboard goes on from here, but is nothing to press. */
+.news {
+  outline: none;
+  font-weight: 600;
+}
+
 /* A status with nothing to say takes no gap from its neighbors. */
-.row > .muted:empty {
+.row > .muted:empty,
+.news:empty {
   position: absolute;
 }
 

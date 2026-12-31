@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers'
-import { type Circle, type Comparison, encodeGames, type SyncedGame } from '@games/core'
+import { type Circle, type Comparison, encodeGames, type SyncedGame, weekStart } from '@games/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { READ_CHANGED } from '../src/friends.ts'
 import { savePresence, saveTally } from '../src/room-presence.ts'
 import { Browser } from './browser.ts'
 import { WORDS } from './setup.ts'
@@ -45,6 +46,18 @@ beforeEach(async () => {
   }
   await ben.send('PATCH', '/me', { name: 'Benedict' })
 })
+
+/** Three wins and a loss, over and over, long ago. */
+async function manyGames(id: string, count: number) {
+  await env.DB.prepare(
+    `INSERT INTO results
+     SELECT ?1, 'past', key + 10, CASE key % 4 WHEN 3 THEN 'lost' ELSE 'won' END, 'x', 6, 0, 0,
+       key + 1, 1, key + 1
+     FROM json_each(?2)`,
+  )
+    .bind(id, JSON.stringify(Array(count).fill(0)))
+    .run()
+}
 
 async function befriend(a: Player, b: Player) {
   await a.add(b)
@@ -100,6 +113,15 @@ describe('making friends', () => {
     expect(names((await ana.circle()).friends)).toEqual(['ben'])
   })
 
+  it('shows whom you have turned down, and lets them back', async () => {
+    await ana.add(ben)
+    await ben.decline(ana)
+    expect(await ben.circle()).toMatchObject({ declined: ['ana'], asked: [] })
+    expect((await ana.circle()).declined).toEqual([])
+    const allowed: Circle = await (await ben.remove(ana)).json()
+    expect(allowed).toMatchObject({ declined: [], asked: [{ username: 'ana' }] })
+  })
+
   it('cannot decline what was not asked, or end a friendship that way', async () => {
     await ben.decline(ana)
     await ana.add(ben)
@@ -128,7 +150,11 @@ describe('making friends', () => {
   it('leaves nothing behind when an account goes', async () => {
     await befriend(ana, ben)
     await cleo.add(ana)
+    await ana.play({ 1: 3 })
+    const id = await ana.id()
     await ana.send('DELETE', '/me')
+    const { results } = await env.DB.prepare('SELECT what FROM counts').all<{ what: string }>()
+    expect(results.filter(({ what }) => what.includes(id))).toEqual([])
     expect((await ben.circle()).friends).toEqual([])
     expect((await cleo.circle()).waiting).toEqual([])
     expect(await env.DB.prepare('SELECT count(*) AS n FROM friends').first('n')).toBe(0)
@@ -284,6 +310,74 @@ describe('the figures of friends', () => {
     await ben.play({ 1: 2 }, { finishedAt: Date.now() - 50 * DAY })
     const row = await env.DB.prepare('SELECT n, received_at FROM results').first()
     expect(row).toEqual({ n: 2, received_at: 5 })
+  })
+
+  it('start the new week with a game that came just after midnight', async () => {
+    const monday = WEDNESDAY + 4 * DAY + DAY / 2
+    await befriend(ana, ben)
+    await ben.play({ 1: 3 })
+    await env.DB.prepare('UPDATE results SET received_at = ?')
+      .bind(monday + 5)
+      .run()
+    // Someone looked a moment before midnight, by the clock of another server.
+    vi.spyOn(Date, 'now').mockReturnValue(monday - 1)
+    await ana.circle()
+    vi.spyOn(Date, 'now').mockReturnValue(monday + 10)
+    expect(await figures(ana, ben)).toMatchObject({ points: 4 })
+    vi.restoreAllMocks()
+  })
+
+  it('cost two rows a game, and nothing while nobody has played', async () => {
+    await befriend(ana, ben)
+    const id = await ben.id()
+    await manyGames(id, 1000)
+    const bound = [await ana.id(), weekStart(Date.now()), Date.now()]
+    const { meta } = await env.DB.prepare(READ_CHANGED)
+      .bind(...bound)
+      .all()
+    expect(meta.rows_read).toBeLessThan(2100)
+    expect(await figures(ana, ben)).toMatchObject({ played: 1000, won: 750, streak: 3 })
+    const again = await env.DB.prepare(READ_CHANGED)
+      .bind(...bound)
+      .all()
+    expect(again.meta.rows_read).toBeLessThan(30)
+  })
+
+  it('of a long record are counted again only after some minutes', async () => {
+    await befriend(ana, ben)
+    await manyGames(await ben.id(), 500)
+    expect(await figures(ana, ben)).toMatchObject({ played: 500 })
+    await ben.play({ 1: 2 })
+    expect(await figures(ana, ben)).toMatchObject({ played: 500 })
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(now + 3 * 60_000)
+    expect(await figures(ana, ben)).toMatchObject({ played: 501 })
+    vi.restoreAllMocks()
+  })
+
+  it('of many friends are counted a few at a time, your own first', async () => {
+    const others = Array.from({ length: 25 }, (_, i) => `friend${i}`)
+    const now = Date.now()
+    await env.DB.batch(
+      others.flatMap((id) => [
+        env.DB.prepare(
+          `INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt)
+           VALUES (?1, ?1, ?1 || '@name.invalid', 0, '', '')`,
+        ).bind(id),
+      ]),
+    )
+    const me = await ana.id()
+    for (const id of [me, ...others]) await manyGames(id, 4)
+    await env.DB.prepare(
+      `INSERT INTO friends SELECT ?1, id, 'yes', ?2 FROM user WHERE id LIKE 'friend%'
+       UNION ALL SELECT id, ?1, 'yes', ?2 FROM user WHERE id LIKE 'friend%'`,
+    )
+      .bind(me, now)
+      .run()
+    const first = await ana.circle()
+    expect(first.you.played).toBe(4)
+    expect(first.friends.filter(({ played }) => played === 4)).toHaveLength(19)
+    expect((await ana.circle()).friends.every(({ played }) => played === 4)).toBe(true)
   })
 
   it('include the rooms', async () => {

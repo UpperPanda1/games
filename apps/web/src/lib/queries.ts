@@ -31,9 +31,13 @@ export class RequestError extends Error {
   }
 }
 
+/** Long enough for a slow phone, and short enough that a sync never waits for good. */
+const GIVE_UP = 20_000
+
 /** Throws the server's own message for a failed request, so that screens can show it. */
 export async function request(path: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(path, init).catch(() => {
+  const signal = init?.signal ?? AbortSignal.timeout(GIVE_UP)
+  const response = await fetch(path, { ...init, signal }).catch(() => {
     throw new RequestError(0, 'offline', 'There is no connection')
   })
   if (response.ok) return response

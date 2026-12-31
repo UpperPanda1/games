@@ -7,7 +7,7 @@ import {
   type SyncedGame,
 } from '@games/core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { exchange } from '../src/sync.ts'
+import { exchange, READ_GAMES } from '../src/sync.ts'
 import { Browser, stubServices } from './browser.ts'
 
 /** The test puzzles: #0 zebra, #1 mango, #2 tulip, up to #9. */
@@ -72,6 +72,20 @@ describe('two devices with one account', () => {
     const { rev } = await sync(ana, 0, [game(1, 'mango', 5)])
     const late = await sync(ana, rev, [game(1, 'crane,mango', 9)])
     expect(late).toEqual({ rev, games: [game(1, 'mango', 5)] })
+  })
+
+  it('read only what is new, however many games there are', async () => {
+    const id = (await ana.me()).account?.id ?? ''
+    await env.DB.prepare(
+      `INSERT INTO results
+       SELECT ?1, 'past', key, 'won', 'x', 1, 0, 0, 1, 1, key + 1 FROM json_each(?2)`,
+    )
+      .bind(id, JSON.stringify(Array(500).fill(0)))
+      .run()
+    const read = env.DB.prepare(READ_GAMES).bind(id, 'past', 499, '[[3]]')
+    const { results, meta } = await read.all<{ rev: number; games: string }>()
+    expect(results[0]?.games.split('\n')).toHaveLength(2)
+    expect(meta.rows_read).toBeLessThan(20)
   })
 
   it('cost nothing when nothing changed', async () => {

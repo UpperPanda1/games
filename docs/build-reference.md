@@ -203,7 +203,7 @@ FROM (
 
 Both sides of that join use the primary key, so its cost follows one player's games, not the size of the site.
 
-The figures on the leaderboards are counted by `COUNT_AGAIN` in `apps/api/src/friends.ts`. It takes only players whose newest `rev` differs from the one in `tallies`. With 50 friends who have 2,000 games each it takes about 0.6 seconds the first time in SQLite on this project's computer, and 0.2 ms when nothing has changed. The browser sorts, with `rank` in `core`.
+The figures on the leaderboards are counted by `countAgain` in `apps/api/src/friends.ts`. It takes only players whose newest `rev` or week differs from the one in `tallies`, 20 at a time. It reads two rows for each finished game, and about four for each friend when nothing has changed. Avoid window functions there: each one reads every game several times more, and D1 counts that. A test holds the number. The browser sorts, with `rank` in `core`.
 
 ## API
 

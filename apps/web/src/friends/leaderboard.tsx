@@ -37,7 +37,7 @@ const KINDS: readonly Kind[] = [
     value: 'rate',
     label: 'Success',
     note: `The share of finished puzzles that were solved. ${few}`,
-    show: (value) => `${Math.floor(value * 100)}%`,
+    show: (value) => `${Math.round(value)}%`,
   },
   {
     value: 'streak',

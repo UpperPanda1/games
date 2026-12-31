@@ -155,7 +155,7 @@ Asked for by the owner on December 31, 2026. Friends were phase 4 of the plan an
 | Action | Change | What the other one sees |
 | --- | --- | --- |
 | Ask, or accept | My row says `yes`. Asking and accepting are the same write, so two people who ask each other at once are friends | A request, or a new friend |
-| Decline | My row says `no` | Nothing. The request stays "waiting" for them, and asking again changes nothing |
+| Decline | My row says `no` | Nothing. The request stays "waiting" for them, and asking again changes nothing until I let them |
 | Take a request back | My row goes | The request is gone |
 | Remove a friend | Both rows go, in one batch | I am gone from their list. They may ask again |
 
@@ -183,9 +183,34 @@ People find each other by username, or by a link that holds it. There is no sear
 
 ### Steps
 
-- [ ] Rooms: remove, lock, seat by account, close early
-- [ ] The latest puzzle first, and a menu during a game on phones
-- [ ] Server: friends, tallies, rooms of friends
-- [ ] Screens: friends, one friend, leaderboards, friends on a puzzle
-- [ ] Outlines and accents
-- [ ] A second reader checks this part, then the whole code and its speed
+- [x] Rooms: remove, lock, seat by account, close early
+- [x] The latest puzzle first, and a menu during a game on phones
+- [x] Server: friends, tallies, rooms of friends
+- [x] Screens: friends, one friend, leaderboards, friends on a puzzle
+- [x] Outlines and accents
+- [x] A second reader checks this part, then the whole code and its speed
+
+### What the review found
+
+One reader attacked this part, another read all of the code and measured it. Neither found anything critical. 3,000 random rooms and 360 random players held against a separate count.
+
+| Finding | What changed |
+| --- | --- |
+| Every sync read all games of the player: 2,006 rows with 2,000 games | The query uses the index on `rev` now: 6 rows |
+| Counting a player again read about 14 rows for each game | 2 rows for each game, by leaving window functions out. At most 20 players at a time, and long records wait some minutes between two counts |
+| The winner lost the win if the loser left during the last reveal | The game counts when the last round ends, not ten seconds later |
+| A lobby whose phones all vanished stayed for good | An open room looks every five minutes who is still connected, also after a restart |
+| The first page stayed empty on a slow connection | After 1.5 seconds it opens the newest puzzle on the device. Requests give up after 20 seconds |
+| Someone who only plays never saw "A new version is ready" | It shows under a finished puzzle too |
+| "Decline" was final, and said so only in a hint that phones do not show | The page says it, lists whom you turned down, and "Let them ask" takes it back |
+| A failed write at the end left a dead room on the friends page for hours | A second try after a second |
+| A game received just after Monday 0:00 UTC could be missing from the new week | Figures of another week count as out of date |
+| Smaller ones | Success is rounded the same way everywhere. An ended friendship leaves the screen. A friend link shows nothing but a username. Deleting an account takes its counters along. The focus moves to a line that says what happened |
+
+### Left open
+
+- **The first signed-in request on a fresh server takes 19 to 38 ms of processor time** in Node, over the 10 ms of the free plan. Cloudflare forgives single requests, but by how much is not known. Watch for error 1102 after the release.
+- **Whoever stands in for a host can remove the first host for good,** once that one has been gone for 30 seconds.
+- **Correcting a word reads every stored result.** That is fine up to a few hundred thousand games. An index on `(pack, no)` would end it, for one more write per game.
+- **Any well-formed room code wakes a room object,** and joining has no limit of its own.
+- **Free plan:** with these changes about 3,000 signed-in players a day by the second reader's estimate. Live rooms run out first, at roughly 100 long games a day.

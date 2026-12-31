@@ -54,7 +54,7 @@ The keyboard sits below the board and is left out of this drawing. The clock and
 3. **Join a room:** open the link, type a name, wait in the lobby, play. No account.
 4. **Create a room:** Rooms, then "New room". Defaults are already set, so the next tap is "Copy link".
 5. **Sign up:** a username and a password, typed twice, then answer "Add 37 games from this device?"
-6. **Become friends:** type a username, or send your own link. After a yes, each one is on the other's board.
+6. **Become friends:** type a username, or send your own link. After a yes, each one is on the other's board. A no is not told, and can be taken back.
 7. **Meet:** a friend's room shows on Friends and Rooms with "Join".
 
 ## Layout of the other screens

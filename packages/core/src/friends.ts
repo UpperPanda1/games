@@ -1,3 +1,5 @@
+const DAY = 86_400_000
+
 /** Friends and open requests of one player, together. */
 export const MOST_FRIENDS = 200
 /** Finished puzzles before an average or a share of wins has a place on a board. */
@@ -38,6 +40,8 @@ export interface Circle {
   asked: { username: string; name: string }[]
   /** Whom you have asked. Their name is not known until they say yes. */
   waiting: string[]
+  /** Whom you have turned down. */
+  declined: string[]
   rooms: FriendRoom[]
   /** Whether friends see the room you are in. */
   showRooms: boolean
@@ -79,7 +83,7 @@ export function figure(board: Ranking, tally: Tally): number | null {
     case 'solved':
       return won
     case 'rate':
-      return played < ENOUGH_GAMES ? null : won / played
+      return played < ENOUGH_GAMES ? null : (100 * won) / played
     case 'streak':
       return tally.streak
     case 'rooms':
@@ -116,9 +120,29 @@ export function rank<T extends Friend>(board: Ranking, people: readonly T[]): Ra
   })
 }
 
+/** The most wins in a row, from the results in order: `1` for a win, `0` for a loss. */
+export function bestStreak(marks: string): number {
+  return marks.split('0').reduce((best, wins) => Math.max(best, wins.length), 0)
+}
+
+/** Only the first puzzles of a day count, so that the week does not go to whoever has most time. */
+const COUNTED_IN_A_DAY = 10
+
+/** Points of the week, from its finished puzzles in the order in which the server got them. */
+export function weekPoints(games: readonly (readonly [at: number, points: number])[]): number {
+  const days = new Map<number, number>()
+  let sum = 0
+  for (const [at, points] of games) {
+    const day = Math.floor(at / DAY)
+    const nth = (days.get(day) ?? 0) + 1
+    days.set(day, nth)
+    if (nth <= COUNTED_IN_A_DAY) sum += points
+  }
+  return sum
+}
+
 /** Monday, 0:00 UTC, before or at this moment. */
 export function weekStart(now: number): number {
-  const day = 86_400_000
   // The first of January 1970 was a Thursday.
-  return now - ((now + 3 * day) % (7 * day))
+  return now - ((now + 3 * DAY) % (7 * DAY))
 }

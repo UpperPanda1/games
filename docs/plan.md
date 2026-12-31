@@ -253,7 +253,7 @@ The gap between the last two columns is why rooms must use Cloudflare's sleeping
 | --- | --- |
 | Stolen session | Cookie that scripts cannot read, same-site, encrypted connections only, all sessions can be ended from the account page |
 | Another site opening a room connection as you | Check the page origin and session before accepting the connection |
-| Guessing room codes | About 887 million codes and a limit on joins. The API checks that a code exists before waking a room object |
+| Guessing room codes | About 887 million codes. Not built yet: a limit on joins, and a check that a code exists before waking a room object |
 | Guessing passwords | Strict limits by name and connection, one text for a wrong name and a wrong password, and 600,000 rounds of hashing for each guess at a stolen database |
 | Scripts using up the free limits | Turnstile and limits on creating guests and rooms, counted by session and address together, since one mobile address can hold many people |
 | Fake results | The server recomputes every result from the guesses and rejects impossible ones |

@@ -13,7 +13,8 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Problem } from '../app/problem.tsx'
 import { useAccount } from '../lib/account.ts'
 import { longDate } from '../lib/dates.ts'
-import { fetchOwn, useCircle, useFriendChange } from '../lib/friends.ts'
+import { fetchOwn, friendKey, useCircle, useFriendChange } from '../lib/friends.ts'
+import { RequestError } from '../lib/queries.ts'
 import { Arrow } from '../ui/arrow.tsx'
 import controls from '../ui/controls.module.css'
 import { ErrorText } from '../ui/error-text.tsx'
@@ -26,7 +27,7 @@ export function FriendPage() {
   const account = useAccount()
   const signedIn = account !== null && !account.ended
   const { data, error, refetch } = useQuery({
-    queryKey: ['friends', account?.id, username],
+    queryKey: friendKey(account?.id, username),
     queryFn: ({ signal }) =>
       fetchOwn<Comparison>(`/api/friends/${encodeURIComponent(username)}`, { signal }),
     enabled: signedIn,
@@ -35,7 +36,9 @@ export function FriendPage() {
   const rooms = circle?.rooms.filter(({ friends }) => friends.includes(username)) ?? []
 
   if (!signedIn) return <Navigate to="/friends" replace />
-  if (error && !data) {
+  // Whoever is no friend any more, does not stay on the screen until the next visit.
+  const over = error instanceof RequestError && error.code === 'no_friend'
+  if (error && (!data || over)) {
     return (
       <Problem title="This friend did not load" retry={() => refetch()}>
         {error.message}.
@@ -191,7 +194,7 @@ const ROWS: readonly { name: string; of: Ranking; show(value: number): string }[
   { name: 'Points this week', of: 'week', show: String },
   { name: 'Average guesses', of: 'average', show: (value) => value.toFixed(2) },
   { name: 'Solved', of: 'solved', show: (value) => value.toLocaleString('en') },
-  { name: 'Success', of: 'rate', show: (value) => `${Math.floor(value * 100)}%` },
+  { name: 'Success', of: 'rate', show: (value) => `${Math.round(value)}%` },
   { name: 'Best streak', of: 'streak', show: String },
   { name: 'Rooms won', of: 'rooms', show: String },
 ]

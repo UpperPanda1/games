@@ -273,8 +273,14 @@ accounts.delete('/me', signedIn, async (c) => {
   if (Date.now() - signedInAt > FRESH) {
     return fail(c, 403, 'sign_in_again', 'Sign out and in again first, to show that it is you')
   }
-  // Sessions, the password and results go with it.
-  await c.env.DB.prepare('DELETE FROM user WHERE id = ?').bind(account.id).run()
+  // Sessions, the password, games and friends go with it.
+  await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM user WHERE id = ?').bind(account.id),
+    c.env.DB.prepare('DELETE FROM counts WHERE what IN (?, ?)').bind(
+      `ask ${account.id}`,
+      `games ${account.id}`,
+    ),
+  ])
   return c.json({ deleted: true })
 })
 

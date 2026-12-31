@@ -12,7 +12,7 @@ It is independent and unofficial. The New York Times owns the Wordle trademark.
 
 - **Phase:** 0, 1 and 2 are built and tested. Phase 3 in part: a fuller puzzle screen, accounts with a username and a password, host controls, and friends with leaderboards (once phase 4) are done. What is left for rooms is in the checklist below.
 - **Works now:** the site opens on the latest puzzle. The calendar with filters, the solo game, statistics, offline play, settings, live rooms from lobby to rematch, accounts with sync, export and deletion, friends with requests, live rooms, comparison and six leaderboards, the About and privacy pages, and the owner's page at `/admin`. All of it runs locally with `pnpm dev`. The owner put the site online on December 31, 2026, at https://rafgames.rafeedaboy.workers.dev.
-- **Not there yet:** all of phase 3 waits for the owner's release. That needs `pnpm live:migrate` first (migration 0004), and accounts and friends need `AUTH_SECRET` on the live site. Turnstile has only been tested with a stand-in.
+- **Not there yet:** all of phase 3 waits for the owner's release. That needs `pnpm live:migrate` first (migrations 0004 and 0005), and accounts and friends need `AUTH_SECRET` on the live site. Turnstile has only been tested with a stand-in.
 - **Next:** the owner migrates and releases, then "Phase 3 checklist" below.
 
 Update this section in the same change that finishes a phase or moves the next step.
@@ -60,7 +60,7 @@ For smaller choices, pick the option that fits this file, say which one, and car
 | --- | --- |
 | Hosting | One Cloudflare Worker with static files, D1 and Durable Objects. Not Pages, which cannot create a Durable Object. Page loads are free either way |
 | Front end | React single-page app with Vite. No server rendering |
-| API | Hono on one Worker. Only `/api/*` reaches the Worker, so page loads stay free |
+| API | Hono on one Worker. `/api/*` reaches the Worker, and so does the first visit to an address like `/play/past/5` (`pages.ts`). Later page loads come from the service worker |
 | Rooms | One Durable Object per room, sleeping WebSockets, alarms for every deadline. After each change every player gets one full view, never a small update |
 | Database | D1 with hand-written SQL migrations, because the tables use `WITHOUT ROWID` and checks that Drizzle cannot generate |
 | Packs | Every answer of a pack sits in one `packs` row, rebuilt from `puzzles` by `REBUILD_PACK` after each change. The server cuts it by date |
@@ -124,7 +124,7 @@ docs                  Plan, design, build reference
 | `pnpm install` | First step. Node 22.22 or newer, pnpm 10 |
 | `pnpm dev` | Fills the local database, then runs the site, Worker and rooms, at http://localhost:5173 |
 | `pnpm check` | Biome, then `tsc` across the workspace. `pnpm fix` repairs what it can |
-| `pnpm test` | Every unit, Worker and screen test, in about 6 seconds. `pnpm test <path>` runs one file, `--project core`, `data`, `api` or `web` one part |
+| `pnpm test` | Every unit, Worker and screen test, in under half a minute. `pnpm test <path>` runs one file, `--project core`, `data`, `api` or `web` one part |
 | `pnpm e2e` | Builds, then Playwright at 360 px and 1280 px. Needs `pnpm exec playwright install chromium` once |
 | `pnpm db:new <name>` | Makes an empty migration |
 | `pnpm db:migrate`, `pnpm db:seed` | Applies migrations, loads `data/puzzles.csv`. Both local, both safe to repeat |
@@ -278,6 +278,7 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - **Promises kept from failure:** when a shared promise can fail at once, clear it in its own `catch`, not in the callback. The assignment comes after the callback and would keep the failed one.
 - **Limits in tests:** local requests have no address, so all share one. Browser tests give each device a `cf-connecting-ip` of its own.
 - **The key of a password** depends on the 600,000 rounds, the salt `games:` plus the username, and the text form NFKC. Change any of them and nobody can sign in. A test holds a known value.
+- **D1 counts rows that a query touches,** those of temporary tables too. Look at `meta.rows_read` in a test (`READ_GAMES`, `READ_CHANGED`), not only at the time. `+column` keeps SQLite from choosing an index by it.
 - **`json_each` has a column `id`.** Joined with another table, write `user.id`, or SQLite calls it ambiguous.
 - **A WebSocket answer cannot take a cookie:** Hono would copy the response and lose the socket. So `accountOf` reads the session without renewing it.
 - **State of an open room:** a room that lives through a release has a state without new fields. `read()` in `room.ts` fills them in. Raise `ROOM_PROTOCOL` when an old tab could not understand the new messages.

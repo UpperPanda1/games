@@ -399,6 +399,11 @@ function closesAt({ emptyAt, players, phase }: RoomState): number | null {
   return emptyAt + (phase.name === 'lobby' ? LOBBY_SEAT_KEPT : CLOSE_AFTER)
 }
 
+/** The last word is played. What follows is only its reveal and the results. */
+export function isOver({ phase, words }: RoomState): boolean {
+  return phase.name === 'reveal' && phase.round + 1 >= words.length
+}
+
 export function isAway(player: Player, now: number): boolean {
   return player.goneAt !== null && now >= player.goneAt + AWAY_AFTER
 }

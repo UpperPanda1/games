@@ -29,6 +29,7 @@ const EMPTY: Circle = {
   asked: [],
   waiting: [],
   rooms: [],
+  declined: [],
   showRooms: true,
 }
 
@@ -125,6 +126,32 @@ describe('the friends page', () => {
     expect(await screen.findByRole('heading', { name: 'Friends, 1' })).toBeTruthy()
     expect(calls.at(-1)).toBe('POST /api/friends {"username":"ben_1"}')
     expect(screen.queryByText(/waiting for an answer/)).toBeNull()
+  })
+
+  it('says what became of a request, where the focus goes too', async () => {
+    circle = { ...EMPTY, asked: [{ username: 'ben_1', name: 'Ben' }] }
+    open('/friends')
+    await screen.findByRole('heading', { name: 'Someone wants to be friends' })
+    circle = { ...EMPTY, friends: [BEN] }
+    press('Accept ben_1')
+    const news = await screen.findByText('Ben is your friend now')
+    expect(document.activeElement).toBe(news)
+  })
+
+  it('lists whom you turned down, and lets them back', async () => {
+    circle = { ...EMPTY, declined: ['ben_1'] }
+    open('/friends')
+    expect(await screen.findByRole('heading', { name: 'Turned down' })).toBeTruthy()
+    circle = { ...EMPTY, asked: [{ username: 'ben_1', name: 'Ben' }] }
+    press('Let ben_1 ask again')
+    expect(await screen.findByRole('heading', { name: 'Someone wants to be friends' })).toBeTruthy()
+    expect(calls.at(-1)).toBe('DELETE /api/friends/ben_1')
+  })
+
+  it('shows no other text from a link than a username', async () => {
+    open(`/friends?add=${encodeURIComponent('Your account is locked. Call us')}`)
+    await screen.findByRole('heading', { name: 'No friends yet' })
+    expect(screen.queryByText(/locked/)).toBeNull()
   })
 
   it('declines', async () => {
@@ -230,6 +257,21 @@ describe('one friend', () => {
     press('Yes, remove')
     await waitFor(() => expect(router.state.location.pathname).toBe('/friends'))
     expect(calls).toContain('DELETE /api/friends/ben_1')
+  })
+
+  it('goes from the screen when the friendship is over', async () => {
+    const router = open('/friends/ben_1')
+    await screen.findByRole('heading', { name: 'You against Ben' })
+    answer = (path, { method = 'GET' }) =>
+      path === '/api/friends/ben_1' && method === 'GET'
+        ? refusal(404, 'no_friend', 'Not one of your friends')
+        : undefined
+    press('Remove friend')
+    press('Yes, remove')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/friends'))
+    await act(() => router.navigate('/friends/ben_1'))
+    expect(await screen.findByText('Not one of your friends.')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'You against Ben' })).toBeNull()
   })
 
   it('is nobody for a stranger', async () => {

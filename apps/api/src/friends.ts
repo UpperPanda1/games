@@ -1,4 +1,5 @@
 import {
+  bestStreak,
   type Circle,
   type Comparison,
   cleanUsername,
@@ -7,6 +8,7 @@ import {
   type FriendRoom,
   MOST_FRIENDS,
   usernameProblem,
+  weekPoints,
   weekStart,
 } from '@games/core'
 import { type Context, Hono, type MiddlewareHandler } from 'hono'
@@ -31,44 +33,65 @@ WHERE mine.user_id = ?1 AND mine.state = 'yes' AND theirs.state = 'yes'`
 
 const CIRCLE = `SELECT ?1 AS id UNION ALL SELECT id FROM (${FRIENDS})`
 
+/** People whose figures are counted in one go. The rest follows at the next look. */
+const COUNTED_AT_ONCE = 20
+
 /**
- * Counts the figures of everyone in `CIRCLE` whose games have changed since they were counted
- * last. `?2` is the start of the week. Points go to the first ten finished puzzles of a day, by
- * the time the server got them, and none to games that were played before the account.
+ * The games of everyone in `CIRCLE` whose figures are out of date, one row for each player. `?2` is
+ * the start of the week and `?3` is now. A window function would be shorter, but reads every game
+ * seven times as often, and rows are what the free plan counts. After 100 games a player waits 0.3
+ * seconds for each further one before the next count, so that a long record that changes all the
+ * time cannot use up the day.
  */
-const COUNT_AGAIN = `
-WITH stale AS (
-  SELECT id, (SELECT max(rev) FROM results WHERE user_id = id) AS rev
-  FROM (${CIRCLE})
-  WHERE (SELECT max(rev) FROM results WHERE user_id = id)
-     IS NOT (SELECT rev FROM tallies WHERE user_id = id)
-), games AS (
-  SELECT user_id, status, n, received_at, imported,
-    row_number() OVER (PARTITION BY user_id ORDER BY finished_at, no)
-      - row_number() OVER (PARTITION BY user_id, status ORDER BY finished_at, no) AS run,
-    row_number() OVER (PARTITION BY user_id, imported, received_at / 86400000
-                       ORDER BY received_at, finished_at, no) AS nth
-  FROM stale CROSS JOIN results ON user_id = id
-  WHERE pack = 'past' AND finished_at IS NOT NULL
-), totals AS (
-  SELECT user_id, count(*) AS played, sum(status = 'won') AS won,
-    sum(CASE status WHEN 'won' THEN n ELSE 7 END) AS guesses,
-    sum(CASE WHEN status = 'won' AND imported = 0 AND received_at >= ?2 AND nth <= 10
-             THEN 7 - n ELSE 0 END) AS points
-  FROM games GROUP BY user_id
-), streaks AS (
-  SELECT user_id, max(wins) AS best
-  FROM (SELECT user_id, count(*) AS wins FROM games WHERE status = 'won' GROUP BY user_id, run)
-  GROUP BY user_id
+export const READ_CHANGED = `
+WITH circle AS (
+  SELECT id, (SELECT max(rev) FROM results WHERE user_id = id) AS newest FROM (${CIRCLE})
+), changed AS (
+  SELECT id, newest FROM circle LEFT JOIN tallies ON user_id = id
+  WHERE newest IS NOT NULL AND (rev IS NULL OR (
+    (rev <> newest OR week <> ?2) AND counted_at + max(played - 100, 0) * 300 <= ?3))
+  ORDER BY id <> ?1, counted_at
+  LIMIT ${COUNTED_AT_ONCE}
 )
-INSERT INTO tallies (user_id, rev, played, won, guesses, streak, week, points)
-SELECT id, rev, coalesce(played, 0), coalesce(won, 0), coalesce(guesses, 0), coalesce(best, 0), ?2,
-  coalesce(points, 0)
-FROM stale LEFT JOIN totals ON totals.user_id = id LEFT JOIN streaks ON streaks.user_id = id
-WHERE rev IS NOT NULL
+SELECT id, newest AS rev, (
+  SELECT json_array(count(*), count(*) FILTER (WHERE status = 'won'),
+    coalesce(sum(CASE status WHEN 'won' THEN n ELSE 7 END), 0),
+    coalesce(group_concat(status = 'won', '' ORDER BY finished_at, no), ''),
+    -- Points go by the time the server got a game, and none to games from before the account.
+    json_group_array(json_array(received_at, CASE status WHEN 'won' THEN 7 - n ELSE 0 END)
+      ORDER BY received_at, finished_at, no) FILTER (WHERE imported = 0 AND received_at >= ?2))
+  FROM results WHERE user_id = id AND pack = 'past' AND finished_at IS NOT NULL
+) AS counted
+FROM changed`
+
+/** An older count never takes the place of a newer one, and an account can be gone by now. */
+const SAVE_COUNTED = `
+INSERT INTO tallies (user_id, rev, played, won, guesses, streak, week, points, counted_at)
+SELECT user.id, v ->> 1, v ->> 2, v ->> 3, v ->> 4, v ->> 5, ?2, v ->> 6, ?3
+FROM (SELECT value AS v FROM json_each(?1)) JOIN user ON user.id = v ->> 0
+WHERE true
 ON CONFLICT DO UPDATE SET rev = excluded.rev, played = excluded.played, won = excluded.won,
   guesses = excluded.guesses, streak = excluded.streak, week = excluded.week,
-  points = excluded.points`
+  points = excluded.points, counted_at = excluded.counted_at
+WHERE excluded.week >= week AND (excluded.rev >= rev OR excluded.counted_at > counted_at)`
+
+/** `counted`: finished, won, guesses, wins and losses in order, and the games of this week. */
+type Counted = [number, number, number, string, [at: number, points: number][]]
+
+/** Brings the figures of a player and all friends up to date, if any of them have changed. */
+async function countAgain(db: D1Database, id: string, now: number): Promise<void> {
+  const week = weekStart(now)
+  const { results } = await db
+    .prepare(READ_CHANGED)
+    .bind(id, week, now)
+    .all<{ id: string; rev: number; counted: string }>()
+  if (results.length === 0) return
+  const rows = results.map(({ id, rev, counted }) => {
+    const [played, won, guesses, marks, recent]: Counted = JSON.parse(counted)
+    return [id, rev, played, won, guesses, bestStreak(marks), weekPoints(recent)]
+  })
+  await db.prepare(SAVE_COUNTED).bind(JSON.stringify(rows), week, now).run()
+}
 
 const FIGURES = `
   user.email, user.name, coalesce(played, 0) AS played, coalesce(won, 0) AS won,
@@ -96,6 +119,10 @@ WHERE mine.user_id = ?1 AND mine.state = 'yes'
   AND NOT EXISTS (SELECT 1 FROM friends
                   WHERE user_id = mine.friend_id AND friend_id = ?1 AND state = 'yes')
 ORDER BY 4 DESC`
+
+const READ_DECLINED = `
+SELECT email FROM friends JOIN user ON user.id = friend_id
+WHERE user_id = ? AND state = 'no' ORDER BY email`
 
 const READ_ROOMS = `
 SELECT code, rooms.players, locked, playing, user.email
@@ -143,13 +170,13 @@ function byRoom(rows: readonly RoomRow[]): FriendRoom[] {
 }
 
 async function readCircle(db: D1Database, id: string, now: number): Promise<Circle> {
-  const week = weekStart(now)
-  const [, circle, requests, rooms, own] = await db.batch<Record<string, unknown>>([
-    db.prepare(COUNT_AGAIN).bind(id, week),
-    db.prepare(READ_CIRCLE).bind(id, week),
+  await countAgain(db, id, now)
+  const [circle, requests, rooms, own, declined] = await db.batch<Record<string, unknown>>([
+    db.prepare(READ_CIRCLE).bind(id, weekStart(now)),
     db.prepare(READ_REQUESTS).bind(id),
     db.prepare(READ_ROOMS).bind(id, forgottenSince(now)),
     db.prepare('SELECT show_rooms FROM players WHERE user_id = ?').bind(id),
+    db.prepare(READ_DECLINED).bind(id),
   ])
   const people = (circle?.results ?? []) as unknown as (FigureRow & { you: number })[]
   const open = (requests?.results ?? []) as { email: string; name: string; incoming: number }[]
@@ -163,6 +190,9 @@ async function readCircle(db: D1Database, id: string, now: number): Promise<Circ
       .slice(0, MOST_REQUESTS)
       .map(({ email, name }) => ({ username: usernameOf(email), name })),
     waiting: open.filter(({ incoming }) => incoming === 0).map(({ email }) => usernameOf(email)),
+    declined: ((declined?.results ?? []) as { email: string }[]).map(({ email }) =>
+      usernameOf(email),
+    ),
     rooms: byRoom((rooms?.results ?? []) as unknown as RoomRow[]),
     showRooms: own?.results[0]?.show_rooms !== 0,
   }
@@ -238,14 +268,15 @@ friends.patch('/', smallBody, async (c) => {
   if (!body.success) return fail(c, 400, 'bad_request', 'That setting does not exist')
   await c.env.DB.prepare(
     `INSERT INTO players (user_id, show_rooms) VALUES (?, ?)
-     ON CONFLICT DO UPDATE SET show_rooms = excluded.show_rooms`,
+     ON CONFLICT DO UPDATE SET show_rooms = excluded.show_rooms
+     WHERE show_rooms <> excluded.show_rooms`,
   )
     .bind(c.var.account.id, Number(body.data.showRooms))
     .run()
   return answerWithCircle(c)
 })
 
-/** Turns down a request for good. The other one is not told, and asking again changes nothing. */
+/** Turns down a request. The other one is not told, and asking again changes nothing. */
 friends.post('/:username/decline', smallBody, async (c) => {
   const friend = await idOf(c)
   if (friend === null) return nobody(c)
@@ -260,7 +291,7 @@ friends.post('/:username/decline', smallBody, async (c) => {
   return answerWithCircle(c)
 })
 
-/** Ends a friendship on both sides, or takes back a request. */
+/** Ends a friendship on both sides, takes back a request, or forgets that one was turned down. */
 friends.delete('/:username', async (c) => {
   const friend = await idOf(c)
   if (friend === null) return nobody(c)
@@ -272,10 +303,7 @@ friends.delete('/:username', async (c) => {
       `DELETE FROM friends WHERE user_id = ?2 AND friend_id = ?1 AND state = 'yes'
          AND EXISTS (SELECT 1 FROM friends WHERE user_id = ?1 AND friend_id = ?2 AND state = 'yes')`,
     ).bind(id, friend),
-    DB.prepare("DELETE FROM friends WHERE user_id = ? AND friend_id = ? AND state = 'yes'").bind(
-      id,
-      friend,
-    ),
+    DB.prepare('DELETE FROM friends WHERE user_id = ? AND friend_id = ?').bind(id, friend),
   ])
   return answerWithCircle(c)
 })
@@ -283,7 +311,8 @@ friends.delete('/:username', async (c) => {
 /** How friends did on one puzzle. */
 friends.get('/puzzles/:no', async (c) => {
   const no = Number(c.req.param('no'))
-  if (!Number.isInteger(no) || no < 0) return fail(c, 404, 'not_found', 'There is no such puzzle')
+  if (!/^\d{1,5}$/.test(c.req.param('no')))
+    return fail(c, 404, 'not_found', 'There is no such puzzle')
   const { results } = await c.env.DB.prepare(
     `SELECT email, name, guesses FROM (${FRIENDS}) friend
      JOIN results ON user_id = friend.id AND pack = 'past' AND no = ?2 AND finished_at IS NOT NULL
@@ -314,13 +343,13 @@ friends.get('/:username', async (c) => {
   if (friend === null || since === null) {
     return fail(c, 404, 'no_friend', 'This player is not one of your friends')
   }
-  const week = weekStart(Date.now())
-  const [, people, shared] = await DB.batch<Record<string, unknown>>([
-    DB.prepare(COUNT_AGAIN).bind(id, week),
+  const now = Date.now()
+  await countAgain(DB, id, now)
+  const [people, shared] = await DB.batch<Record<string, unknown>>([
     DB.prepare(
       `SELECT circle.id = ?1 AS you, ${FIGURES}
        FROM (SELECT ?1 AS id UNION ALL SELECT ?3) circle ${WITH_FIGURES}`,
-    ).bind(id, week, friend),
+    ).bind(id, weekStart(now), friend),
     DB.prepare(
       `SELECT mine.no, CASE mine.status WHEN 'lost' THEN 7 ELSE mine.n END AS you,
               CASE theirs.status WHEN 'lost' THEN 7 ELSE theirs.n END AS friend

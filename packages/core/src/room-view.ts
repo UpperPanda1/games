@@ -3,6 +3,7 @@ import { type Mark, mark } from './mark.ts'
 import {
   type Board,
   isAway,
+  isOver,
   type RoomConfig,
   type RoomPhase,
   type RoomProblem,
@@ -189,15 +190,15 @@ function standings(state: RoomState): TableRow[] {
 }
 
 /**
- * What a finished game adds to the figures of the accounts in it. It counts if at least two
+ * What a game that is over adds to the figures of the accounts in it. It counts if at least two
  * accounts played it to the end, so that nobody wins against their own second tab.
  */
 export function tally(state: RoomState): { account: string; won: boolean }[] {
-  const { phase } = state
-  if (phase.name !== 'results' || phase.cutShort) return []
+  if (!isOver(state)) return []
   const rows = standings(state).flatMap(({ seat, place, points }) => {
     const player = state.players.find((p) => p.seat === seat)
-    if (!player?.account || player.goneAt === 0) return []
+    const joinedLate = !state.boards.some((boards) => boards[seat])
+    if (!player?.account || player.goneAt === 0 || joinedLate) return []
     return [{ account: player.account.id, won: place === 1 && points > 0 }]
   })
   return rows.length < 2 ? [] : rows.toSorted((a, b) => (a.account < b.account ? -1 : 1))

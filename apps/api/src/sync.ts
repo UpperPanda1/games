@@ -54,14 +54,16 @@ END`
  * A browser that knows a later revision than the newest one here has seen the database before it
  * was set back to an earlier day. It gets everything, and a lower revision, which tells it so.
  */
-const READ_GAMES = `
+export const READ_GAMES = `
 WITH newest AS (SELECT coalesce(max(rev), 0) AS rev FROM results WHERE user_id = ?1)
 SELECT (SELECT rev FROM newest) AS rev, group_concat(
   no || ' ' || (hard + 2 * imported) || ' ' || coalesce(finished_at, 0) || ' ' || guesses,
   char(10)) AS games
 FROM (
   SELECT * FROM results
-  WHERE user_id = ?1 AND pack = ?2
+  WHERE user_id = ?1
+    -- The plus keeps SQLite from reading the whole pack. The other index finds what is new.
+    AND +pack = ?2
     AND rev > (SELECT CASE WHEN rev < ?3 THEN 0 ELSE ?3 END FROM newest)
   UNION
   SELECT * FROM results

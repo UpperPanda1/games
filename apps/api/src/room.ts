@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers'
 import {
   type ClientMessage,
   createRoom,
+  isOver,
   nextAlarm,
   type PlayerAccount,
   type Presence,
@@ -38,6 +39,12 @@ const MAX_MESSAGES_PER_SECOND = 10
 /** A tab pings every 20 seconds, or once a minute while hidden. */
 const SILENT_AFTER = 150_000
 
+/**
+ * How often a room looks for such phones while nothing else is due. Without it, a lobby whose
+ * players all vanished would stay for good.
+ */
+const LOOK_EVERY = 5 * 60_000
+
 /** What the runtime keeps with each connection while the room sleeps. */
 interface Attached {
   seat: number | null
@@ -53,6 +60,8 @@ interface Attached {
  */
 export class Room extends DurableObject<AppEnv> {
   private queue: Promise<void> = Promise.resolve()
+  /** The latest news for the database. An older one that still waits is not worth a write. */
+  private news: Presence | null = null
 
   constructor(ctx: DurableObjectState, env: AppEnv) {
     super(ctx, env)
@@ -133,6 +142,11 @@ export class Room extends DurableObject<AppEnv> {
       socket.close(1001, 'silent')
       await this.apply({ type: 'drop', seat })
     }
+    // After a restart a connection can be missing without ever having closed.
+    const open = new Set(this.ctx.getWebSockets().map(seatOf))
+    for (const { seat, goneAt } of this.read()?.players ?? []) {
+      if (goneAt === null && !open.has(seat)) await this.apply({ type: 'drop', seat })
+    }
   }
 
   private async welcome(
@@ -208,11 +222,11 @@ export class Room extends DurableObject<AppEnv> {
       this.ctx.storage.kv.put(STATE, state)
       for (const socket of this.ctx.getWebSockets()) this.show(socket, state, now)
     }
+    const set = await this.ctx.storage.getAlarm()
     const next = nextAlarm(state, now)
-    if (next !== (await this.ctx.storage.getAlarm())) {
-      if (next === null) await this.ctx.storage.deleteAlarm()
-      else await this.ctx.storage.setAlarm(next)
-    }
+    // One that is already set is early enough, so that not every message has to move it.
+    const early = next === null && set !== null && set > now && set <= now + LOOK_EVERY
+    if (!early && set !== next) await this.ctx.storage.setAlarm(next ?? now + LOOK_EVERY)
     return changed
   }
 
@@ -230,9 +244,16 @@ export class Room extends DurableObject<AppEnv> {
     const quiet = news.accounts.length === 0 && told !== null && !told?.accounts.length
     if (code !== undefined && !quiet && JSON.stringify(told) !== JSON.stringify(news)) {
       kv.put(TOLD, news)
-      this.later(() => savePresence(this.env.DB, code, news))
+      this.news = news
+      const write = async () => {
+        if (this.news === news) await savePresence(this.env.DB, code, news)
+      }
+      // A closed room has no next change, so its last word gets a second try.
+      const last = state.phase.name === 'closed'
+      this.later(last ? () => write().catch(() => scheduler.wait(1000).then(write)) : write)
     }
-    if (before?.phase.name === 'reveal' && state.phase.name === 'results') {
+    // At the end of the last round and not after its reveal, when the loser may have left.
+    if (before?.phase.name === 'playing' && isOver(state)) {
       this.later(() => saveTally(this.env.DB, tally(state)))
     }
   }

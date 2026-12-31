@@ -20,6 +20,7 @@ import { saveGame, useGames } from '../lib/games.ts'
 import { problemText } from '../lib/problem-text.ts'
 import { usePack, useWords } from '../lib/queries.ts'
 import { changeSettings, useSettings } from '../lib/settings.ts'
+import { updates, useUpdateReady } from '../lib/updates.ts'
 import { Arrow } from '../ui/arrow.tsx'
 import { Board, spokenGuess } from '../ui/board.tsx'
 import controls from '../ui/controls.module.css'
@@ -252,6 +253,8 @@ function Result({ state, finishedCount, no, answer, guesses, hard, next }: Resul
   const older = OLDER_ANSWERS.get(no)
   const account = useAccount()
   const { palette } = useSettings()
+  // The bar that says so is hidden during a game, and many people see no other page.
+  const updateReady = useUpdateReady()
 
   const share = async () => {
     const link = `${window.location.origin}/play/past/${no}`
@@ -287,6 +290,11 @@ function Result({ state, finishedCount, no, answer, guesses, hard, next }: Resul
         <FriendsResults no={no} answer={answer} />
         {!account && finishedCount >= 3 && <Link to="/account">Sign in to sync your games</Link>}
         <Link to={`/about?from=/play/past/${no}#report`}>Report a problem</Link>
+        {updateReady && (
+          <button type="button" onClick={() => updates.apply()}>
+            Load the new version
+          </button>
+        )}
       </div>
     </section>
   )

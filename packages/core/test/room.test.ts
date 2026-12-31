@@ -498,10 +498,12 @@ describe('the tally of a game', () => {
   it('counts a game for every account, and a win for the first place', () => {
     const sim = finished(['Ana', 'Ben'], ['Guest'])
     for (let i = 0; i < 3; i++) {
+      expect(tally(sim.state)).toEqual([])
+      if (i === 2) sim.signIn('Late')
       sim.guess('Ben', sim.answer())
-      sim.wait(200 * SEC)
+      sim.wait(i < 2 ? 190 * SEC : 180 * SEC)
     }
-    expect(sim.state.phase).toEqual({ name: 'results', cutShort: false })
+    expect(sim.state.phase).toMatchObject({ name: 'reveal', round: 2 })
     expect(tally(sim.state)).toEqual([
       { account: 'ana', won: false },
       { account: 'ben', won: true },
@@ -510,7 +512,8 @@ describe('the tally of a game', () => {
 
   it('needs two accounts, a whole game and a solved word', () => {
     const alone = finished(['Ana'], ['Tab', 'Tab2'])
-    alone.wait(20 * MIN)
+    alone.wait(560 * SEC)
+    expect(alone.state.phase).toMatchObject({ name: 'reveal', round: 2 })
     expect(tally(alone.state)).toEqual([])
 
     const early = finished(['Ana', 'Ben'])
@@ -521,7 +524,7 @@ describe('the tally of a game', () => {
     expect(tally(early.state)).toEqual([])
 
     const nobody = finished(['Ana', 'Ben'])
-    nobody.wait(20 * MIN)
+    nobody.wait(560 * SEC)
     expect(tally(nobody.state).map((row) => row.won)).toEqual([false, false])
   })
 })

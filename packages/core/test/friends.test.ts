@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type Friend, figure, rank, weekStart } from '../src/friends.ts'
+import { bestStreak, type Friend, figure, rank, weekPoints, weekStart } from '../src/friends.ts'
 
 const person = (username: string, tally: Partial<Friend> = {}): Friend => ({
   username,
@@ -14,6 +14,20 @@ const person = (username: string, tally: Partial<Friend> = {}): Friend => ({
   ...tally,
 })
 const places = (rows: ReturnType<typeof rank>) => rows.map((r) => [r.person.username, r.place])
+
+describe('counting', () => {
+  it('finds the most wins in a row', () => {
+    expect(['', '0', '1', '110111011', '0011'].map(bestStreak)).toEqual([0, 0, 1, 3, 2])
+  })
+
+  it('gives points for the first ten puzzles of each day', () => {
+    const day = 86_400_000
+    const games = Array.from({ length: 12 }, (_, i) => [day + i, i === 0 ? 0 : 3] as const)
+    // The miss at the start takes one of the ten places.
+    expect(weekPoints(games)).toBe(27)
+    expect(weekPoints([...games, [2 * day, 5]])).toBe(32)
+  })
+})
 
 describe('a leaderboard', () => {
   it('puts the best first, and equal figures share a place', () => {
@@ -58,7 +72,7 @@ describe('a leaderboard', () => {
     const figures = (['week', 'solved', 'rate', 'streak', 'rooms'] as const).map((board) =>
       figure(board, ana),
     )
-    expect(figures).toEqual([1, 15, 0.75, 6, 7])
+    expect(figures).toEqual([1, 15, 75, 6, 7])
   })
 })
 

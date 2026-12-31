@@ -18,7 +18,7 @@ export function FriendRooms({ circle }: { circle: Circle | undefined }) {
         {circle.rooms.map((room) => {
           const names = room.friends.map(nameOf)
           return (
-            <li key={room.friends.join()}>
+            <li key={`${room.code} ${room.friends}`}>
               <Initial name={names[0] ?? ''} />
               <span className={styles.who}>
                 <strong>{joined.format(names)}</strong>

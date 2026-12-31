@@ -6,6 +6,7 @@ import { RouterProvider } from 'react-router/dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../src/app/routes.tsx'
 import { currentGames, saveGame } from '../src/lib/games.ts'
+import { updates } from '../src/lib/updates.ts'
 
 const ANSWERS = [
   'zebra',
@@ -374,6 +375,20 @@ describe('the archive', () => {
   })
 })
 
+describe('a new version of the site', () => {
+  it('waits for the end of a puzzle', async () => {
+    vi.spyOn(updates, 'ready').mockReturnValue(true)
+    const apply = vi.spyOn(updates, 'apply').mockResolvedValue()
+    await open('/play/past/10')
+    await ready()
+    expect(screen.queryByRole('button', { name: /new version/ })).toBeNull()
+    guess('zebra')
+    fireEvent.click(await screen.findByRole('button', { name: 'Load the new version' }))
+    expect(apply).toHaveBeenCalled()
+    vi.restoreAllMocks()
+  })
+})
+
 describe('the first page', () => {
   it('is the latest puzzle, with an address of its own', async () => {
     const { router } = await open('/')
@@ -385,6 +400,14 @@ describe('the first page', () => {
     const { router } = await open('/?m=2022-01&show=won')
     expect(await screen.findByRole('heading', { name: 'Archive' })).toBeTruthy()
     expect(router.state.location.search).toBe('?m=2022-01&show=won')
+  })
+
+  it('opens the copy on the device when the server takes too long', async () => {
+    localStorage.setItem('pack:past', `1 ${encodePack(PACK.slice(0, -1))}`)
+    vi.stubGlobal('fetch', () => new Promise(() => {}))
+    const { router } = await open('/')
+    await screen.findByRole('group', { name: 'Keyboard' }, { timeout: 3000 })
+    expect(router.state.location.pathname).toBe(`/play/past/${PACK.length - 2}`)
   })
 
   it('asks for today before it opens the copy of yesterday', async () => {

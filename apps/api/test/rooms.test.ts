@@ -336,6 +336,24 @@ describe('a phone that vanished', () => {
     const back = await tab(code, 'Ana', ana.token)
     expect((await back.view('playing')).players.every((p) => p.here)).toBe(true)
   })
+
+  it('does not keep a lobby alive', async () => {
+    const code = await newRoom()
+    const ana = await tab(code, 'Ana')
+    await ana.view('lobby')
+    await runInDurableObject(stubOf(code), async (room, ctx) => {
+      // Nothing is due, but somebody has to look at some point.
+      const check = (await ctx.storage.getAlarm()) ?? Number.POSITIVE_INFINITY
+      expect(check).toBeLessThan(Date.now() + 10 * 60_000)
+      // The connection is gone, and nobody was told.
+      const none = vi.spyOn(ctx, 'getWebSockets').mockReturnValue([])
+      await room.alarm()
+      none.mockRestore()
+      const state = ctx.storage.kv.get<RoomState>('state')
+      expect(state?.players[0]?.goneAt).not.toBeNull()
+      expect(state?.emptyAt).not.toBeNull()
+    })
+  })
 })
 
 describe('a room nobody is in', () => {
@@ -454,6 +472,51 @@ describe('players with an account', () => {
     await vi.waitFor(async () => expect(await stateOf(code)).toBeUndefined())
   })
 
+  it('disappear with the room although the database had a bad moment', async () => {
+    const ana = await person('Ana')
+    const code = await newRoom()
+    const one = await tab(code, 'Ana', undefined, ana.browser)
+    await vi.waitFor(async () => expect(await row(code)).not.toBeNull())
+    const prepare = vi.spyOn(env.DB, 'prepare').mockImplementationOnce(() => {
+      throw new Error('busy')
+    })
+    one.send({ type: 'leave' })
+    await vi.waitFor(async () => expect(await stateOf(code)).toBeUndefined())
+    await vi.waitFor(async () => expect(await row(code)).toBeNull(), 4000)
+    prepare.mockRestore()
+  })
+
+  it('have their game counted before the loser leaves', async () => {
+    const [ana, ben] = [await person('Ana'), await person('Ben')]
+    const code = await newRoom()
+    const one = await tab(code, 'Ana', undefined, ana.browser)
+    const two = await tab(code, 'Ben', undefined, ben.browser)
+    await two.view('lobby')
+    one.send({ type: 'start' })
+    await two.view('countdown')
+    await due(code)
+    for (const round of [0, 1, 2]) {
+      const answer = (await stateOf(code))?.words[round]?.answer ?? ''
+      one.send({ type: 'guess', round, index: 0, word: answer })
+      await vi.waitFor(async () =>
+        expect((await stateOf(code))?.boards[round]).toMatchObject({
+          0: { guesses: [answer] },
+        }),
+      )
+      await due(code)
+      if (round < 2) await due(code)
+    }
+    expect((await stateOf(code))?.phase.name).toBe('reveal')
+    two.send({ type: 'leave' })
+    const wins = 'SELECT rooms_won FROM players WHERE user_id = ?'
+    await vi.waitFor(async () =>
+      expect(await env.DB.prepare(wins).bind(ana.id).first('rooms_won')).toBe(1),
+    )
+    await due(code)
+    expect((await stateOf(code))?.phase.name).toBe('results')
+    expect(await env.DB.prepare(wins).bind(ana.id).first('rooms_won')).toBe(1)
+  })
+
   it('leave no trace of a room that only guests are in', async () => {
     const { code } = await startedRoom()
     expect(await row(code)).toBeNull()
@@ -482,8 +545,10 @@ describe('players with an account', () => {
     await saveTally(env.DB, rows)
     await saveTally(env.DB, rows)
     const { results } = await env.DB.prepare(
-      'SELECT rooms_played, rooms_won FROM players ORDER BY rooms_won',
-    ).all()
+      'SELECT rooms_played, rooms_won FROM players WHERE user_id IN (?, ?) ORDER BY rooms_won',
+    )
+      .bind(ana.id, ben.id)
+      .all()
     expect(results).toEqual([
       { rooms_played: 2, rooms_won: 0 },
       { rooms_played: 2, rooms_won: 2 },
