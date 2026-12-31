@@ -1,6 +1,6 @@
 # Build reference
 
-This file holds what a developer needs open while building. The tables and queries below were run in SQLite, the engine behind D1, on made-up data, after the changes from the second review. The rest is design, not tested code.
+This file holds what a developer needs open while building. The `puzzles` and `packs` tables, the first routes and the live rooms are built and tested. The tables and queries for accounts were run in SQLite, the engine behind D1, on made-up data. The rest is design, not tested code.
 
 ## Stack
 
@@ -10,55 +10,22 @@ This file holds what a developer needs open while building. The tables and queri
 | Interface | React, Vite, React Router, TanStack Query | Well known, quick to build, no server rendering needed |
 | Styling | CSS modules with the design tokens as CSS variables | Themes switch by changing variables, no component kit to fight |
 | Checks | Biome for formatting and linting, `tsc` for types | One fast tool, one config |
-| Offline | Service worker by Workbox, IndexedDB by `idb` | Saves games and the word files on the device |
+| Saved games | Local storage, one key per puzzle | Small (about 100 KB for every puzzle) and there at once, so the calendar never flashes |
+| Offline (phase 1) | Service worker by Workbox | Keeps the app, the words and the pack on the device |
 | API | Hono on Workers, Zod for input checks | Small, typed, runs natively on Workers |
-| Database access | Drizzle with D1 migrations | Typed queries, plain SQL when needed |
+| Database access | Hand-written SQL migrations and queries | The tables use `WITHOUT ROWID` and checks that Drizzle cannot generate. Look again in phase 2 |
 | Sign-in | Better Auth with Google, email code and guest plugins | Guests can be [linked to a real account](https://better-auth.com/docs/plugins/anonymous) |
-| Tests | Vitest 4 with the Workers pool, Playwright | Tests run against real local D1 and room objects |
+| Tests | Vitest 5 with Cloudflare's test plugin, Playwright | Tests run against real local D1 and room objects |
 
 Email codes and Google avoid password hashing, which is likely to exceed the free plan's 10 ms of processor time per request.
 
 ## Folders
 
-```
-apps/web            React app: archive, play, rooms, stats, friends, settings
-apps/api            Worker: routes, sign-in, sync, admin, scheduled jobs
-  src/room.ts       Durable Object shell: storage, sockets, alarm
-packages/core       Pure rules, no platform code
-  mark.ts           tile marking and hard mode
-  score.ts          points, averages, streaks
-  merge.ts          sync rules
-  room.ts           (state, event) -> { state, messages, nextAlarm }
-  sources/          past.ts, dictionary.ts, later custom.ts
-packages/db         tables, migrations, queries
-data                word lists, blocked.txt, allow.txt, ATTRIBUTION.md, scripts
-private             puzzles.csv for the first load (must be in .gitignore)
-e2e                 Playwright tests and the room load test
-```
+See "Layout" in [CLAUDE.md](../CLAUDE.md).
 
 ## Tile marking
 
-Mark exact matches first, then hand out the letters that are left. Marking in one pass gets repeated letters wrong.
-
-```ts
-export type Mark = 'right' | 'near' | 'absent'
-
-export function mark(guess: string, answer: string): Mark[] {
-  const out: Mark[] = Array(5).fill('absent')
-  const left: Record<string, number> = {}
-  for (let i = 0; i < 5; i++) {
-    if (guess[i] === answer[i]) out[i] = 'right'
-    else left[answer[i]] = (left[answer[i]] ?? 0) + 1
-  }
-  for (let i = 0; i < 5; i++) {
-    if (out[i] !== 'right' && left[guess[i]] > 0) {
-      out[i] = 'near'
-      left[guess[i]]--
-    }
-  }
-  return out
-}
-```
+Mark exact matches first, then hand out the letters that are left. Marking in one pass gets repeated letters wrong. The code is `packages/core/src/mark.ts`.
 
 Test cases, worked out with the same method (R right, N near, dash absent):
 
@@ -89,12 +56,17 @@ CREATE TABLE profiles (
 CREATE TABLE puzzles (
   pack TEXT NOT NULL,                      -- 'past', later 'own'
   no INTEGER NOT NULL,
-  day TEXT,
+  day TEXT NOT NULL,
   answer TEXT NOT NULL CHECK (length(answer) = 5),
-  alt_answer TEXT,                         -- the older word on two-answer days
-  source_a TEXT NOT NULL, source_b TEXT,
-  available_at INTEGER NOT NULL,
+  older_answer TEXT CHECK (length(older_answer) = 5),  -- on two-answer days
   PRIMARY KEY (pack, no), UNIQUE (pack, day)
+) WITHOUT ROWID;
+
+CREATE TABLE packs (                       -- built, see migrations/0001
+  pack TEXT PRIMARY KEY,
+  enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+  version INTEGER NOT NULL,
+  answers TEXT NOT NULL                    -- every answer joined, five letters each
 ) WITHOUT ROWID;
 
 CREATE TABLE results (
@@ -173,7 +145,9 @@ CREATE TABLE room_boards (
 ) WITHOUT ROWID;
 ```
 
-Three small tables complete it: `invites` (a hashed token, its use, expiry and whether it has been used), `reports`, and `switches` (name and value, for the past-puzzle pack and unfinished features).
+Three small tables complete it: `invites` (a hashed token, its use, expiry and whether it has been used), `reports`, and `switches` (name and value, for unfinished features). `packs.enabled` is the switch for a pack.
+
+- `packs` is a copy of `puzzles`. Run `REBUILD_PACK` (in `apps/api/src/packs.ts`) after every change. It refuses a pack with a missing number, and does nothing when nothing changed.
 
 - `user_stats`, `puzzle_stats` and `weekly_points` are shortcuts. The first two must be rebuildable from `results`, which a script checks.
 - `after_room` marks a solo game on a puzzle already seen in a room. It earns no points and stays out of averages.
@@ -245,6 +219,8 @@ ON CONFLICT DO UPDATE SET finished = finished + 1 RETURNING finished;
 
 ## API
 
+Built so far: `GET /packs/:pack`, `POST /rooms` and `GET /rooms/:code/socket`. The rest is design.
+
 All routes start with `/api`. Every write needs a signed-in session or a guest session, and an origin check.
 
 | Route | Does | Who |
@@ -272,42 +248,44 @@ All routes start with `/api`. Every write needs a signed-in session or a guest s
 
 ## Live room messages
 
+The types are in `packages/core/src/room-view.ts`, and the checks on what a browser sends in `apps/api/src/messages.ts`.
+
 | Browser sends | Server sends |
 | --- | --- |
-| `hello` with seat token | `snapshot`: the full state this player may see |
-| `configure` (host) | `lobby`: settings and players changed |
-| `start` (host) | `countdown`: start time |
-| `guess`: round, index, word | `marked`: colors for that guess, or `rejected` with a reason |
-| `next` (host, during reveal) | `progress`: another player's guess count, plus their colors if you have finished |
-| `remove`, `lock` (host) | `round`: round number, deadline, server time |
-| `leave` | `reveal`: answer, puzzle number, all boards, points |
-|  | `results`, `closed`, `presence`, `error` |
+| `hello`: version, seat token, name | `view`: everything this player may see right now |
+| `start` (host) | `refused`: why a guess or a click did not work, to the sender only |
+| `guess`: round, index, word | `end`: `gone`, `full`, `elsewhere`, `old` or `left`, then the connection closes |
+| `next` (host, during the reveal) | |
+| `leave` | |
 
-- **Sending twice is safe.** A guess is identified by round and index, so a repeat returns the first reply.
-- **The clock:** the server sends the deadline and its own time. The browser shows the difference and never decides.
-- **Reconnecting:** wait 0.5, 1, 2, 4, then 8 seconds with a little randomness. The first message back is always a full snapshot.
-- **Nothing secret is sent early.** `progress` has no letters. `round` has no puzzle number. A test checks that no message before `reveal` contains the answer.
-- **Versions:** each message carries a version number. An old tab is asked to reload after a deploy.
+Later: `configure`, `remove` and `lock` for the host.
+
+- **One full view after every change.** A view is about 2 KB for eight players, and outgoing messages are free. There are no small updates to lose or to apply in the wrong order.
+- **Sending twice is safe.** A guess is identified by round and index, so a repeat gets the same view again, costs no write and is not announced.
+- **The clock:** every view carries the deadline and the server's time. The browser shows the difference and never decides.
+- **Reconnecting:** wait 0.5, 1, 2, 4, then 8 seconds with a little randomness, or at once when the tab or the network comes back. The browser sends `ping` every 20 seconds, which the platform answers without waking the room.
+- **Nothing secret is sent early.** While a round runs, others are a guess count, and colors once the viewer has finished. The answer, the puzzle number and the letters come with the reveal. Tests check this in the rules and over a real connection.
+- **Versions:** `hello` carries `ROOM_PROTOCOL`. An old tab is asked to reload.
 
 ## Inside the room object
 
-1. Accept connections with the [sleeping WebSocket mode](https://developers.cloudflare.com/durable-objects/best-practices/websockets/), and attach the seat number to each connection.
-2. Write every change to the object's own storage before replying. A restart then loses nothing.
-3. Set one alarm for the next deadline: countdown end, round end, reveal end, away mark, host change, or closing. Alarms can fire twice, so check the current state before acting.
-4. When a round starts, write its end time. "Everyone has finished" must require at least one present player, or an empty room would race through its rounds.
-5. Pick words with a secure random source when the game starts, after reducing the pool to unique words. For "skip finished puzzles", read signed-in players' results from the database. A guest's browser sends its own list, which is ignored if it would take the pool below the minimum.
-6. At the end, write the room to D1 in one batch. If that fails, keep the result and retry by alarm. Clear the object's storage once it is saved.
+1. Connections use the [sleeping WebSocket mode](https://developers.cloudflare.com/durable-objects/best-practices/websockets/), with the seat number attached to each.
+2. The whole state is one stored value. Each event reads it, calls `step`, stores it, then sends the views. Nothing stays in memory, so a restart loses nothing.
+3. One alarm is set for the next moment the clock matters, from `nextAlarm`. Alarms can fire twice, and `step` with nothing due changes nothing.
+4. At each alarm, a player whose tab has not pinged for two and a half minutes is marked as gone.
+5. Words are drawn with a secure random source when the game starts, from unique words that the room has not used.
+6. A room erases itself five minutes after the last person leaves. Saving results to D1 comes in phase 3.
 
 ## Setting up and deploying
 
 1. Create a Cloudflare account. Turn on two-step sign-in there and on GitHub.
-2. Create the databases: `npx wrangler d1 create puzzles --location apac`, and a second one for staging.
-3. In `wrangler.jsonc`, bind D1, the room class (as a SQLite class), static files with single-page fallback, and the rate limiter. Route only `/api/*` to the Worker so page loads stay free.
-4. Add secrets with `wrangler secret put`: session secret, Google client secret, Resend key, Turnstile key.
+2. Sign in with `pnpm --filter @games/api exec wrangler login`.
+3. Create the database near most players, for example `pnpm --filter @games/api exec wrangler d1 create games --location apac`, and put its `database_id` into `apps/api/wrangler.jsonc`. The place cannot be changed later. A second one for staging follows in phase 1.
+4. Fill it: `wrangler d1 migrations apply DB --remote`, then `node data/scripts/seed.ts` and `wrangler d1 execute DB --remote --file ../../.wrangler/seed.sql`, all from `apps/api`. Then run `pnpm build`, and `wrangler deploy` from `apps/web`. Secrets come with accounts: session, Google, Resend and Turnstile keys, each with `wrangler secret put`.
 5. Create the Google sign-in client with the staging and live addresses.
 6. On each pull request: types, unit tests and API tests, then a preview. Workers with Durable Objects do not get the usual per-version address, so use [Cloudflare Previews](https://developers.cloudflare.com/workers/configuration/previews/) with the staging database.
 7. On merge: apply staging migrations, run Playwright, then the same for live. Database changes add first and remove in a later release, so the old version keeps working.
-8. Load `private/puzzles.csv` once from a trusted machine, compare the row count and dates, then turn the pack on.
+8. After loading puzzles, compare the row count and dates with `data/puzzles.csv`.
 9. For launch, add the domain, the Resend mail records, security headers, privacy page and terms.
 10. To undo a release, roll back the Worker version. To undo bad data, rewind D1 to a point in time.
 
@@ -326,4 +304,4 @@ Each unfinished feature sits behind a row in `switches`, so it can be merged ear
 
 ## Two-answer days
 
-On four days some players saw an older word because the Times replaced it: #241 (February 15, 2022), #284 (March 30, 2022), #324 (May 9, 2022) and #325 (May 10, 2022). Store the replacement in `answer` and the older word in `alt_answer`. [This list](https://pastwordlewords.com/) shows both words for each day (spoilers).
+On four days some players saw an older word because the Times replaced it: #241 (February 15, 2022), #284 (March 30, 2022), #324 (May 9, 2022) and #325 (May 10, 2022). Store the replacement in `answer` and the older word in `older_answer`. [This list](https://pastwordlewords.com/) shows both words for each day (spoilers).

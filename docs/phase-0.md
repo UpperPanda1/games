@@ -21,14 +21,31 @@ One Worker with static files does all of it: page loads are free and unlimited a
 | Migrations are written by hand                                        | The tables use `WITHOUT ROWID` and checks that the generator cannot write                                     |
 | Solo games are kept in local storage, one key per puzzle              | 2,020 games come to about 100 KB. Reading it is instant, so the calendar never flashes                        |
 
-## Steps
+## Result, December 31, 2026
 
-- [ ] Workspace, strict types, Biome, tests, checks on every push
-- [ ] `data/puzzles.csv`, compared in full across lists, with a check for gaps
-- [ ] Room word lists filtered, read through, credited. Accepted guesses tested against popular openers
-- [ ] `core`: marking, hard mode, points, dates, pack encoding, date search, room rules
-- [ ] `api`: pack route, room creation, room object, tested in the real runtime
-- [ ] `web`: calendar, solo game, room from lobby to results, settings
-- [ ] Browser tests at 360 px and 1280 px, with an accessibility check
-- [ ] Processor time measured where it can be
-- [ ] Second review, then documents brought up to date
+| Goal | Outcome |
+| --- | --- |
+| Puzzle file | 2,020 puzzles, #0 to #2019, each in at least two public lists and none disagreeing. No gap in numbers or dates |
+| Word lists | 713 easy, 1,461 up to normal, 2,129 with harder words, 8,891 accepted guesses. Every room word was read, and about 100 removed |
+| Rules | Marking, hard mode, points, dates, packs and rooms, with 200 simulated rooms where people drop, return and guess at random |
+| Live room | Two separate browsers play a round. A refresh, a restart of the room and a lost connection keep the board |
+| Screens | Calendar, solo game, settings and rooms, checked at 360 and 1280 px in dark and light, with no accessibility error found by axe |
+| Second review | 14 findings, all fixed. None of them leaked an answer |
+
+**Processor time.** The free plan allows 10 ms for each request. These are the heaviest steps, measured in Node on a cloud machine:
+
+| Step | Typical | Slowest 1% |
+| --- | --- | --- |
+| Encode the whole pack for a visitor | 0.1 ms | 0.7 ms |
+| Draw 10 room words from 2,020 | 0.1 ms | 0.6 ms |
+| One guess in a room of eight, with all eight views | 0.1 ms | 0.4 ms |
+| Check 200 imported games of six guesses in hard mode | 3.0 ms | 4.5 ms |
+
+**Download.** The first page is 120 KB of script and 4 KB of styles, compressed, plus 33 KB of font. The word list (23 KB) and the room screens (7 KB) load when needed.
+
+## Not proven yet
+
+- **Nothing has run on Cloudflare itself.** Local tests use the same runtime, but real processor time, delays between countries and the first deploy are still to be seen. A rehearsal of the deploy (`--dry-run`) passed.
+- **Sign-in was not measured,** because it arrives in phase 2. Measure it there first.
+- **Real phones and a screen reader** have not been tried. The browser tests use Chrome with a phone-sized window.
+- **The site name** is a placeholder, "Word archive".

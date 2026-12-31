@@ -26,13 +26,15 @@ This is an independent, unofficial project with no link to The New York Times, w
 - **Data collection:** do not collect answers from the Times by script. Its terms bar [automated collection and archiving](https://thenewyorktimeshelpcenter.helpjuice.com/115002797688-Policies/115014893428-Terms-of-Service/version/2?kb_language=en_US) without written consent.
 - **Say so on the site:** the footer and the About page state that the site is unofficial, and give a contact address that someone reads.
 - **Packs:** every puzzle belongs to a pack, and past puzzles are one pack. The server decides whether to hand a pack out, so content can be withdrawn within minutes without a deploy. A device that already downloaded a pack keeps it until it next connects.
-- **Repository:** never commit the answer list or any other secret of play here while the repository is public. It is loaded straight into the database.
+- **Repository:** the puzzle file is in `data/puzzles.csv`, as the owner decided on December 31, 2026. Secrets such as keys stay out.
 
 ## 2. Puzzle data
 
 The full history is available and small: 2,021 puzzles, numbered 0 to 2020, for June 19, 2021 to December 30, 2026. The numbering starts in June 2021, though the game only became public that October.
 
-A first check compared 14 puzzle numbers across three public lists ([YourDictionary](https://wordfinder.yourdictionary.com/wordle/answers/), [Beebom](https://beebom.com/puzzle/past-wordle-answers/) and [Past Wordle Words](https://pastwordlewords.com/)). They agreed on the official answer every time. Nobody has compared all 2,021 yet, so that is the first task of the build.
+A first check compared 14 puzzle numbers across three public lists ([YourDictionary](https://wordfinder.yourdictionary.com/wordle/answers/), [Beebom](https://beebom.com/puzzle/past-wordle-answers/) and [Past Wordle Words](https://pastwordlewords.com/)). They agreed on the official answer every time.
+
+Phase 0 then compared the full history across three other public lists. All 2,020 puzzles from #0 to #2019 are in at least two of them, no two disagree, and no number or date is missing. [data/ATTRIBUTION.md](../data/ATTRIBUTION.md) names the lists. #2020 (December 30) was in only one when this was done, so it still has to be added.
 
 | Irregularity | What happened | How the site handles it |
 | --- | --- | --- |
@@ -41,28 +43,28 @@ A first check compared 14 puzzle numbers across three public lists ([YourDiction
 | Words outside the original list | The same list counts 91 editor-added answers since March 2023 | Merge every past answer into the accepted-guess list, and test it |
 | Skipped days | None found in the three lists | A check fails the build if a date or number is missing |
 
-**Where it lives.** The first load comes from a checked file, `private/puzzles.csv`, which must stay out of git. After that the database is the only source of truth, and a nightly job writes a CSV copy to private storage as a backup. The browser downloads the pack through the API, which checks the on/off switch first. All 2,021 answers come to about 10 KB before compression, and the app then keeps them for offline play. If the server says the pack is off, the app deletes its copy.
+**Where it lives.** The first load comes from a checked file, `data/puzzles.csv`. After that the database is the only source of truth, and a nightly job writes a CSV copy to private storage as a backup. The browser downloads the pack through the API, which checks the on/off switch first. All 2,021 answers come to about 10 KB before compression, and the app then keeps them for offline play. If the server says the pack is off, the app deletes its copy.
 
 **Adding a new day.** Someone who has played types the word twice on an admin page and notes where it came from. The database gives it a release time: 12:00 UTC on the next day, when that date has ended everywhere. This avoids spoiling a puzzle that people are still playing. No deploy is needed. A missed day shows as "not added yet", and a reminder goes to the admin after 48 hours.
 
 ## 3. Dictionary words for rooms
 
-Use a separate, friendlier word list for rooms, and a much larger list for what counts as a valid guess. The sizes below come from a first version built from open data, before hand review.
+Use a separate, friendlier word list for rooms, and a much larger list for what counts as a valid guess. The sizes below are the lists in `data/words`, after every room word was read through on December 31, 2026.
 
 | List | Source and filter | Size | License |
 | --- | --- | --- | --- |
-| Easy | Common US words, no plain plurals or -ed forms, frequency 4.0 and up | 734 | See below |
-| Normal (default) | Easy plus frequency 3.2 to 4.0 | 1,516 | See below |
-| Spicy (optional) | Normal plus frequency 2.6 to 3.2 | 2,223 | See below |
-| Accepted guesses | SCOWL to size 70, ENABLE, every room word and every past answer | More than 8,600 | Permissive and public domain |
+| Easy | Common US words, no plain plurals or -ed forms, frequency 4.0 and up | 713 | See below |
+| Normal (default) | Easy plus frequency 3.2 to 4.0 | 1,461 | See below |
+| Spicy (optional) | Normal plus frequency 2.6 to 3.2 | 2,129 | See below |
+| Accepted guesses | SCOWL to size 70, ENABLE, every room word, every past answer and popular openers | 8,891 | Permissive and public domain |
 
 Typical words are "cabin", "bread" and "fruit" in Easy, "elbow", "stern" and "liner" in Normal, and "tiara", "jetty" and "irate" in Spicy.
 
 - **Sources:** SCOWL supplies the words and may be used freely if its notice is kept. wordfreq supplies the frequency score. Its code is Apache 2.0 and its data is CC BY-SA 4.0, so credit it in `data/ATTRIBUTION.md` and publish the filtered list under the same license. ENABLE is public domain.
-- **Hand review is required.** The filter let through a first name, slang, and at least one word that many people consider a slur. Reading 1,516 words at four seconds each takes under two hours. Keep removals in `data/blocked.txt`.
-- **Two known filter errors:** it drops "breed" and "greed" as if they were -ed forms. Keep a short `data/allow.txt` for these.
+- **Hand review:** the filter let through names, slang and slurs. About 100 words were removed and are listed in `data/words/blocked.txt`. They can still be typed as guesses. The owner may want to read the lists once too.
+- **Two known filter errors:** it drops "breed" and "greed" as if they were -ed forms. `data/words/allow.txt` puts these and four more back.
 
-**Test the accepted list against real openers.** ENABLE alone has 8,636 five-letter words, yet it lacks popular openers such as "salet", "soare" and "roate". Check the 50 most common openers and add any that are missing, because a refused opener feels like a bug.
+**Test the accepted list against real openers.** ENABLE alone has 8,636 five-letter words, yet it lacks popular openers such as "salet", "soare" and "roate". `data/words/openers.txt` holds the popular ones, and a test fails if one is refused, because a refused opener feels like a bug.
 
 ## 4. Features
 
@@ -200,13 +202,15 @@ The browser runs the game, the Worker guards the data, and each live room is its
 
 - `packages/core` holds the rules (tile marking, hard mode, scoring, merging) as plain TypeScript with no platform code. The browser, the API and the rooms all use it.
 - A **puzzle source** interface hides where words come from. Past puzzles, dictionary words and later custom puzzles are three sources behind the same four functions.
-- Room logic is one pure function: state plus event gives new state plus messages. The Durable Object only stores and delivers. Moving rooms to a Node server would replace that shell, not the rules.
+- Room logic is one pure function: state plus event gives new state. A second one, `viewFor`, decides what each player may see of it. The Durable Object only stores and delivers. Moving rooms to a Node server would replace that shell, not the rules.
 
 [build-reference.md](build-reference.md) has the folder layout, tested database tables, API, live messages and a guide to adding features.
 
 ## 9. Hosting and cost
 
-Host everything on Cloudflare. Start free, and pay $5 a month when real use needs it.
+Host everything on Cloudflare, as one Worker with static files. Start free, and pay $5 a month when real use needs it.
+
+**Why not Cloudflare Pages.** A Pages project [cannot create a Durable Object](https://developers.cloudflare.com/pages/functions/bindings/#durable-objects), which the rooms need, and has no scheduled jobs. It would need a second Worker beside it and two deploys in step. A Worker serves static files free and without a limit too, so nothing is lost. The one condition is that a custom domain uses Cloudflare's name servers.
 
 | Provider | Free | First paid step |
 | --- | --- | --- |
@@ -253,7 +257,7 @@ The gap between the last two columns is why rooms must use Cloudflare's sleeping
 | Reading other people's data | Every query is limited to the signed-in user or an accepted friend, with a test for each route |
 | Script injection | Names are shown as plain text, and a strict content policy blocks inline scripts |
 | Offensive names | Blocked-word check, a report button, admin rename |
-| Flooding a room | At most 5 messages a second per player, 1 KB each, then disconnect |
+| Flooding a room | At most 10 messages a second per connection, 1 KB each, then disconnect. Connections that never join make way for players |
 | Forwarded friend invites | Each link works once and expires after 7 days |
 
 Cloudflare's built-in limiter is [approximate and per location](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/). Use it for general traffic, and keep strict counts for sign-in codes in D1.
@@ -281,7 +285,7 @@ Sizes are relative to each other, not dates.
 
 | Phase | Size | Delivers | Done when |
 | --- | --- | --- | --- |
-| 0. Prepare | S | Name chosen, workspace and checks set up, checked puzzle file, reviewed word lists, a two-browser room test, processor-time measurements | Two full lists agree on all puzzles, and a test room survives a refresh |
+| 0. Prepare (done, except the name) | S | Name chosen, workspace and checks set up, checked puzzle file, reviewed word lists, a two-browser room test, processor-time measurements | Two full lists agree on all puzzles, and a test room survives a refresh |
 | 1. Archive | L | Calendar, play, local stats, offline, dark theme, admin page for new days, pack switch, About page and contact address, error alerts | A guest finds and finishes any date by keyboard, on a phone, and offline. The switch-off test passes |
 | 2. Accounts and sync | M | Sign-in, merge, sign-out, export, delete, sign-in limits | Every merge rule passes in both orders, and deletion leaves no name or email |
 | 3. Rooms | L | Lobby, rounds, scoring, reconnect, rematch, limits on guests and rooms, report button | 50 simulated rooms finish with correct scores despite forced drops |

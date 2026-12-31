@@ -1,7 +1,7 @@
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { env, exports } from 'cloudflare:workers'
 import type { ClientMessage, RoomState, ServerMessage } from '@games/core'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { WORDS } from './setup.ts'
 
 const ORIGIN = 'https://games.test'
@@ -305,6 +305,27 @@ describe('a live game', () => {
     const words = (await stateOf(code))?.words ?? []
     expect(words).toHaveLength(5)
     expect(words.every((word) => word.no === null)).toBe(true)
+  })
+})
+
+describe('a phone that vanished', () => {
+  it('counts as gone at the next alarm, and its player can return', async () => {
+    const { code, ana, ben } = await startedRoom()
+    await runInDurableObject(stubOf(code), async (room, ctx) => {
+      const long = new Date(Date.now() - 200_000)
+      const heard = vi.spyOn(ctx, 'getWebSocketAutoResponseTimestamp')
+      heard.mockImplementation((socket) =>
+        socket.deserializeAttachment()?.seat === 0 ? long : new Date(),
+      )
+      await room.alarm()
+      heard.mockRestore()
+    })
+    const gone = await ben.until((m) =>
+      m.type === 'view' && m.players.some((p) => !p.here) ? m : undefined,
+    )
+    expect(gone.players.map((p) => p.here)).toEqual([false, true])
+    const back = await tab(code, 'Ana', ana.token)
+    expect((await back.view('playing')).players.every((p) => p.here)).toBe(true)
   })
 })
 

@@ -8,7 +8,8 @@
     // Everything else is a static file, which costs nothing and never starts the Worker.
     "run_worker_first": ["/api/*"]
   },
-  // No database_id: Wrangler creates the database on the first deploy.
+  // Before the first deploy, create the database near most players and add its database_id.
+  // See "Setting up and deploying" in docs/build-reference.md.
   "d1_databases": [{ "binding": "DB", "database_name": "games", "migrations_dir": "migrations" }],
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],

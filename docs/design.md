@@ -1,5 +1,7 @@
 # Screens and design
 
+The drawings here came before the build. Pictures of the real screens are on the `screens` branch, renewed by every push.
+
 The archive calendar is the home page, and a game fills the screen with nothing but the board and keyboard. There is no marketing page: a first-time visitor sees the calendar and one line that explains it.
 
 ## Site map
@@ -32,15 +34,15 @@ Four items carry all navigation: Archive, Rooms, Stats, Friends. They sit in a t
 
 ![Phone screens for the archive, a solo game and a room, sample data](images/phone-screens.png)
 
-- **Archive:** one month at a time. Tapping the month name opens a sheet with every year and month plus overall progress, so any date is three taps away. An unfinished game shows as "Continue" in place of the blue button's text.
-- **Game:** the arrow returns to the calendar at the same place. The three dots hold hard mode, settings and "report a problem".
+- **Archive:** one month at a time, whole on a 360 by 640 px screen. The years stay in a row above it and the month name opens the phone's own list, so any date is three taps away. The jump box sits below the calendar. An unfinished game shows as "Continue" in place of the blue button's text.
+- **Game:** the arrow returns to the calendar at the same place. Hard mode is a button at the top right that locks with the first guess.
 - **Room:** friends shrink to a strip above your board. With more than three opponents the strip scrolls sideways.
 
 ## Live room on desktop
 
 ![Live room on desktop, sample data](images/room-desktop.png)
 
-The keyboard sits below the board and is left out of this drawing. Other players show as guesses used, and their colors appear once you finish. Points update when a round ends, so the list does not jump while people think.
+The keyboard sits below the board and is left out of this drawing. The clock and the other players share a column on the right. Other players show as guesses used, and their colors appear once you finish. Points update when a round ends, so the list does not jump while people think.
 
 ## Main flows
 
@@ -121,7 +123,7 @@ The calendar uses the same shapes: solid blue for solved, orange outline for mis
 
 - Everything works by keyboard with a visible 2 px focus ring.
 - The board is announced row by row after each guess, for example "Guess 2: B not in word, R right place, A right place, C wrong place, E right place".
-- Board and calendar have proper grid labels. Finished, missed and unplayed days are spoken, not just colored.
+- Every row of the board and every day of the calendar has a spoken label. Finished, missed and unplayed days are spoken, not just colored.
 - Text can grow to 200% without losing controls.
 - Room deadlines are the one hard time limit. The host can choose 5 minutes, and solo play has no limit at all.
 - Settings include solid-fill tiles, a high-contrast set, a larger keyboard, and reduced motion.

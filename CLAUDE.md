@@ -10,8 +10,10 @@ It is independent and unofficial. The New York Times owns the Wordle trademark.
 
 ## Current state
 
-- **Phase:** 0, prepare. The repository holds only the plan. There is no application code yet.
-- **Next:** see "Phase 0 checklist" below.
+- **Phase:** 0 is built and tested. Phase 1 (archive) is next.
+- **Works now:** the calendar, the solo game saved in the browser, settings, and live rooms from lobby to rematch. All of it runs locally with `pnpm dev`.
+- **Not there yet:** nothing is deployed. No accounts, offline mode, statistics, About page or admin page.
+- **Next:** see "Phase 1 checklist" below.
 
 Update this section in the same change that finishes a phase or moves the next step.
 
@@ -22,17 +24,19 @@ Update this section in the same change that finishes a phase or moves the next s
 | Why something was decided, features, room rules, costs, phases | `docs/plan.md` |
 | Screens, flows, colors, type, spacing, accessibility | `docs/design.md` |
 | Tables, queries, API routes, room messages, deploy steps | `docs/build-reference.md` |
+| What phase 0 decided, measured and left open | `docs/phase-0.md` |
+| How the screens look now | the `screens` branch, renewed by every push to `main` |
 
 Read only the section you need. If code and docs disagree, find out which is right, then fix both in one change.
 
 ## Rules that must not be broken
 
-1. **Never commit past answers** or a file they can be read from while this repository is public. The first load lives in `private/`, which must be in `.gitignore`.
+1. **Never commit secrets.** Everything else may be committed, the past answers in `data/puzzles.csv` included. Use `wrangler secret put` for deployed values and `.dev.vars` locally. Both `.dev.vars*` and `.env*` stay out of git.
 2. **Never collect data from nytimes.com by script,** and never add code that calls its private endpoints. New days are typed in by a person on the admin page.
 3. **Never put "Wordle" or a near spelling in the site name, domain, package names or logo.** Use it only to describe the archive. Never copy the Times' code, artwork, colors, wording or accepted-word list.
 4. **Never send a room's answer, puzzle number or date to a browser before the reveal.** This includes logs, errors and analytics.
 5. **Never trust a score, a status or a time from the browser.** The server works them out from the guesses and its own clock.
-6. **Never commit secrets.** Use `wrangler secret put` for deployed values and `.dev.vars` locally. Both `.dev.vars` and `.env*` stay out of git.
+6. **Never decide what a player may see anywhere but in `viewFor`** (`packages/core/src/room-view.ts`). Everything a room sends goes through it.
 7. **Never edit a migration that has been applied.** Add a new one.
 8. **Never skip, delete or loosen a test to get a green run.** Fix the cause, or say why the test is wrong.
 9. **Never run a command against the live database or deploy to live** unless the owner asked for that exact step.
@@ -51,47 +55,56 @@ For smaller choices, pick the option that fits this file, say which one, and car
 
 | Topic | Decision |
 | --- | --- |
-| Hosting | Cloudflare only: Workers, static assets, D1, Durable Objects |
+| Hosting | One Cloudflare Worker with static files, D1 and Durable Objects. Not Pages, which cannot create a Durable Object. Page loads are free either way |
 | Front end | React single-page app with Vite. No server rendering |
 | API | Hono on one Worker. Only `/api/*` reaches the Worker, so page loads stay free |
-| Rooms | One Durable Object per room, sleeping WebSockets, alarms for every deadline |
-| Database | D1 through Drizzle. Plain SQL is fine where it is clearer |
+| Rooms | One Durable Object per room, sleeping WebSockets, alarms for every deadline. After each change every player gets one full view, never a small update |
+| Database | D1 with hand-written SQL migrations, because the tables use `WITHOUT ROWID` and checks that Drizzle cannot generate. Drizzle comes with accounts in phase 2 if it still helps |
+| Packs | Every answer of a pack sits in one `packs` row, rebuilt from `puzzles` by `REBUILD_PACK` after each change. The server cuts it by date |
+| Solo games | Local storage, one key per puzzle (`game:past:1062`), read once and kept in memory |
 | Sign-in | Better Auth: guest, Google, six-digit email code. No passwords |
 | Solo guesses | Checked in the browser for speed and offline play, then checked again by the server on save |
 | Puzzle source | The database, after the first load. Handed out by `GET /api/packs/:pack`, which checks the on/off switch |
 | Order of work | Archive, accounts, rooms, friends, analytics, launch |
 | Left out | Chat, ads, badges, coins, native apps, an answer list page |
 
-## Layout to build
+## Layout
 
 ```
-apps/web         React app
-apps/api         Worker: routes, sign-in, sync, admin, scheduled jobs
-  src/room.ts    Durable Object shell: storage, sockets, alarm. No rules here
-packages/core    Pure rules: mark, score, merge, room, sources
-packages/db      Drizzle tables, migrations, queries
-data             Word lists, blocked.txt, allow.txt, ATTRIBUTION.md, scripts
-private          First-load puzzle file. Ignored by git
-e2e              Playwright tests and the room load test
-docs             Plan, design, build reference
+apps/web              React app, and the build for everything
+  src/app             Frame, routes, theme.css with every design token
+  src/archive         Calendar and jump box
+  src/play            Solo game
+  src/room            Room screens, and room-socket.ts for reconnecting
+  src/ui              Board, keyboard, typing, buttons
+  src/lib             Saved games, settings, requests
+apps/api              Worker: routes and live rooms
+  src/room.ts         Durable Object shell: storage, sockets, alarm. No rules here
+  migrations          SQL, applied in order
+  wrangler.jsonc      Every Cloudflare setting
+packages/core         Pure rules: mark, game, score, dates, pack, room, room-view
+data                  puzzles.csv, word lists, ATTRIBUTION.md, scripts, checks
+e2e                   Playwright tests
+docs                  Plan, design, build reference
 ```
 
-**Dependency direction:** `web` and `api` may import `core`. `api` may import `db`. `core` imports nothing from the project and no platform code: no React, no Workers types, no `fetch`, no `Date.now()`, no `Math.random()`. Pass time and randomness in.
+**Dependency direction:** `web` and `api` may import `core`, never each other. `core` imports nothing from the project and no platform code: no React, no Workers types, no `fetch`, no `Date.now()`, no `Math.random()`. Pass time and randomness in.
 
 ## Commands
 
-None of these exist yet. Create them in phase 0 with exactly these names, then delete this sentence.
-
 | Command | Does |
 | --- | --- |
-| `pnpm dev` | Web app and Worker with local D1 and Durable Objects |
-| `pnpm check` | Biome, then `tsc` across the workspace |
-| `pnpm test` | Unit and Worker tests. `pnpm test <path>` runs one file |
-| `pnpm e2e` | Playwright on phone and desktop sizes |
-| `pnpm db:generate`, `pnpm db:migrate` | Create a migration, apply it locally |
-| `pnpm data:check` | Checks word lists, and the private puzzle file when present |
+| `pnpm install` | First step. Node 22.22 or newer, pnpm 10 |
+| `pnpm dev` | Fills the local database, then runs the site, Worker and rooms at http://localhost:5173 |
+| `pnpm check` | Biome, then `tsc` across the workspace. `pnpm fix` repairs what it can |
+| `pnpm test` | Every unit, Worker and screen test, in about 5 seconds. `pnpm test <path>` runs one file, `--project core`, `data`, `api` or `web` one part |
+| `pnpm e2e` | Builds, then Playwright at 360 px and 1280 px. Needs `pnpm exec playwright install chromium` once |
+| `pnpm db:new <name>` | Makes an empty migration |
+| `pnpm db:migrate`, `pnpm db:seed` | Applies migrations, loads `data/puzzles.csv`. Both local, both safe to repeat |
+| `pnpm data:check` | Checks the puzzle file and the word lists |
+| `pnpm build` | Browser files and Worker in `apps/web/dist` |
 
-Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen or flow changed.
+Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen or flow changed. GitHub runs all three on every push. If you cannot run a browser, push and read the result there, then look at the `screens` branch.
 
 ## Domain facts
 
@@ -99,10 +112,11 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 
 - A puzzle is identified by `(pack, no)`, never by its word. Words repeat: the first repeat is #1689.
 - For the `past` pack, day = June 19, 2021 + `no` days. So #0 is 2021-06-19 and #1689 is 2026-02-02. Use calendar dates, not local timestamps.
-- On #241, #284, #324 and #325 some players saw an older word. It goes in `alt_answer` and is not accepted as a win.
-- A new day opens at 12:00 UTC on the following day, when that date has ended everywhere.
+- On #241, #284, #324 and #325 some players saw an older word. It is in `older_answer` and does not count as a win.
+- A new day opens at 12:00 UTC on the following day, when that date has ended everywhere. `openCount` in `dates.ts` decides, so no job has to run.
+- `data/puzzles.csv` ends at #2019 (December 29, 2026). Later days still have to be added, with a second source for each.
 
-**Marking a guess:** two passes. First mark letters in the right place, then give out the remaining letters from left to right. One pass gets repeated letters wrong. The code and test cases are in `docs/build-reference.md`.
+**Marking a guess:** two passes. First mark letters in the right place, then give out the remaining letters from left to right. One pass gets repeated letters wrong. See `packages/core/src/mark.ts`.
 
 **Scores**
 
@@ -119,10 +133,11 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 **Rooms**
 
 - States: lobby, countdown, playing, reveal, results. The server alone moves between them.
-- A round ends when every player who is not marked away has finished, or at the deadline. It must need at least one present player, or an empty room races through its rounds.
+- A round ends when every player who is not marked away has finished, or at the deadline. An empty room never ends a round early, or it would race through them all.
 - While playing, others see only a guess count. Their colors show once the viewer has finished, letters at the reveal.
 - A guess is identified by round and index, so sending it twice returns the first reply.
 - The word pool never drops below 200, and holds each word once.
+- `step` first settles everything the clock has made due, then applies the event. So a guess after the deadline is late even if the alarm has not fired.
 
 ## Coding practices
 
@@ -158,7 +173,8 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 
 **Durable Objects**
 
-- `src/room.ts` loads state, calls the pure room function, saves, then sends. Save before replying.
+- `src/room.ts` reads the state, calls `step`, saves, then sends. Save before replying. It keeps nothing in memory between messages.
+- An event that changed nothing must cost no write, but a new connection always gets its first view.
 - Use alarms, never `setTimeout` or `setInterval`, because a running timer stops the room from sleeping and costs money. Alarms can fire twice, so check the state first.
 - Memory can vanish at any time. Rebuild from storage when the object wakes.
 
@@ -170,7 +186,8 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - `api`: run against real local D1 and Durable Objects, not mocks. For each route test the owner, a friend, a stranger and nobody signed in.
 - Rooms: simulate dropping, returning, sending twice, sending late and everyone leaving. One test must assert that no message before the reveal contains the answer, number or date.
 - Screens: Playwright at 360 px and 1280 px, plus an automated accessibility check.
-- Never put a real past answer in a test or fixture. Use made-up puzzles in a `test` pack.
+- Use made-up answers for fixtures in unit tests, so that a data fix never breaks a rule test. `data/data.test.ts` is the place that checks the real file.
+- Component tests drive `LocalRoom` in `apps/web/test/room.test.tsx`: the real rules without a network. Use it for new room screens.
 
 **A change is done when** checks and tests pass, new behavior has a test, it works by keyboard and at 360 px, both themes were looked at, and docs match. Report what was run and what was not.
 
@@ -183,10 +200,11 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 
 ## Git
 
-- Work on a branch named `feat/…`, `fix/…`, `docs/…` or `chore/…`. Do not push code straight to `main`.
+- Commit and push as you go. Small changes may go straight to `main` once `pnpm check && pnpm test` pass. Use a branch named `feat/…` or `fix/…` for work that leaves the site broken for a while, and open a pull request only when the owner asks.
 - Commit messages follow Conventional Commits, for example `feat(core): mark repeated letters`. One purpose per commit.
-- A pull request says what changed for a player, how it was tested, and what is left. Add screenshots for screen changes.
+- After a push, check that GitHub's checks are green. Fix a red `main` before anything else.
 - Do not mix refactoring with a feature, and do not touch unrelated files.
+- Never edit the `screens` branch by hand. The checks replace it on every push.
 
 ## How to run a session
 
@@ -199,26 +217,32 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 ## Things that will trip you up
 
 - **License:** the repository is GPL-3.0. A new dependency or data file needs a compatible license. Word-frequency data is CC BY-SA 4.0, so credit it in `data/ATTRIBUTION.md`.
-- **Test versions:** on December 31, 2026 the Cloudflare Vitest pool needed Vitest 4.1, while the newest Vitest was 5. Check peer versions before upgrading.
+- **Cloudflare Vite plugin:** stay on version 1. Version 2 came out on December 8, 2026. It ignores `wrangler.jsonc` and needs the new `cf` command, and the test plugin still reads `wrangler.jsonc`.
+- **Test plugin:** it is `@cloudflare/vitest-plugin`, the new name of `vitest-pool-workers`, and it works with Vitest 5. Tests in one file share storage.
 - **Node:** use 22.22 or newer, the lowest version React Router 8 accepts.
+- **Router import:** take `RouterProvider` from `react-router/dom`. The one from `react-router` ignores `flushSync`, which breaks the arrow keys in the calendar.
+- **Security policy:** `apps/web/public/_headers` allows only files from the site itself. Inline scripts and `data:` fonts are blocked, which is why the build inlines nothing.
+- **Focus after a click:** a clicked button keeps the focus, so the next Enter presses it again. On the game screen, buttons that stay on screen need `onPointerDown` with `preventDefault`.
+- **Query errors:** TanStack Query sets `isError` when a refresh fails although the data is still there. Use `cannotPlay` for the pack.
+- **Room connections:** a browser cannot read why a WebSocket was refused. To give a reason, accept it, send `end`, then close.
 - **Guest accounts:** Better Auth deletes the guest when it is linked to a real account. Move room history inside the link callback, before that happens.
 - **Previews:** Workers with Durable Objects do not get per-version addresses. Use Cloudflare Previews with the staging database.
 - **Cloudflare Access:** its Worker-level policies block WebSockets. Use a hostname-based one if staging needs protecting.
-- **Word filter:** the first dictionary filter wrongly dropped "breed" and "greed", and let through a first name and a slur. The lists need a human read.
-- **Openers:** common openers such as "salet" and "soare" are missing from the ENABLE list. Test the accepted list against popular openers.
+- **Word lists:** never edit `easy`, `normal`, `spicy` or `accepted` by hand. Change `blocked.txt` or `allow.txt`, run `data/scripts/build_words.py`, and read the difference.
+- **Openers:** common openers such as "salet" and "soare" are missing from the open lists. `openers.txt` adds them, and a test fails if one is refused.
 
-## Phase 0 checklist
+## Phase 1 checklist
 
-- [ ] Site name chosen by the owner
-- [ ] `.gitignore` with `private/`, `.dev.vars`, `.env*`, `node_modules/`, `dist/`, `.wrangler/`
-- [ ] pnpm workspace, strict TypeScript, Biome, Vitest, and the commands above
-- [ ] Checks running on every pull request
-- [ ] `core` tile marking with the documented test cases
-- [ ] Puzzle file compared in full across two lists, kept in `private/`
-- [ ] Room word lists filtered, read by a person, and credited
-- [ ] A room that two browsers can join and that survives a refresh
-- [ ] Sign-in, a 200-game import and room creation measured against 10 ms
+- [ ] First deploy to a `workers.dev` address (the owner's Cloudflare account, steps in `docs/build-reference.md`)
+- [ ] Offline: keep the app, the word list and the pack on the device
+- [ ] Admin page to add a new day, typed twice, then `REBUILD_PACK`
+- [ ] Calendar filters: unplayed, not solved
+- [ ] Statistics from the games on this device
+- [ ] Note after the game on the four days with two answers
+- [ ] About page with a contact address, and a way to report a problem
+- [ ] Settings: larger keyboard, high contrast
+- [ ] Error alerts, and an alert at 70% of a daily limit
 
 ## Open questions for the owner
 
-Site name. Where most players are, which sets the database location. Whether rooms should come before accounts. Whether search engines may index the site after launch.
+Site name (the working title is in `apps/web/src/site.ts` and `index.html`). Where most players are, which sets the database location. Whether rooms should come before accounts. Whether search engines may index the site after launch.
