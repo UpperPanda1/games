@@ -18,7 +18,11 @@
     "local:key": "test -f apps/api/.dev.vars || cp apps/api/.dev.vars.example apps/api/.dev.vars",
     "db:new": "pnpm --filter @games/api exec wrangler d1 migrations create DB",
     "db:migrate": "pnpm --filter @games/api exec wrangler d1 migrations apply DB --local",
-    "db:seed": "node data/scripts/seed.ts && pnpm --filter @games/api exec wrangler d1 execute DB --local --file ../../.wrangler/seed.sql"
+    "db:seed": "node data/scripts/seed.ts && pnpm --filter @games/api exec wrangler d1 execute DB --local --file ../../.wrangler/seed.sql",
+    "live:migrate": "pnpm --filter @games/api exec wrangler d1 migrations apply DB --remote",
+    "live:seed": "node data/scripts/seed.ts && pnpm --filter @games/api exec wrangler d1 execute DB --remote --file ../../.wrangler/seed.sql",
+    "live:backup": "pnpm --filter @games/api exec wrangler d1 export DB --remote --output ../../.wrangler/backup.sql",
+    "live:release": "pnpm check && pnpm test && pnpm build && pnpm --filter @games/web exec wrangler deploy"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

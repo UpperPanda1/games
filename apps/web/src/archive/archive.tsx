@@ -91,7 +91,7 @@ export function Archive() {
         <div>
           <h1>Archive</h1>
           <p className={styles.lead}>
-            Every daily puzzle since June 2021. {progress(finished.length, count)}
+            <span>Every daily puzzle since June 2021.</span> {progress(finished.length, count)}
           </p>
         </div>
         <Actions games={games} finished={finished} count={count} />

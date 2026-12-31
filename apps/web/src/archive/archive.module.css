@@ -210,6 +210,9 @@ a.won:hover {
     flex-direction: column;
     gap: var(--space-8);
   }
+  .lead span {
+    display: none;
+  }
   .tools {
     display: contents;
   }

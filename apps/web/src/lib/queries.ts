@@ -73,7 +73,10 @@ export function usePack(): PackState {
 /** Null means that the owner switched the puzzles off. As an answer, not an error, it lasts. */
 async function fetchPack(): Promise<Pack | null> {
   try {
-    const body = await (await request(`/api/packs/${PAST}`)).text()
+    // Always asks the server, which mostly answers "nothing new". A copy from the browser's own
+    // cache could be older than the off switch.
+    const response = await request(`/api/packs/${PAST}`, { cache: 'no-cache' })
+    const body = await response.text()
     const pack = decodePack(body)
     if (pack.count === 0) throw new Error('There are no puzzles yet')
     savePack(body)

@@ -108,6 +108,11 @@
   color: var(--muted);
 }
 
+/* The message about copying takes no room until there is one. */
+.result p:empty {
+  margin-top: calc(-1 * var(--space-16));
+}
+
 .report {
   display: inline-flex;
   align-items: center;
