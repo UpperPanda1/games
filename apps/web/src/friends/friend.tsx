@@ -102,7 +102,7 @@ function Duel({ comparison: { shared, friend } }: { comparison: Comparison }) {
       </p>
       <dl className={styles.duel}>
         <div data-side="you">
-          <dt>You better</dt>
+          <dt>You did better</dt>
           <dd>{better}</dd>
         </div>
         <div>
@@ -110,7 +110,7 @@ function Duel({ comparison: { shared, friend } }: { comparison: Comparison }) {
           <dd>{same}</dd>
         </div>
         <div data-side="friend">
-          <dt>{friend.name} better</dt>
+          <dt>They did better</dt>
           <dd>{worse}</dd>
         </div>
       </dl>

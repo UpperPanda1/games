@@ -241,7 +241,7 @@ describe('one friend', () => {
     open('/friends/Ben_1')
     expect(await screen.findByRole('heading', { name: 'You against Ben' })).toBeTruthy()
     const text = (term: string) => screen.getByText(term).nextSibling?.textContent
-    expect(['You better', 'The same', 'Ben better'].map(text)).toEqual(['2', '1', '1'])
+    expect(['You did better', 'The same', 'They did better'].map(text)).toEqual(['2', '1', '1'])
     expect(screen.getByText('Solved in 4: you 1, Ben 2')).toBeTruthy()
     expect(screen.getByText('Not solved: you 1, Ben 0')).toBeTruthy()
     expect(screen.getByText('You X, Ben 3')).toBeTruthy()
