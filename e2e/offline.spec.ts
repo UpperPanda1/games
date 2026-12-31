@@ -62,7 +62,8 @@ test('a new version waits until the player reloads', async ({ page }, info) => {
     response.end(body)
   }).listen(0)
   await new Promise((done) => server.once('listening', done))
-  const shown = () => page.evaluate(() => document.body.dataset.version)
+  const showsVersion = (n: string) =>
+    expect(page.locator('body')).toHaveAttribute('data-version', n)
 
   try {
     await page.goto(`http://localhost:${(server.address() as AddressInfo).port}/`)
@@ -73,11 +74,11 @@ test('a new version waits until the player reloads', async ({ page }, info) => {
     version = 2
     await page.reload()
     await expect(page.getByText('A new version is ready')).toBeVisible()
-    expect(await shown()).toBe('1')
+    await showsVersion('1')
     await expect(page.getByRole('heading', { name: 'The puzzles did not load' })).toBeVisible()
     await checkScreen(page, info, 'new-version')
     await page.getByRole('button', { name: 'Reload' }).click()
-    await expect.poll(shown).toBe('2')
+    await showsVersion('2')
     await expect(page.getByText('A new version is ready')).toHaveCount(0)
   } finally {
     server.close()
