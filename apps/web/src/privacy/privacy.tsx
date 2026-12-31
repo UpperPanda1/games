@@ -22,16 +22,19 @@ export function Privacy() {
       <section>
         <h2>With an account</h2>
         <ul>
-          <li>Your email address, to sign you in</li>
-          <li>Your name, if you enter one or your Google account has one</li>
+          <li>Your username, and the name you show in rooms</li>
+          <li>
+            A scrambled form of your password. The password itself never leaves your device, and
+            nobody can read it here
+          </li>
           <li>
             Your games: the puzzle, your guesses, whether hard mode was on, and when you finished
           </li>
           <li>A cookie that keeps you signed in for up to 90 days after your last visit</li>
         </ul>
         <p>
-          If you sign in with Google, the site learns your address and name, and nothing else. It
-          keeps no access to your Google account.
+          The site does not ask for your email address. That also means that nobody can reset a
+          forgotten password.
         </p>
       </section>
       <section>
@@ -44,10 +47,9 @@ export function Privacy() {
       <section>
         <h2>Against abuse</h2>
         <p>
-          Your network address is used to stop floods of requests. For sign-in codes, a scrambled
-          form of it and of your email address is counted for up to three days. An address that asks
-          for a code but never uses it is erased within two days. Forms may be checked by Cloudflare
-          Turnstile, which tells people from robots.
+          Your network address is used to stop floods of requests. When someone signs in or makes an
+          account, a scrambled form of it and of the username is counted for up to three days. Forms
+          may be checked by Cloudflare Turnstile, which tells people from robots.
         </p>
       </section>
       <section>
@@ -59,11 +61,7 @@ export function Privacy() {
       </section>
       <section>
         <h2>Who handles the data</h2>
-        <ul>
-          <li>Cloudflare runs the site and its database</li>
-          <li>Resend delivers the emails with sign-in codes</li>
-          <li>Google, only if you choose to sign in with it</li>
-        </ul>
+        <p>Cloudflare runs the site and its database. Nobody else gets any of it.</p>
       </section>
       <section>
         <h2>Your choices</h2>

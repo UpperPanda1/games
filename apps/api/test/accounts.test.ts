@@ -3,46 +3,30 @@ import { env, exports } from 'cloudflare:workers'
 import type { Me } from '@games/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import worker, { app } from '../src/index.ts'
-import { Browser, mails, stubServices, visitors } from './browser.ts'
+import { Browser, keyOf, stubServices, visitors } from './browser.ts'
 
 beforeEach(() => stubServices())
 afterEach(async () => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
-  await env.DB.batch(
-    ['user', 'verification', 'counts'].map((table) => env.DB.prepare(`DELETE FROM ${table}`)),
-  )
+  await env.DB.batch(['user', 'counts'].map((table) => env.DB.prepare(`DELETE FROM ${table}`)))
 })
 
 const count = (table: string) =>
   env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<number>('n')
 
-describe('signing in with an emailed code', () => {
-  it('makes an account the first time and finds it again the next', async () => {
+describe('signing up', () => {
+  it('makes an account and signs in at once', async () => {
     const phone = new Browser()
-    expect((await phone.post('/sign-in/code', { email: ' Ana@Example.test ' })).status).toBe(200)
-    expect(mails.at(-1)).toMatchObject({
-      to: ['ana@example.test'],
-      from: 'Codes <codes@games.test>',
-    })
-    const answer = await phone.post('/sign-in/email', {
-      email: 'ana@example.test',
-      code: phone.code(),
-    })
-    expect(answer.status).toBe(200)
+    const answer = await phone.signUp(' Ana_B ')
+    expect(answer.status).toBe(201)
     const { account } = await answer.json<Me>()
-    expect(account).toEqual({ id: expect.any(String), name: '', email: 'ana@example.test' })
+    expect(account).toEqual({ id: expect.any(String), username: 'ana_b', name: 'Ana_B' })
     expect((await phone.me()).account).toEqual(account)
-
-    const laptop = new Browser()
-    await laptop.signIn('ANA@example.test')
-    expect((await laptop.me()).account).toEqual(account)
-    expect(await count('user')).toBe(1)
   })
 
   it('sets a cookie that scripts and other sites cannot use', async () => {
-    const browser = new Browser()
-    const response = await browser.signIn('ana@example.test')
+    const response = await new Browser().signUp('ana')
     const cookie = response.headers.getSetCookie().find((line) => line.includes('session_token'))
     expect(cookie).toMatch(/^__Secure-/)
     for (const part of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/']) {
@@ -50,154 +34,192 @@ describe('signing in with an emailed code', () => {
     }
   })
 
-  it('refuses a wrong code, and any code after five tries', async () => {
-    const browser = new Browser()
-    await browser.post('/sign-in/code', { email: 'ana@example.test' })
-    const right = browser.code()
-    const wrong = right === '111111' ? '222222' : '111111'
-    for (let i = 0; i < 5; i++) {
-      const response = await browser.post('/sign-in/email', {
-        email: 'ana@example.test',
-        code: wrong,
-      })
-      expect([response.status, await browser.errorOf(response)]).toEqual([400, 'wrong_code'])
-    }
-    const late = await browser.post('/sign-in/email', { email: 'ana@example.test', code: right })
-    expect([late.status, await browser.errorOf(late)]).toEqual([400, 'code_used_up'])
-    expect((await browser.me()).account).toBeNull()
+  it('gives each username out once, in any case, and changes nothing for its owner', async () => {
+    const ana = new Browser()
+    await ana.signUp('ana', 'the first password')
+    const second = new Browser()
+    const response = await second.signUp('ANA', 'another password')
+    expect([response.status, await second.errorOf(response)]).toEqual([409, 'taken'])
+    expect((await second.me()).account).toBeNull()
+    expect((await second.signIn('ana', 'another password')).status).toBe(401)
+    expect((await new Browser().signIn('ana', 'the first password')).status).toBe(200)
+    expect([await count('user'), await count('account')]).toEqual([1, 1])
   })
 
-  it('refuses a code that is too old, or was used before', async () => {
-    const browser = new Browser()
-    await browser.signIn('ana@example.test')
-    const code = browser.code()
-    const again = await new Browser().post('/sign-in/email', { email: 'ana@example.test', code })
-    expect(again.status).toBe(400)
-
-    await browser.post('/sign-in/code', { email: 'ben@example.test' })
-    vi.useFakeTimers({ now: Date.now() + 11 * 60_000, toFake: ['Date'] })
-    const old = await browser.post('/sign-in/email', {
-      email: 'ben@example.test',
-      code: browser.code(),
-    })
-    expect(await browser.errorOf(old)).toBe('code_used_up')
+  it('gives a username to one of two people who ask at the same moment', async () => {
+    const people = [new Browser(), new Browser(), new Browser()]
+    const statuses = await Promise.all(
+      people.map(async (who, i) => (await who.signUp('ana', `password ${i}`)).status),
+    )
+    expect(statuses.toSorted()).toEqual([201, 409, 409])
+    expect([await count('user'), await count('account')]).toEqual([1, 1])
   })
 
-  it('stores neither the code nor the address in readable form with its limits', async () => {
-    const browser = new Browser()
-    await browser.post('/sign-in/code', { email: 'ana@example.test' })
-    const rows = await env.DB.prepare('SELECT * FROM verification').all()
-    expect(JSON.stringify(rows.results)).not.toContain(browser.code())
-    const counts = await env.DB.prepare('SELECT * FROM counts').all()
-    expect(JSON.stringify(counts.results)).not.toMatch(/ana|10\.0/)
-  })
-
-  it('sends three codes an hour to one mailbox, and says so', async () => {
-    const browser = new Browser()
-    const ask = async (email: string) => (await browser.post('/sign-in/code', { email })).status
-    const statuses: number[] = []
-    for (let i = 0; i < 4; i++) statuses.push(await ask('ana@example.test'))
-    expect(statuses).toEqual([200, 200, 200, 429])
-    expect(await ask('ben@example.test')).toBe(200)
-  })
-
-  it('does not let a stranger lock someone out', async () => {
-    const stranger = new Browser()
-    for (let i = 0; i < 9; i++) await stranger.post('/sign-in/code', { email: 'ana@example.test' })
-    expect((await new Browser().signIn('ana@example.test')).status).toBe(200)
-  })
-
-  it('writes nothing for a request that is over the limit', async () => {
-    const stranger = new Browser()
-    const ask = (i: number) => stranger.post('/sign-in/code', { email: `p${i}@example.test` })
-    for (let i = 0; i < 9; i++) expect((await ask(i)).status).toBe(200)
-    await env.DB.prepare("UPDATE counts SET n = 15 WHERE what LIKE 'place %'").run()
-    const before = await count('counts')
-    expect((await ask(20)).status).toBe(429)
-    expect(await count('counts')).toBe(before)
-  })
-
-  it('counts all addresses of one IPv6 connection as one', async () => {
-    const statuses = new Set<number>()
-    for (const end of ['1', 'a:b:c:d', '0:0:0:7', 'ffff:1:2:3']) {
-      const from = { 'cf-connecting-ip': end === '1' ? '2001:db8:1::1' : `2001:db8:1:0:${end}` }
-      const body = { email: 'ana@example.test' }
-      statuses.add((await new Browser().send('POST', '/sign-in/code', body, from)).status)
-    }
-    expect([...statuses]).toEqual([200, 429])
-  })
-
-  it('stops at the daily number of messages for the whole site', async () => {
-    await env.DB.prepare("INSERT INTO counts VALUES ('codes', ?, 90)")
-      .bind(Math.floor(Date.now() / 86_400_000) * 24)
-      .run()
-    const response = await new Browser().post('/sign-in/code', { email: 'ana@example.test' })
-    expect(response.status).toBe(503)
-    expect(mails).toHaveLength(0)
-  })
-
-  it.each(['', 'ana', 'ana@', '@example.test', `${'a'.repeat(250)}@example.test`])(
-    'refuses the address %j',
-    async (email) => {
-      expect((await new Browser().post('/sign-in/code', { email })).status).toBe(400)
-      expect(mails).toHaveLength(0)
-    },
-  )
-
-  it('says so when the mail service is down', async () => {
-    stubServices({ mailStatus: 500 })
-    const response = await new Browser().post('/sign-in/code', { email: 'ana@example.test' })
-    expect(response.status).toBe(502)
-  })
-})
-
-describe('signing in with Google', () => {
-  it('leads to Google and back, and keeps no Google token', async () => {
-    const browser = new Browser()
-    await browser.signInWithGoogle({
-      sub: '1',
-      email: 'ana@example.test',
-      name: 'Ana\u202e  Lovelace the First of Many',
-    })
-    expect((await browser.me()).account).toMatchObject({
-      name: 'Ana Lovelace the Fir',
-      email: 'ana@example.test',
-    })
-    const account = await env.DB.prepare('SELECT * FROM account').first()
-    expect(account).toMatchObject({ accessToken: null, refreshToken: null, idToken: null })
-    expect(await env.DB.prepare('SELECT image FROM user').first('image')).toBeNull()
+  it('stores neither what the browser sent nor who asked in readable form', async () => {
+    await new Browser().signUp('ana', 'a password to look for')
+    const tables = await env.DB.batch(
+      ['user', 'account', 'session', 'counts'].map((t) => env.DB.prepare(`SELECT * FROM ${t}`)),
+    )
+    const all = JSON.stringify(tables.map(({ results }) => results))
+    expect(all).not.toContain(keyOf('a password to look for'))
+    expect(JSON.stringify(tables.at(-1)?.results)).not.toMatch(/ana|10\.0/)
     expect(await env.DB.prepare('SELECT ipAddress, userAgent FROM session').first()).toEqual({
       ipAddress: null,
       userAgent: null,
     })
   })
 
-  it('finds the account that an emailed code made', async () => {
-    const byMail = new Browser()
-    await byMail.signIn('ana@example.test')
-    const byGoogle = new Browser()
-    await byGoogle.signInWithGoogle({ sub: '1', email: 'ana@example.test', name: 'Ana' })
-    expect((await byGoogle.me()).account?.id).toBe((await byMail.me()).account?.id)
+  it('stores the same password differently for two people', async () => {
+    await new Browser().signUp('ana', 'one password')
+    await new Browser().signUp('ben', 'one password')
+    const { results } = await env.DB.prepare('SELECT DISTINCT password FROM account').all()
+    expect(results).toHaveLength(2)
   })
 
-  it('does not join an account when Google has not checked the address', async () => {
-    await new Browser().signIn('ana@example.test')
-    const thief = new Browser()
-    const back = await thief.signInWithGoogle({
-      sub: '2',
-      email: 'ana@example.test',
-      name: 'Eve',
-      email_verified: false,
-    })
-    expect(back.headers.get('location')).toMatch(/\/account\?error=/)
-    expect((await thief.me()).account).toBeNull()
+  it.each(['', 'an', 'ana b', 'ana@example.test', 'a'.repeat(21), 'аna'])(
+    'refuses the username %j',
+    async (username) => {
+      const response = await new Browser().signUp(username, 'long enough')
+      expect(response.status).toBe(400)
+      expect(await count('user')).toBe(0)
+    },
+  )
+
+  it.each(['', 'short', 'x'.repeat(42), 'x'.repeat(44), `${'x'.repeat(42)}!`, 7, null])(
+    'refuses %j, which no page of this site would send as a password',
+    async (key) => {
+      const response = await new Browser().post('/sign-up', { username: 'ana', key })
+      expect(response.status).toBe(400)
+      expect(await count('user')).toBe(0)
+    },
+  )
+
+  it('stops after many accounts from one place, and writes nothing after that', async () => {
+    const browser = new Browser()
+    expect((await browser.signUp('ana')).status).toBe(201)
+    await env.DB.prepare("UPDATE counts SET n = 20 WHERE what LIKE 'new %'").run()
+    const before = await count('counts')
+    const response = await browser.signUp('ben')
+    expect([response.status, await browser.errorOf(response)]).toEqual([429, 'slow_down'])
+    expect([await count('counts'), await count('user')]).toEqual([before, 1])
+    expect((await new Browser().signUp('ben')).status).toBe(201)
   })
 
-  it('ignores a way back that this browser did not start', async () => {
-    const response = await new Browser().get('/auth/callback/google?code=x&state=y')
-    expect(response.status).toBe(302)
-    expect(response.headers.get('location')).toMatch(/\/account\?error=/)
+  it('stops at the daily number of new accounts for the whole site', async () => {
+    await env.DB.prepare("INSERT INTO counts VALUES ('accounts', ?, 1000)")
+      .bind(Math.floor(Date.now() / 86_400_000) * 24)
+      .run()
+    expect((await new Browser().signUp('ana')).status).toBe(503)
     expect(await count('user')).toBe(0)
+  })
+})
+
+describe('signing in', () => {
+  it('finds the account on another device, in any case', async () => {
+    const phone = new Browser()
+    await phone.signUp('ana')
+    const laptop = new Browser()
+    expect((await laptop.signIn(' ANA ', 'ana password')).status).toBe(200)
+    expect((await laptop.me()).account).toEqual((await phone.me()).account)
+  })
+
+  it('says the same for a wrong password and for a name that nobody has', async () => {
+    await new Browser().signUp('ana')
+    const answers: unknown[] = []
+    for (const name of ['ana', 'nobody']) {
+      const browser = new Browser()
+      const response = await browser.signIn(name, 'a guess')
+      answers.push([response.status, await response.json(), response.headers.getSetCookie()])
+      expect((await browser.me()).account).toBeNull()
+    }
+    expect(answers[0]).toEqual(answers[1])
+    expect(answers[0]).toEqual([
+      401,
+      { error: { code: 'wrong_password', message: 'The username or the password is wrong' } },
+      [],
+    ])
+  })
+
+  it('does not take what is stored in place of the password', async () => {
+    await new Browser().signUp('ana')
+    const stored = await env.DB.prepare('SELECT password FROM account').first<string>('password')
+    for (const part of (stored ?? '').split('$')) {
+      const key = part.padEnd(43, '=').slice(0, 43)
+      expect((await new Browser().post('/sign-in', { username: 'ana', key })).status).not.toBe(200)
+    }
+  })
+
+  it('stops after ten tries for one name, but only where they come from', async () => {
+    await new Browser().signUp('ana')
+    // A computer with ten tries behind it. The faster limit by the minute would come first.
+    const thief = new Browser()
+    expect((await thief.signIn('ana', 'a guess')).status).toBe(401)
+    await env.DB.prepare("UPDATE counts SET n = 10 WHERE what LIKE 'try %'").run()
+    const response = await thief.signIn('ana')
+    expect([response.status, await thief.errorOf(response)]).toEqual([429, 'slow_down'])
+    expect((await thief.me()).account).toBeNull()
+    expect((await new Browser().signIn('ana')).status).toBe(200)
+  })
+
+  it('stops tries for one name that come from many places', async () => {
+    await new Browser().signUp('ana')
+    await new Browser().signIn('ana', 'a guess')
+    await env.DB.prepare("UPDATE counts SET n = 100 WHERE what LIKE 'name %'").run()
+    expect((await new Browser().signIn('ana')).status).toBe(429)
+  })
+
+  it('slows down one place that tries many names', async () => {
+    const thief = new Browser()
+    const statuses: number[] = []
+    for (let i = 0; i < 12; i++) statuses.push((await thief.signIn(`name${i}`, 'x')).status)
+    expect(statuses.slice(0, 10)).toEqual(Array(10).fill(401))
+    expect(statuses.at(-1)).toBe(429)
+  })
+
+  it('counts all addresses of one IPv6 connection as one', async () => {
+    await new Browser().signUp('ana')
+    const from = (end: string) =>
+      new Browser().send(
+        'POST',
+        '/sign-in',
+        { username: 'ana', key: keyOf('a guess') },
+        { 'cf-connecting-ip': `2001:db8:1:0:${end}` },
+      )
+    await from('0:0:0:1')
+    await env.DB.prepare("UPDATE counts SET n = 10 WHERE what LIKE 'try %'").run()
+    expect((await from('a:b:c:d')).status).toBe(429)
+  })
+})
+
+describe('changing the password', () => {
+  const change = (browser: Browser, current: string, next: string) =>
+    browser.post('/me/password', { current: keyOf(current), next: keyOf(next) })
+
+  it('needs the current one, and signs out every other device', async () => {
+    const [phone, laptop] = [new Browser(), new Browser()]
+    await phone.signUp('ana', 'the old one')
+    await laptop.signIn('ana', 'the old one')
+    const wrong = await change(phone, 'a guess', 'the new one')
+    expect([wrong.status, await phone.errorOf(wrong)]).toEqual([400, 'wrong_password'])
+    expect((await laptop.me()).account).not.toBeNull()
+
+    expect((await change(phone, 'the old one', 'the new one')).status).toBe(200)
+    expect((await phone.me()).account?.username).toBe('ana')
+    expect((await laptop.me()).account).toBeNull()
+    expect((await laptop.signIn('ana', 'the old one')).status).toBe(401)
+    expect((await laptop.signIn('ana', 'the new one')).status).toBe(200)
+  })
+
+  it('counts wrong tries like a sign-in, so a borrowed phone gives no way to guess', async () => {
+    const phone = new Browser()
+    await phone.signUp('ana', 'the old one')
+    await change(phone, 'a guess', 'the new one')
+    await env.DB.prepare("UPDATE counts SET n = 10 WHERE what LIKE 'try %'").run()
+    expect((await change(phone, 'the old one', 'the new one')).status).toBe(429)
+  })
+
+  it('is only for someone who is signed in', async () => {
+    expect((await change(new Browser(), 'a', 'b')).status).toBe(401)
   })
 })
 
@@ -205,25 +227,27 @@ describe('what is closed', () => {
   it.each([
     ['GET', '/auth/get-session'],
     ['POST', '/auth/update-user'],
-    ['POST', '/auth/sign-in/email-otp'],
-    ['POST', '/auth/email-otp/send-verification-otp'],
+    ['POST', '/auth/sign-in/email'],
     ['POST', '/auth/sign-up/email'],
-    ['POST', '/auth/callback/google'],
-    ['GET', '/auth/callback/github'],
+    ['POST', '/auth/change-password'],
+    ['POST', '/auth/request-password-reset'],
+    ['GET', '/auth/callback/google'],
+    ['POST', '/sign-in/code'],
+    ['POST', '/sign-in/google'],
   ])('%s %s', async (method, path) => {
     expect((await new Browser().send(method, path)).status).toBe(404)
   })
 
   it.each([
-    ['POST', '/sign-in/code'],
-    ['POST', '/sign-in/email'],
-    ['POST', '/sign-in/google'],
+    ['POST', '/sign-up'],
+    ['POST', '/sign-in'],
+    ['POST', '/me/password'],
     ['POST', '/sign-out'],
     ['PATCH', '/me'],
     ['DELETE', '/me'],
   ])('%s %s from another site', async (method, path) => {
     const browser = new Browser()
-    await browser.signIn('ana@example.test')
+    await browser.signUp('ana')
     const response = await browser.send(method, path, {}, { origin: 'https://evil.test' })
     expect(response.status).toBe(403)
     expect((await browser.me()).account).not.toBeNull()
@@ -235,19 +259,22 @@ describe('what is closed', () => {
       app.fetch(new Request(`https://games.test/api${path}`, init), without)
     expect(await (await call('/me')).json()).toEqual({
       account: null,
-      ways: { google: false, email: false },
+      open: false,
       human: null,
     })
     const headers = { origin: 'https://games.test', 'content-type': 'application/json' }
-    const body = '{"email":"ana@example.test"}'
-    expect((await call('/sign-in/code', { method: 'POST', headers, body })).status).toBe(404)
+    const body = JSON.stringify({ username: 'ana', key: keyOf('a password') })
+    for (const path of ['/sign-up', '/sign-in', '/sign-out']) {
+      expect((await call(path, { method: 'POST', headers, body })).status).toBe(404)
+    }
+    expect(await count('user')).toBe(0)
   })
 })
 
 describe('an account', () => {
   it('has a name that can change, without invisible letters', async () => {
     const browser = new Browser()
-    await browser.signIn('ana@example.test')
+    await browser.signUp('ana')
     const response = await browser.send('PATCH', '/me', { name: '  Ana \u200b B ' })
     expect((await response.json<Me>()).account?.name).toBe('Ana B')
     expect((await browser.me()).account?.name).toBe('Ana B')
@@ -259,7 +286,7 @@ describe('an account', () => {
 
   it('is closed to a browser after signing out', async () => {
     const browser = new Browser()
-    await browser.signIn('ana@example.test')
+    await browser.signUp('ana')
     const cookies = new Map(browser.cookies)
     await browser.post('/sign-out', {})
     expect((await browser.me()).account).toBeNull()
@@ -271,9 +298,9 @@ describe('an account', () => {
 
   it('can be signed out on every device at once', async () => {
     const [phone, laptop, other] = [new Browser(), new Browser(), new Browser()]
-    await phone.signIn('ana@example.test')
-    await laptop.signIn('ana@example.test')
-    await other.signIn('ben@example.test')
+    await phone.signUp('ana')
+    await laptop.signIn('ana')
+    await other.signUp('ben')
     await phone.post('/sign-out', { everywhere: true })
     expect((await phone.me()).account).toBeNull()
     expect((await laptop.me()).account).toBeNull()
@@ -282,8 +309,8 @@ describe('an account', () => {
 
   it('does not claim to have signed out everywhere when it could not', async () => {
     const [phone, laptop] = [new Browser(), new Browser()]
-    await phone.signIn('ana@example.test')
-    await laptop.signIn('ana@example.test')
+    await phone.signUp('ana')
+    await laptop.signIn('ana')
     phone.cookies.clear()
     expect((await phone.post('/sign-out', { everywhere: true })).status).toBe(401)
     expect((await laptop.me()).account).not.toBeNull()
@@ -301,34 +328,37 @@ describe('an account', () => {
 
   it('cannot be reached with a changed cookie', async () => {
     const browser = new Browser()
-    await browser.signIn('ana@example.test')
+    await browser.signUp('ana')
     for (const [name, value] of browser.cookies) browser.cookies.set(name, `x${value}`)
     expect((await browser.me()).account).toBeNull()
   })
 
   it('goes with everything that belongs to it, and leaves others alone', async () => {
     const [ana, ben] = [new Browser(), new Browser()]
-    await ana.signIn('ana@example.test')
-    await ben.signIn('ben@example.test')
+    await ana.signUp('ana')
+    await ben.signUp('ben')
     await ana.sync(0, '1 0 0 crane')
     await ben.sync(0, '1 0 0 crane')
-    await new Browser().post('/sign-in/code', { email: 'ana@example.test' })
     expect((await ana.send('DELETE', '/me')).status).toBe(200)
 
     for (const table of ['user', 'session', 'results']) expect(await count(table)).toBe(1)
     const left = await env.DB.batch(
-      ['user', 'session', 'account', 'verification', 'results', 'counts'].map((table) =>
+      ['user', 'session', 'account', 'results', 'counts'].map((table) =>
         env.DB.prepare(`SELECT * FROM ${table}`),
       ),
     )
-    expect(JSON.stringify(left)).not.toContain('ana@example.test')
+    expect(JSON.stringify(left)).not.toMatch(/\bana\b/)
     expect((await ana.me()).account).toBeNull()
     expect((await ben.me()).account).not.toBeNull()
+    // The name is free again, and nothing of the old account comes with it.
+    const next = new Browser()
+    expect((await next.signUp('ana', 'someone else')).status).toBe(201)
+    expect(await (await next.sync(0, '')).json()).toMatchObject({ games: '' })
   })
 
   it('needs a sign-in from the last day before it is deleted', async () => {
     const browser = new Browser()
-    await browser.signIn('ana@example.test')
+    await browser.signUp('ana')
     vi.useFakeTimers({ now: Date.now() + 25 * 3_600_000, toFake: ['Date'] })
     const response = await browser.send('DELETE', '/me')
     expect([response.status, await browser.errorOf(response)]).toEqual([403, 'sign_in_again'])
@@ -337,7 +367,7 @@ describe('an account', () => {
 
   it('stays signed in for months when it is used', async () => {
     const browser = new Browser()
-    await browser.signIn('ana@example.test')
+    await browser.signUp('ana')
     const start = Date.now()
     for (const day of [60, 120, 180]) {
       vi.useFakeTimers({ now: start + day * 86_400_000, toFake: ['Date'] })
@@ -350,12 +380,12 @@ describe('an account', () => {
 
   it('can be downloaded, by its owner only', async () => {
     const browser = new Browser()
-    await browser.signIn('ana@example.test')
+    await browser.signUp('ana')
     await browser.sync(0, '1 1 1625300000000 crane,mango')
     const response = await browser.get('/me/export')
     expect(response.headers.get('content-disposition')).toContain('attachment')
     expect(await response.json()).toMatchObject({
-      account: { email: 'ana@example.test' },
+      account: { username: 'ana' },
       games: [{ pack: 'past', no: 1, status: 'won', guesses: 'crane,mango', hard: 1 }],
     })
     expect((await new Browser().get('/me/export')).status).toBe(401)
@@ -364,9 +394,9 @@ describe('an account', () => {
 
 describe('the check for robots', () => {
   const human = { ...env, TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET: 'secret' }
-  const ask = (body: unknown) =>
+  const ask = (path: string, body: unknown) =>
     app.fetch(
-      new Request('https://games.test/api/sign-in/code', {
+      new Request(`https://games.test/api${path}`, {
         method: 'POST',
         headers: {
           origin: 'https://games.test',
@@ -378,38 +408,32 @@ describe('the check for robots', () => {
       human,
     )
 
-  it('is needed before any email goes out', async () => {
-    const { MAIL_URL: _, ...live } = env
-    const me = async (bindings: typeof live) =>
-      (await app.fetch(new Request('https://games.test/api/me'), bindings)).json<Me>()
-    expect((await me(live)).ways.email).toBe(false)
-    const keys = { TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET: 'secret' }
-    expect(await me({ ...live, ...keys })).toMatchObject({ ways: { email: true }, human: 'site' })
-  })
-
-  it('guards codes once its keys are set', async () => {
-    expect((await ask({ email: 'ana@example.test' })).status).toBe(403)
-    expect((await ask({ email: 'ana@example.test', human: 'robot' })).status).toBe(403)
-    expect((await ask({ email: 'ana@example.test', human: 'person' })).status).toBe(200)
+  it('guards new accounts once its keys are set, but not signing in', async () => {
+    const ana = { username: 'ana', key: keyOf('a password') }
+    expect((await ask('/sign-up', ana)).status).toBe(403)
+    expect((await ask('/sign-up', { ...ana, human: 'robot' })).status).toBe(403)
+    expect(await count('user')).toBe(0)
+    expect((await ask('/sign-up', { ...ana, human: 'person' })).status).toBe(201)
     // The whole address, not the part that the limits count.
     expect(visitors.at(-1)).toBe('2001:db8::1')
-    expect(mails).toHaveLength(1)
+    expect((await ask('/sign-in', ana)).status).toBe(200)
   })
 })
 
 describe('the nightly clean-up', () => {
   it('removes what has expired and keeps the rest', async () => {
     const browser = new Browser()
-    await browser.signIn('ana@example.test')
-    await browser.post('/sign-in/code', { email: 'ben@example.test' })
+    await browser.signUp('ana')
     const run = () => worker.scheduled(createScheduledController(), env)
     await run()
     expect(await count('session')).toBe(1)
-    expect(await count('verification')).toBe(1)
+    expect(await count('counts')).toBeGreaterThan(0)
     vi.useFakeTimers({ now: Date.now() + 3 * 86_400_000, toFake: ['Date'] })
     await run()
     expect(await count('session')).toBe(1)
-    expect(await count('verification')).toBe(0)
     expect(await count('counts')).toBe(0)
+    vi.useFakeTimers({ now: Date.now() + 91 * 86_400_000, toFake: ['Date'] })
+    await run()
+    expect([await count('session'), await count('user')]).toEqual([0, 1])
   })
 })

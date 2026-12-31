@@ -8,7 +8,7 @@
     "node": ">=22.22"
   },
   "scripts": {
-    "dev": "pnpm local:key && pnpm db:migrate && pnpm db:seed && (node scripts/mailbox.ts & pnpm --filter @games/web dev)",
+    "dev": "pnpm local:key && pnpm db:migrate && pnpm db:seed && pnpm --filter @games/web dev",
     "build": "pnpm --filter @games/web build",
     "check": "biome check --error-on-warnings . && tsc -b",
     "fix": "biome check --write .",

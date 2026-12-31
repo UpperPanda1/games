@@ -1,23 +1,25 @@
-import { type Account, LONGEST_NAME, type Me } from '@games/core'
+import { type Account, LONGEST_NAME, type Me, passwordProblem } from '@games/core'
 import { useMutation } from '@tanstack/react-query'
 import { type FormEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { Problem } from '../app/problem.tsx'
 import { useAccount } from '../lib/account.ts'
 import { addGuestGames, guestGames, useGames } from '../lib/games.ts'
 import { useForget, useMe, useRemember } from '../lib/me.ts'
+import { keyFrom } from '../lib/password.ts'
 import { request } from '../lib/queries.ts'
 import { syncGames } from '../lib/sync.ts'
 import controls from '../ui/controls.module.css'
 import styles from './account.module.css'
-import { ErrorText, SignIn } from './sign-in.tsx'
+import { PasswordFields, sameTwice } from './password-fields.tsx'
+import { ErrorText, post, SignIn } from './sign-in.tsx'
 
 const games = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'game' : 'games'}`
 
 export function AccountPage() {
   const me = useMe()
   const account = useAccount()
-  const [params] = useSearchParams()
+  const [creating, setCreating] = useState(false)
   const shown = useRef(0)
   const signedIn = account !== null && !account.ended
 
@@ -31,20 +33,23 @@ export function AccountPage() {
     )
   }
   if (!me.data) return <main className={styles.page} aria-busy="true" />
+  const title = creating ? 'Create account' : 'Sign in'
   return (
     <main className={styles.page}>
-      <title>Sign in</title>
+      <title>{title}</title>
       <div>
-        <Heading shown={shown}>Sign in</Heading>
+        <Heading key={title} shown={shown}>
+          {title}
+        </Heading>
         <p>Have your games on every device you use. Playing works without an account too.</p>
       </div>
-      {params.has('error') && (
-        <p className={styles.error} role="alert">
-          Signing in with Google did not work. Try again, or use a code by email.
-        </p>
-      )}
-      {account && <Ended email={account.email} />}
-      <SignIn me={me.data} email={account?.email ?? ''} />
+      {account && <Ended username={account.username} />}
+      <SignIn
+        me={me.data}
+        creating={creating}
+        onSwitch={() => setCreating(!creating)}
+        known={account?.username ?? ''}
+      />
     </main>
   )
 }
@@ -70,14 +75,14 @@ function Heading({ children, shown }: HeadingProps) {
 }
 
 /** Stands above the sign-in when the session is over, for whatever reason. */
-function Ended({ email }: { email: string }) {
+function Ended({ username }: { username: string }) {
   const forget = useForget()
   const unsaved = [...useGames().values()].filter(({ sent }) => !sent).length
   return (
     <div className={styles.notice}>
       <p>
-        You were signed out as {email}. The games are still in this browser. Sign in again to save
-        new ones.
+        You were signed out as {username}. The games are still in this browser. Sign in again to
+        save new ones.
       </p>
       {unsaved > 0 && (
         <p>
@@ -106,11 +111,12 @@ function Signed({ account, shown }: { account: Account; shown: RefObject<number>
       <title>Account</title>
       <div>
         <Heading shown={shown}>Account</Heading>
-        <p className={styles.muted}>{account.email}</p>
+        <p className={styles.muted}>Signed in as {account.username}</p>
         <Saved />
       </div>
       <GuestGames added={added} onAdded={setAdded} />
       <Name key={account.name} account={account} />
+      <ChangePassword username={account.username} />
       <SignOut />
       <section>
         <h2>Your data</h2>
@@ -247,6 +253,67 @@ function Name({ account }: { account: Account }) {
       <p className={styles.muted}>Filled in for you when you join a room.</p>
       <ErrorText error={save.error} />
     </form>
+  )
+}
+
+function ChangePassword({ username }: { username: string }) {
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [again, setAgain] = useState('')
+  const remember = useRemember()
+  const change = useMutation({
+    mutationFn: async () => {
+      const problem = passwordProblem(next, username) ?? sameTwice(next, again)
+      if (problem) throw new Error(problem)
+      const [from, to] = await Promise.all([keyFrom(current, username), keyFrom(next, username)])
+      return post('/api/me/password', { current: from, next: to })
+    },
+    onSuccess: (me) => {
+      remember(me)
+      for (const empty of [setCurrent, setNext, setAgain]) empty('')
+    },
+  })
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (!change.isPending) change.mutate()
+  }
+  return (
+    <section>
+      <h2>Change password</h2>
+      <form className={styles.form} onSubmit={submit}>
+        {/* Tells a password manager which entry to update. */}
+        <input type="text" autoComplete="username" value={username} readOnly hidden />
+        <PasswordFields
+          fields={[
+            {
+              label: 'Current password',
+              value: current,
+              onChange: setCurrent,
+              autoComplete: 'current-password',
+            },
+            {
+              label: 'New password',
+              value: next,
+              onChange: setNext,
+              autoComplete: 'new-password',
+            },
+            {
+              label: 'New password again',
+              value: again,
+              onChange: setAgain,
+              autoComplete: 'new-password',
+            },
+          ]}
+        />
+        <button type="submit" className={controls.button} disabled={change.isPending}>
+          Change password
+        </button>
+        <p role="status">
+          {change.isSuccess && 'Password changed. Your other devices are signed out.'}
+        </p>
+        <ErrorText error={change.error} />
+      </form>
+    </section>
   )
 }
 

@@ -28,7 +28,7 @@
     { "name": "SIGN_IN", "namespace_id": "1004", "simple": { "limit": 10, "period": 60 } },
     { "name": "SYNC", "namespace_id": "1005", "simple": { "limit": 60, "period": 60 } }
   ],
-  // Once a night: removes expired sessions and codes.
+  // Once a night: removes expired sessions and old counts.
   "triggers": { "crons": ["17 3 * * *"] },
   // Errors are kept for a few days, but not each request, since those hold network addresses.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }

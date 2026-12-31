@@ -32,11 +32,6 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'node scripts/mailbox.ts',
-      url: 'http://localhost:4199',
-      reuseExistingServer: true,
-    },
-    {
       command: `pnpm local:key && pnpm build && pnpm db:migrate && pnpm db:seed && pnpm --filter @games/web preview --port ${PORT}`,
       url: `http://localhost:${PORT}`,
       timeout: 120_000,

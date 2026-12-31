@@ -1,17 +1,18 @@
 import type { Me } from '@games/core'
 import { encodePack } from '@games/core'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../src/app/routes.tsx'
 import { currentAccount, setAccount } from '../src/lib/account.ts'
 import { currentGames, saveGame } from '../src/lib/games.ts'
+import { keyFrom } from '../src/lib/password.ts'
 import { createQueryClient } from '../src/lib/queries.ts'
 
-const ANA = { id: 'ana', name: 'Ana', email: 'ana@example.test' }
-const NOBODY: Me = { account: null, ways: { google: true, email: true }, human: null }
+const ANA = { id: 'ana', name: 'Ana', username: 'ana_b' }
+const NOBODY: Me = { account: null, open: true, human: null }
 const PACK = encodePack(Array(300).fill('zebra'))
 
 let calls: { path: string; method: string; body: Record<string, unknown> }[]
@@ -46,7 +47,7 @@ beforeEach(() => {
         return Response.json(now)
       }
       if (path === '/api/sync/past') return Response.json({ rev: 1, games: body.games })
-      if (path === '/api/sign-in/email') me = { ...me, account: ANA }
+      if (path === '/api/sign-in' || path === '/api/sign-up') me = { ...me, account: ANA }
       if (path === '/api/sign-out' || (path === '/api/me' && method === 'DELETE')) {
         me = { ...me, account: null }
       }
@@ -70,63 +71,127 @@ function open(path = '/account') {
   return client
 }
 
-async function askForCode() {
-  fireEvent.change(await screen.findByLabelText('Email'), {
-    target: { value: 'ana@example.test' },
-  })
-  fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
-  return screen.findByLabelText('Six-digit code')
-}
+const fill = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 
 describe('signing in', () => {
-  it('sends a code, and signs in as soon as all six digits are there', async () => {
+  it('sends a key made from the password, never the password', async () => {
     open()
-    const box = await askForCode()
-    expect(screen.getByText(/ana@example\.test/)).toBeTruthy()
-    fireEvent.change(box, { target: { value: '123 45' } })
-    expect(called('/api/sign-in/email')).toHaveLength(0)
-    fireEvent.change(box, { target: { value: '123 456' } })
+    expect(await screen.findByLabelText('Username')).toHaveProperty('autocomplete', 'username')
+    fill('Username', 'Ana_B')
+    fill('Password', 'correct horse')
+    press('Sign in')
     expect(await screen.findByRole('heading', { name: 'Account' })).toBeTruthy()
-    expect(called('/api/sign-in/email')[0]?.body).toEqual({
-      email: 'ana@example.test',
-      code: '123456',
+    expect(called('/api/sign-in')[0]?.body).toEqual({
+      username: 'Ana_B',
+      key: await keyFrom('correct horse', 'ana_b'),
     })
+    expect(JSON.stringify(calls)).not.toContain('correct horse')
     expect(currentAccount()).toEqual(ANA)
   })
 
-  it('says when the code is wrong, and lets the player try again', async () => {
-    answers['POST /api/sign-in/email'] = refusal(400, 'wrong_code', 'That is not the code')
+  it('says what was wrong, and keeps what was typed for another try', async () => {
+    answers['POST /api/sign-in'] = refusal(401, 'wrong_password', 'The password is wrong')
     open()
-    const box = await askForCode()
-    fireEvent.change(box, { target: { value: '111111' } })
-    expect((await screen.findByRole('alert')).textContent).toBe('That is not the code')
-    expect(box).toHaveProperty('value', '')
-    delete answers['POST /api/sign-in/email']
-    fireEvent.change(box, { target: { value: '222222' } })
+    await screen.findByLabelText('Username')
+    fill('Username', 'ana_b')
+    fill('Password', 'wrong horse')
+    press('Sign in')
+    expect((await screen.findByRole('alert')).textContent).toBe('The password is wrong')
+    expect(screen.getByLabelText('Password')).toHaveProperty('value', 'wrong horse')
+    delete answers['POST /api/sign-in']
+    fill('Password', 'correct horse')
+    press('Sign in')
     expect(await screen.findByRole('heading', { name: 'Account' })).toBeTruthy()
   })
 
-  it('can go back to another address', async () => {
+  it('sends one request, however often the button is pressed', async () => {
     open()
-    await askForCode()
-    fireEvent.click(screen.getByRole('button', { name: 'New code or another address' }))
-    expect(screen.getByLabelText('Email')).toHaveProperty('value', 'ana@example.test')
+    await screen.findByLabelText('Username')
+    fill('Username', 'ana_b')
+    fill('Password', 'correct horse')
+    press('Sign in')
+    const button = screen.getByRole('button', { name: 'Sign in' })
+    await waitFor(() => expect(button).toHaveProperty('disabled', true))
+    fireEvent.submit(button.closest('form') ?? button)
+    await screen.findByRole('heading', { name: 'Account' })
+    expect(called('/api/sign-in')).toHaveLength(1)
   })
 
-  it('still asks for the code after a reload', async () => {
+  it('can show the password', async () => {
     open()
-    await askForCode()
-    cleanup()
+    expect(await screen.findByLabelText('Password')).toHaveProperty('type', 'password')
+    fireEvent.click(screen.getByLabelText('Show password'))
+    expect(screen.getByLabelText('Password')).toHaveProperty('type', 'text')
+  })
+
+  it('says so when accounts are not open', async () => {
+    me = { ...NOBODY, open: false }
     open()
-    expect(await screen.findByLabelText('Six-digit code')).toBeTruthy()
-    expect(called('/api/sign-in/code')).toHaveLength(1)
+    expect(await screen.findByText(/^Accounts are not open yet/)).toBeTruthy()
+    expect(screen.queryByLabelText('Username')).toBeNull()
+  })
+
+  it('works out what is wrong when there is no connection', async () => {
+    answers['GET /api/me'] = () => {
+      throw new TypeError('offline')
+    }
+    open()
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+})
+
+describe('making an account', () => {
+  async function newAccount(username: string, password: string, again = password) {
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Create an account' }))
+    fill('Username', username)
+    fill('Password', password)
+    fill('Password again', again)
+  }
+
+  it('takes a username and a password, and signs in at once', async () => {
+    await newAccount('Ana_B', 'correct horse')
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Create account' }))
+    expect(screen.getByLabelText('Password')).toHaveProperty('autocomplete', 'new-password')
+    expect(screen.getByText(/nobody can reset it for you/)).toBeTruthy()
+    press('Create account')
+    expect(await screen.findByRole('heading', { name: 'Account' })).toBeTruthy()
+    expect(called('/api/sign-up')[0]?.body).toEqual({
+      username: 'Ana_B',
+      key: await keyFrom('correct horse', 'ana_b'),
+    })
+  })
+
+  it.each([
+    ['an', 'correct horse', undefined, /^A username has 3 to 20/],
+    ['ana_b', 'short', undefined, /at least 8 characters/],
+    ['ana_banana', 'ana_banana', undefined, /too easy to guess/],
+    ['ana_b', 'correct horse', 'correct hrose', /are not the same/],
+  ])('stops %s with %s here, without a request', async (username, password, again, problem) => {
+    await newAccount(username, password, again)
+    press('Create account')
+    expect((await screen.findByRole('alert')).textContent).toMatch(problem)
+    expect(called('/api/sign-up')).toHaveLength(0)
+  })
+
+  it('says when the name is gone, and forgets that on the way to signing in', async () => {
+    answers['POST /api/sign-up'] = refusal(409, 'taken', 'Someone has this username already')
+    await newAccount('ana_b', 'correct horse')
+    press('Create account')
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^Someone has this/)
+    press('Sign in')
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByLabelText('Username')).toHaveProperty('value', 'ana_b')
+    expect(screen.queryByLabelText('Password again')).toBeNull()
   })
 
   it('says what stops the check for robots, and can try again', async () => {
     me = { ...NOBODY, human: 'site-key' }
-    open()
-    await screen.findByLabelText('Email')
-    expect(screen.getByRole('button', { name: 'Email me a code' })).toHaveProperty('disabled', true)
+    await newAccount('ana_b', 'correct horse')
+    expect(screen.getByRole('button', { name: 'Create account' })).toHaveProperty('disabled', true)
     expect(await screen.findByText(/^The check for robots did not load/)).toBeTruthy()
 
     let pass = (_: string) => {}
@@ -141,48 +206,13 @@ describe('signing in', () => {
     vi.spyOn(document.head, 'append').mockImplementation((script) => {
       queueMicrotask(() => (script as HTMLScriptElement).onload?.(new Event('load')))
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    press('Try again')
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
     act(() => pass('a-token'))
-    await askForCode()
-    expect(called('/api/sign-in/code')[0]?.body).toEqual({
-      email: 'ana@example.test',
-      human: 'a-token',
-    })
+    press('Create account')
+    await screen.findByRole('heading', { name: 'Account' })
+    expect(called('/api/sign-up')[0]?.body).toMatchObject({ human: 'a-token' })
     delete window.turnstile
-  })
-
-  it('shows only the ways that are set up', async () => {
-    me = { ...NOBODY, ways: { google: false, email: true } }
-    open()
-    await screen.findByLabelText('Email')
-    expect(screen.queryByRole('button', { name: 'Continue with Google' })).toBeNull()
-  })
-
-  it('says so when there are none', async () => {
-    me = { ...NOBODY, ways: { google: false, email: false } }
-    open()
-    expect(await screen.findByText(/^Accounts are not open yet/)).toBeTruthy()
-  })
-
-  it('explains a failed return from Google', async () => {
-    open('/account?error=account_not_linked')
-    expect((await screen.findByRole('alert')).textContent).toMatch(/Google did not work/)
-  })
-
-  it('recognizes someone who comes back from Google', async () => {
-    me = { ...NOBODY, account: ANA }
-    open()
-    expect(await screen.findByRole('heading', { name: 'Account' })).toBeTruthy()
-    expect(currentAccount()).toEqual(ANA)
-  })
-
-  it('works out what is wrong when there is no connection', async () => {
-    answers['GET /api/me'] = () => {
-      throw new TypeError('offline')
-    }
-    open()
-    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
   })
 })
 
@@ -226,12 +256,33 @@ describe('the account page', () => {
     await waitFor(() => expect(currentAccount()?.name).toBe('Anna'))
   })
 
+  it('changes the password with the current one, and empties the form', async () => {
+    setAccount(ANA)
+    open()
+    await screen.findByRole('heading', { name: 'Change password' })
+    fill('Current password', 'correct horse')
+    fill('New password', 'battery staple')
+    fill('New password again', 'battery stable')
+    press('Change password')
+    expect((await screen.findByRole('alert')).textContent).toMatch(/are not the same/)
+    expect(called('/api/me/password')).toHaveLength(0)
+
+    fill('New password again', 'battery staple')
+    press('Change password')
+    expect(await screen.findByText(/^Password changed/)).toBeTruthy()
+    expect(called('/api/me/password')[0]?.body).toEqual({
+      current: await keyFrom('correct horse', 'ana_b'),
+      next: await keyFrom('battery staple', 'ana_b'),
+    })
+    expect(screen.getByLabelText('Current password')).toHaveProperty('value', '')
+  })
+
   it('signs out, and takes the games off this browser', async () => {
     setAccount(ANA)
     saveGame(1, { guesses: ['zebra'], hard: false, finishedAt: 5 })
     open()
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
-    expect(await screen.findByLabelText('Email')).toBeTruthy()
+    expect(await screen.findByLabelText('Username')).toBeTruthy()
     expect(currentAccount()).toBeNull()
     expect(currentGames().size).toBe(0)
     expect(Object.keys(localStorage).some((key) => key.includes('@ana'))).toBe(false)
@@ -250,7 +301,7 @@ describe('the account page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     await waitFor(() => expect(currentAccount()).toBeNull())
     await act(async () => arrive())
-    expect(await screen.findByLabelText('Email')).toBeTruthy()
+    expect(await screen.findByLabelText('Username')).toBeTruthy()
     expect(currentAccount()).toBeNull()
   })
 
@@ -317,7 +368,7 @@ describe('the account page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }))
     expect(calls.some(({ method }) => method === 'DELETE')).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: 'Yes, delete everything' }))
-    expect(await screen.findByLabelText('Email')).toBeTruthy()
+    expect(await screen.findByLabelText('Username')).toBeTruthy()
     expect(currentAccount()).toBeNull()
   })
 
@@ -326,18 +377,18 @@ describe('the account page', () => {
     me = NOBODY
     saveGame(1, { guesses: ['zebra'], hard: false, finishedAt: 5 })
     open()
-    expect(await screen.findByText(/^You were signed out as ana@example\.test/)).toBeTruthy()
+    expect(await screen.findByText(/^You were signed out as ana_b/)).toBeTruthy()
     expect(currentGames().size).toBe(1)
     fireEvent.click(screen.getByRole('button', { name: 'Remove this account from the browser' }))
     await waitFor(() => expect(currentAccount()).toBeNull())
   })
 
   it('takes the games of the person before off the browser', async () => {
-    setAccount({ id: 'ben', name: 'Ben', email: 'ben@example.test' })
+    setAccount({ id: 'ben', name: 'Ben', username: 'ben' })
     saveGame(1, { guesses: ['zebra'], hard: false, finishedAt: 5, sent: true })
-    setAccount({ id: 'ben', name: 'Ben', email: 'ben@example.test', ended: true })
+    setAccount({ id: 'ben', name: 'Ben', username: 'ben', ended: true })
     open()
-    expect(await screen.findByText('ana@example.test')).toBeTruthy()
+    expect(await screen.findByText('Signed in as ana_b')).toBeTruthy()
     expect(currentAccount()).toEqual(ANA)
     expect(Object.keys(localStorage).some((key) => key.includes('@ben'))).toBe(false)
   })
@@ -349,7 +400,7 @@ describe('the account page', () => {
     }
     open()
     expect(await screen.findByRole('heading', { name: 'Account' })).toBeTruthy()
-    expect(screen.getByText('ana@example.test')).toBeTruthy()
+    expect(screen.getByText('Signed in as ana_b')).toBeTruthy()
   })
 })
 

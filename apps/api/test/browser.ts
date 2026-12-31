@@ -1,37 +1,13 @@
-import { env, exports } from 'cloudflare:workers'
+import { exports } from 'cloudflare:workers'
 import type { Me } from '@games/core'
 import { vi } from 'vitest'
 
 const SITE = 'https://games.test'
 
-interface GooglePerson {
-  sub: string
-  email: string
-  name: string
-  email_verified?: boolean
-}
-
-export const mails: { to: string[]; from: string; subject: string; text: string }[] = []
-let person: GooglePerson
-
-/** Answers for the mail service, Google and Turnstile. Nothing in a test reaches the network. */
-export function stubServices({ mailStatus = 200 } = {}) {
-  mails.length = 0
+/** Answers for Turnstile. Nothing in a test reaches the network. */
+export function stubServices() {
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = input instanceof Request ? input.url : String(input)
-    if (url === env.MAIL_URL) {
-      if (mailStatus === 200) mails.push(JSON.parse(String(init.body)))
-      return Response.json({}, { status: mailStatus })
-    }
-    if (url === 'https://oauth2.googleapis.com/token') {
-      const part = (value: unknown) =>
-        btoa(unescape(encodeURIComponent(JSON.stringify(value))))
-          .replace(/=+$/, '')
-          .replaceAll('+', '-')
-          .replaceAll('/', '_')
-      const token = [{ alg: 'none' }, { email_verified: true, ...person }, ''].map(part).join('.')
-      return Response.json({ access_token: 'secret-token', id_token: token, expires_in: 60 })
-    }
     if (url === 'https://challenges.cloudflare.com/turnstile/v0/siteverify') {
       const { response, remoteip } = JSON.parse(String(init.body))
       visitors.push(remoteip)
@@ -43,6 +19,11 @@ export function stubServices({ mailStatus = 200 } = {}) {
 
 /** The addresses that the check for robots was told. */
 export const visitors: unknown[] = []
+
+/** What the page makes of a password. Here any 43 letters will do, as long as they differ. */
+export function keyOf(password: string): string {
+  return btoa(password).replace(/\W/g, '').padEnd(43, 'x').slice(0, 43)
+}
 
 /** One browser: it keeps cookies, and has an address of its own for the limits. */
 export class Browser {
@@ -82,19 +63,9 @@ export class Browser {
     return this.post('/sync/past', { player, since, games })
   }
 
-  /** The code in the last message that went out. */
-  code = () => /\d{6}/.exec(mails.at(-1)?.text ?? '')?.[0] ?? ''
+  signUp = (username: string, password = `${username} password`) =>
+    this.post('/sign-up', { username, key: keyOf(password) })
 
-  async signIn(email: string) {
-    await this.post('/sign-in/code', { email })
-    return this.post('/sign-in/email', { email, code: this.code() })
-  }
-
-  /** Does what a browser does when a person says yes at Google. */
-  async signInWithGoogle(who: GooglePerson) {
-    person = who
-    const { url } = await (await this.post('/sign-in/google', {})).json<{ url: string }>()
-    const state = new URL(url).searchParams.get('state')
-    return this.get(`/auth/callback/google?code=abc&state=${state}`)
-  }
+  signIn = (username: string, password = `${username} password`) =>
+    this.post('/sign-in', { username, key: keyOf(password) })
 }

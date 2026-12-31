@@ -1,174 +1,144 @@
-import type { Me } from '@games/core'
+import { type Me, passwordProblem, usernameProblem } from '@games/core'
 import { useMutation } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router'
 import { useRemember } from '../lib/me.ts'
+import { keyFrom } from '../lib/password.ts'
 import { request } from '../lib/queries.ts'
 import controls from '../ui/controls.module.css'
 import { HumanCheck } from '../ui/human-check.tsx'
 import styles from './account.module.css'
+import { PasswordFields, sameTwice } from './password-fields.tsx'
 
-const post = (path: string, body: unknown) =>
-  request(path, {
+/** Sends something and gets back who is signed in. */
+export async function post(path: string, body: unknown): Promise<Me> {
+  const response = await request(path, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   })
-
-const NOTE = 'code-sent-to'
-const CODE_LIFE = 10 * 60_000
-
-/** A phone may drop the page while the player reads the mail, so this survives a reload. */
-function noteCode(email: string | null) {
-  try {
-    if (email === null) sessionStorage.removeItem(NOTE)
-    else sessionStorage.setItem(NOTE, `${Date.now()} ${email}`)
-  } catch {
-    // Then a reload starts over.
-  }
+  return response.json()
 }
 
-function codeOnItsWay(): string | null {
-  try {
-    const [, at, email] = /^(\d+) (.+)$/.exec(sessionStorage.getItem(NOTE) ?? '') ?? []
-    return email !== undefined && Date.now() - Number(at) < CODE_LIFE ? email : null
-  } catch {
-    return null
-  }
+interface Props {
+  me: Me
+  /** Making a new account, not opening one. */
+  creating: boolean
+  onSwitch(): void
+  /** The username that was last signed in here. */
+  known: string
 }
 
-export function SignIn({ me: { ways, human }, email: known }: { me: Me; email: string }) {
-  /** The address that a code went to. */
-  const [asked, setAsked] = useState(codeOnItsWay)
-  const [email, setEmail] = useState(asked ?? known)
-  const change = (address: string | null) => {
-    noteCode(address)
-    setAsked(address)
-  }
-  const google = useMutation({
-    mutationFn: async (): Promise<{ url: string }> =>
-      (await post('/api/sign-in/google', {})).json(),
-    onSuccess: ({ url }) => window.location.assign(url),
-  })
-
-  if (!ways.google && !ways.email) {
-    return <p>Accounts are not open yet. Your games are kept in this browser.</p>
-  }
-  if (asked !== null) return <EnterCode email={asked} onBack={() => change(null)} />
-  return (
-    <div className={styles.form}>
-      {ways.google && (
-        <button
-          type="button"
-          className={controls.button}
-          disabled={google.isPending}
-          onClick={() => google.mutate()}
-        >
-          Continue with Google
-        </button>
-      )}
-      <ErrorText error={google.error} />
-      {ways.google && ways.email && <p className={styles.or}>or</p>}
-      {ways.email && <AskForCode email={email} human={human} onChange={setEmail} onSent={change} />}
-      <p className={styles.muted}>
-        No password needed. <Link to="/privacy">What is stored</Link>
-      </p>
-    </div>
-  )
-}
-
-interface AskProps {
-  email: string
-  human: string | null
-  onChange(email: string): void
-  onSent(email: string): void
-}
-
-function AskForCode({ email, human, onChange, onSent }: AskProps) {
+export function SignIn({ me: { open, human }, creating, onSwitch, known }: Props) {
+  const [username, setUsername] = useState(known)
+  const [password, setPassword] = useState('')
+  const [again, setAgain] = useState('')
   const [token, setToken] = useState<string | null>(null)
   const [tries, setTries] = useState(0)
-  const ask = useMutation({
-    mutationFn: () => post('/api/sign-in/code', { email, ...(token && { human: token }) }),
-    onSuccess: () => onSent(email.trim()),
+  const remember = useRemember()
+  const enter = useMutation({
+    mutationFn: async (): Promise<Me> => {
+      if (!creating) {
+        return post('/api/sign-in', { username, key: await keyFrom(password, username) })
+      }
+      const problem =
+        usernameProblem(username) ??
+        passwordProblem(password, username) ??
+        sameTwice(password, again)
+      if (problem) throw new Error(problem)
+      const key = await keyFrom(password, username)
+      return post('/api/sign-up', { username, key, ...(token && { human: token }) })
+    },
+    onSuccess: remember,
     onError: () => {
+      // The answer of the check for robots works only once.
       setToken(null)
       setTries((n) => n + 1)
     },
   })
+
+  if (!open) {
+    return <p>Accounts are not open yet. Your games are kept in this browser.</p>
+  }
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (!ask.isPending) ask.mutate()
+    if (!enter.isPending) enter.mutate()
   }
+  const checked = creating && human !== null
   return (
     <form className={styles.form} onSubmit={submit}>
       <div className={styles.field}>
-        <label htmlFor="email">Email</label>
+        <label htmlFor="username">Username</label>
         <input
-          id="email"
-          type="email"
+          id="username"
+          name="username"
           className={controls.input}
           required
-          autoComplete="email"
-          value={email}
-          onChange={(event) => onChange(event.target.value)}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-describedby={creating ? 'username-rule' : undefined}
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
         />
+        {creating && (
+          <p id="username-rule" className={styles.muted}>
+            3 to 20 letters, numbers, - or _
+          </p>
+        )}
       </div>
-      {human && <HumanCheck key={tries} siteKey={human} onToken={setToken} />}
+      <PasswordFields
+        fields={[
+          {
+            label: 'Password',
+            value: password,
+            onChange: setPassword,
+            autoComplete: creating ? 'new-password' : 'current-password',
+          },
+          ...(creating
+            ? [
+                {
+                  label: 'Password again',
+                  value: again,
+                  onChange: setAgain,
+                  autoComplete: 'new-password' as const,
+                },
+              ]
+            : []),
+        ]}
+      />
+      {creating && (
+        <p className={styles.notice}>
+          Keep the password somewhere safe. The site does not know your email, so nobody can reset
+          it for you.
+        </p>
+      )}
+      {checked && <HumanCheck key={tries} siteKey={human} onToken={setToken} />}
       <button
         type="submit"
         className={controls.primary}
-        disabled={ask.isPending || (human !== null && token === null)}
+        disabled={enter.isPending || (checked && token === null)}
       >
-        Email me a code
+        {creating ? 'Create account' : 'Sign in'}
       </button>
-      <ErrorText error={ask.error} />
-    </form>
-  )
-}
-
-function EnterCode({ email, onBack }: { email: string; onBack(): void }) {
-  const [code, setCode] = useState('')
-  const remember = useRemember()
-  const check = useMutation({
-    mutationFn: async (digits: string): Promise<Me> =>
-      (await post('/api/sign-in/email', { email, code: digits })).json(),
-    onSuccess: (me) => {
-      noteCode(null)
-      remember(me)
-    },
-    onError: () => setCode(''),
-  })
-  // People paste the code with spaces, or let the phone fill it in.
-  const enter = (text: string) => {
-    const digits = text.replace(/\D/g, '').slice(0, 6)
-    setCode(digits)
-    if (digits.length === 6 && !check.isPending) check.mutate(digits)
-  }
-  return (
-    <div className={styles.form}>
-      <p>
-        A code is on its way to <strong>{email}</strong>. It works for 10 minutes. If it does not
-        come, look in the spam folder.
+      <ErrorText error={enter.error} />
+      <p className={styles.switch}>
+        {creating ? 'Have an account?' : 'New here?'}{' '}
+        <button
+          type="button"
+          className={controls.button}
+          onClick={() => {
+            enter.reset()
+            onSwitch()
+          }}
+        >
+          {creating ? 'Sign in' : 'Create an account'}
+        </button>
       </p>
-      <div className={styles.field}>
-        <label htmlFor="code">Six-digit code</label>
-        <input
-          id="code"
-          className={`${controls.input} ${styles.code}`}
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          // biome-ignore lint/a11y/noAutofocus: the player has just asked for this step
-          autoFocus
-          value={code}
-          readOnly={check.isPending}
-          onChange={(event) => enter(event.target.value)}
-        />
-      </div>
-      <ErrorText error={check.error} />
-      <button type="button" className={controls.button} onClick={onBack}>
-        New code or another address
-      </button>
-    </div>
+      <p className={styles.muted}>
+        <Link to="/privacy">What is stored</Link>
+      </p>
+    </form>
   )
 }
 

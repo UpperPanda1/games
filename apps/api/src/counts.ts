@@ -21,7 +21,7 @@ export async function allowed(
   return n !== null
 }
 
-/** Stands for an email or network address in `counts`, so that neither is stored there. */
+/** Stands for a username or network address in `counts`, so that neither is stored there. */
 export async function scramble(env: AppEnv, text: string): Promise<string> {
   const bytes = (part: string) => new TextEncoder().encode(part)
   const algorithm = { name: 'HMAC', hash: 'SHA-256' }
@@ -36,7 +36,6 @@ export async function cleanUp(db: D1Database, now: number): Promise<void> {
   const date = new Date(now).toISOString()
   await db.batch([
     db.prepare('DELETE FROM session WHERE expiresAt < ?').bind(date),
-    db.prepare('DELETE FROM verification WHERE expiresAt < ?').bind(date),
     db.prepare('DELETE FROM counts WHERE period < ?').bind(now / 3_600_000 - 48),
   ])
 }

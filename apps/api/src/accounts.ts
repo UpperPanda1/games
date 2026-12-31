@@ -1,20 +1,22 @@
 import type { Account, Me } from '@games/core'
 import { type Context, Hono, type MiddlewareHandler } from 'hono'
-import { authFor } from './auth.ts'
+import { addressFor, authFor, usernameOf } from './auth.ts'
 import { allowed, scramble } from './counts.ts'
 import type { AppEnv } from './env.ts'
 import { type App, addressOf, fail, fromThisSite, readJson, smallBody } from './http.ts'
 import { isHuman } from './human.ts'
-import { sendCode } from './mail.ts'
-import { codeRequest, codeSignIn, nameChange } from './messages.ts'
+import { nameChange, passwordChange, signIn, signUp } from './messages.ts'
+import { hashKey } from './passwords.ts'
 
 const SHORTEST_SECRET = 32
-/** From one connection in a day, which can be a whole school or a mobile network. */
-const FROM_ONE_PLACE = { hours: 24, limit: 15 }
-/** For one mailbox from one connection. Below the next limit, so no stranger can use it up. */
-const FROM_ONE_PLACE_TO_ONE_MAILBOX = { hours: 1, limit: 3 }
-const TO_ONE_MAILBOX = { hours: 1, limit: 10 }
-const CODES_PER_DAY = 90
+/** From one connection, which can be a whole school or a mobile network. */
+const NEW_FROM_ONE_PLACE = { hours: 24, limit: 20 }
+/** Stands between one script and the 100,000 rows that may be written in a day. */
+const NEW_IN_A_DAY = { hours: 24, limit: 1000 }
+const TRIES_FROM_ONE_PLACE = { hours: 24, limit: 200 }
+/** For one name from one connection. Below the next limit, so no stranger alone locks a name. */
+const TRIES_FROM_ONE_PLACE_FOR_ONE_NAME = { hours: 1, limit: 10 }
+const TRIES_FOR_ONE_NAME = { hours: 1, limit: 100 }
 const FRESH = 24 * 3_600_000
 
 const auth = (c: Context<App>) => authFor(c.env, c.req.url)
@@ -22,15 +24,6 @@ const auth = (c: Context<App>) => authFor(c.env, c.req.url)
 const hasAccounts = ({ AUTH_SECRET = '' }: AppEnv) => AUTH_SECRET.length >= SHORTEST_SECRET
 
 const siteKey = (env: AppEnv) => (env.TURNSTILE_SECRET && env.TURNSTILE_SITE_KEY) || null
-
-function waysIn(env: AppEnv): Me['ways'] {
-  const on = hasAccounts(env)
-  return {
-    google: on && Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
-    // Without the check for robots, one script could use up the emails of a day for everyone.
-    email: on && Boolean(env.MAIL_KEY && env.MAIL_FROM) && Boolean(siteKey(env) || env.MAIL_URL),
-  }
-}
 
 async function readSession(c: Context<App>): Promise<App['Variables'] | null> {
   if (!hasAccounts(c.env) || !c.req.header('cookie')) return null
@@ -42,7 +35,8 @@ async function readSession(c: Context<App>): Promise<App['Variables'] | null> {
   passCookies(c, headers)
   if (!response) return null
   const { id, name, email } = response.user
-  return { account: { id, name, email }, signedInAt: response.session.createdAt.getTime() }
+  const account = { id, username: usernameOf(email), name }
+  return { account, signedInAt: response.session.createdAt.getTime() }
 }
 
 function passCookies(c: Context, headers: Headers) {
@@ -69,96 +63,118 @@ accounts.use(async (c, next) => {
   return next()
 })
 
-accounts.use('/sign-in/*', smallBody, async (c, next) => {
+const slowDown: MiddlewareHandler<App> = async (c, next) => {
+  if (!hasAccounts(c.env)) return fail(c, 404, 'not_found', 'Not found')
   const { success } = await c.env.SIGN_IN.limit({ key: addressOf(c) })
   if (!success) return fail(c, 429, 'slow_down', 'Too many tries. Wait a minute')
   return next()
-})
+}
 
-accounts.post('/sign-in/code', async (c) => {
-  if (!waysIn(c.env).email) return fail(c, 404, 'not_found', 'Not found')
-  const body = codeRequest.safeParse(await readJson(c))
-  if (!body.success) return fail(c, 400, 'bad_request', 'That is not an email address')
-  const { email, human } = body.data
-  if (!(await isHuman(c, human))) {
-    return fail(c, 403, 'not_human', 'The check for robots did not pass. Try again')
-  }
-
+/** Whether one more try at the password of this name is fine. Right ones count too. */
+async function mayTry(c: Context<App>, username: string): Promise<boolean> {
   const { DB } = c.env
   const place = addressOf(c)
-  const [here, both, there] = await Promise.all(
-    [place, `${place} ${email}`, email].map((text) => scramble(c.env, text)),
+  const [here, both, name] = await Promise.all(
+    [place, `${place} ${username}`, username].map((text) => scramble(c.env, text)),
   )
-  // The sender's own limits come first, so that being refused costs nobody else anything.
-  if (!(await allowed(DB, `place ${here}`, FROM_ONE_PLACE))) {
-    return fail(c, 429, 'slow_down', 'Too many codes from here. Try again tomorrow')
-  }
-  if (
-    !(await allowed(DB, `both ${both}`, FROM_ONE_PLACE_TO_ONE_MAILBOX)) ||
-    !(await allowed(DB, `mailbox ${there}`, TO_ONE_MAILBOX))
-  ) {
-    return fail(c, 429, 'slow_down', 'Too many codes for this address. Try again in an hour')
-  }
-  const perDay = { hours: 24, limit: Number(c.env.MAIL_PER_DAY ?? CODES_PER_DAY) }
-  if (!(await allowed(DB, 'codes', perDay))) {
-    console.error({ event: 'mail_limit_reached' })
-    return fail(c, 503, 'mail_full', 'No more emails can be sent today. Try again tomorrow')
-  }
-  try {
-    const code = await auth(c).api.createVerificationOTP({
-      body: { email, type: 'sign-in' },
-    })
-    await sendCode(c.env, email, code)
-  } catch (error) {
-    console.error({ event: 'mail_failed', error: String(error) })
-    return fail(c, 502, 'mail_failed', 'The email could not be sent. Try again')
-  }
-  return c.json({ sent: true })
-})
+  // The limits of the place come first, so that being refused costs nobody else anything.
+  return (
+    (await allowed(DB, `from ${here}`, TRIES_FROM_ONE_PLACE)) &&
+    (await allowed(DB, `try ${both}`, TRIES_FROM_ONE_PLACE_FOR_ONE_NAME)) &&
+    (await allowed(DB, `name ${name}`, TRIES_FOR_ONE_NAME))
+  )
+}
 
-accounts.post('/sign-in/email', async (c) => {
-  if (!waysIn(c.env).email) return fail(c, 404, 'not_found', 'Not found')
-  const body = codeSignIn.safeParse(await readJson(c))
-  if (!body.success) return fail(c, 400, 'wrong_code', 'The code has six digits')
-  const { email, code } = body.data
+/** Null if the name and the password do not belong together. */
+async function startSession(c: Context<App>, username: string, key: string): Promise<Me | null> {
   try {
-    const { headers, response } = await auth(c).api.signInEmailOTP({
-      body: { email, otp: code },
+    const { headers, response } = await auth(c).api.signInEmail({
+      body: { email: addressFor(username), password: key },
       returnHeaders: true,
     })
     passCookies(c, headers)
     const { id, name } = response.user
-    return c.json(meOf(c.env, { id, name, email }))
+    return meOf(c.env, { id, username, name })
   } catch (error) {
-    const reason = codeOf(error)
-    if (reason === 'INVALID_OTP')
-      return fail(
-        c,
-        400,
-        'wrong_code',
-        'That is not the code. After several tries, ask for a new one',
-      )
-    if (reason === 'OTP_EXPIRED' || reason === 'TOO_MANY_ATTEMPTS') {
-      return fail(c, 400, 'code_used_up', 'This code no longer works. Ask for a new one')
-    }
+    if (codeOf(error) === 'INVALID_EMAIL_OR_PASSWORD') return null
     throw error
   }
+}
+
+accounts.post('/sign-up', smallBody, slowDown, async (c) => {
+  const body = signUp.safeParse(await readJson(c))
+  if (!body.success) return fail(c, 400, 'bad_request', 'That username or password does not work')
+  const { username, key, human } = body.data
+  if (!(await isHuman(c, human))) {
+    return fail(c, 403, 'not_human', 'The check for robots did not pass. Try again')
+  }
+  const { DB } = c.env
+  const taken = () => fail(c, 409, 'taken', 'Someone has this username already')
+  const email = addressFor(username.stored)
+  // Looking first, so that trying names that are gone does not use up the accounts of a place.
+  if (await DB.prepare('SELECT 1 FROM user WHERE email = ?').bind(email).first()) return taken()
+  if (!(await allowed(DB, `new ${await scramble(c.env, addressOf(c))}`, NEW_FROM_ONE_PLACE))) {
+    return fail(c, 429, 'slow_down', 'Too many new accounts from here. Try again tomorrow')
+  }
+  if (!(await allowed(DB, 'accounts', NEW_IN_A_DAY))) {
+    console.error({ event: 'account_limit_reached' })
+    return fail(c, 503, 'full', 'No more accounts can be made today. Try again tomorrow')
+  }
+
+  const id = crypto.randomUUID()
+  const now = new Date().toISOString()
+  // Both or neither, or a name could be gone without a password that opens it.
+  const [made] = await DB.batch([
+    DB.prepare(
+      `INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt)
+       VALUES (?1, ?2, ?3, 0, ?4, ?4) ON CONFLICT DO NOTHING`,
+    ).bind(id, username.typed, email, now),
+    DB.prepare(
+      `INSERT INTO account (id, accountId, providerId, userId, password, createdAt, updatedAt)
+       SELECT ?1, id, 'credential', id, ?2, ?3, ?3 FROM user WHERE id = ?4`,
+    ).bind(crypto.randomUUID(), await hashKey(key), now, id),
+  ])
+  // Someone else was a moment faster.
+  if (made?.meta.changes === 0) return taken()
+  const me = await startSession(c, username.stored, key)
+  if (!me) throw new Error('A new account does not open')
+  return c.json(me, 201)
 })
 
-accounts.post('/sign-in/google', async (c) => {
-  if (!waysIn(c.env).google) return fail(c, 404, 'not_found', 'Not found')
-  const { headers, response } = await auth(c).api.signInSocial({
-    body: { provider: 'google', callbackURL: '/account', errorCallbackURL: '/account' },
-    returnHeaders: true,
-  })
-  passCookies(c, headers)
-  return c.json({ url: response.url })
+accounts.post('/sign-in', smallBody, slowDown, async (c) => {
+  const body = signIn.safeParse(await readJson(c))
+  const wrong = () => fail(c, 401, 'wrong_password', 'The username or the password is wrong')
+  if (!body.success) return wrong()
+  const { username, key } = body.data
+  if (!(await mayTry(c, username.stored))) return tooManyTries(c)
+  const me = await startSession(c, username.stored, key)
+  return me ? c.json(me) : wrong()
 })
 
-/** The only address of the library itself that is open. Google sends people here. */
-accounts.get('/auth/callback/google', async (c) => {
-  if (!waysIn(c.env).google) return fail(c, 404, 'not_found', 'Not found')
-  return auth(c).handler(c.req.raw)
+const tooManyTries = (c: Context) => fail(c, 429, 'slow_down', 'Too many tries. Wait an hour')
+
+accounts.post('/me/password', smallBody, slowDown, signedIn, async (c) => {
+  const body = passwordChange.safeParse(await readJson(c))
+  if (!body.success) return fail(c, 400, 'bad_request', 'That password does not work')
+  const { account } = c.var
+  if (!(await mayTry(c, account.username))) return tooManyTries(c)
+  try {
+    const { headers } = await auth(c).api.changePassword({
+      body: {
+        currentPassword: body.data.current,
+        newPassword: body.data.next,
+        // Whoever knew the old one is out.
+        revokeOtherSessions: true,
+      },
+      headers: c.req.raw.headers,
+      returnHeaders: true,
+    })
+    passCookies(c, headers)
+    return c.json(meOf(c.env, account))
+  } catch (error) {
+    if (codeOf(error) !== 'INVALID_PASSWORD') throw error
+    return fail(c, 400, 'wrong_password', 'The current password is wrong')
+  }
 })
 
 accounts.post('/sign-out', smallBody, async (c) => {
@@ -208,18 +224,13 @@ accounts.delete('/me', signedIn, async (c) => {
   if (Date.now() - signedInAt > FRESH) {
     return fail(c, 403, 'sign_in_again', 'Sign out and in again first, to show that it is you')
   }
-  await c.env.DB.batch([
-    // Sessions, sign-in methods and results go with it.
-    c.env.DB.prepare('DELETE FROM user WHERE id = ?').bind(account.id),
-    c.env.DB.prepare('DELETE FROM verification WHERE identifier = ?').bind(
-      `sign-in-otp-${account.email}`,
-    ),
-  ])
+  // Sessions, the password and results go with it.
+  await c.env.DB.prepare('DELETE FROM user WHERE id = ?').bind(account.id).run()
   return c.json({ deleted: true })
 })
 
 function meOf(env: AppEnv, account: Account | null): Me {
-  return { account, ways: waysIn(env), human: siteKey(env) }
+  return { account, open: hasAccounts(env), human: siteKey(env) }
 }
 
 function codeOf(error: unknown): string {

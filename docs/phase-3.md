@@ -1,6 +1,6 @@
-# Phase 3: a fuller puzzle screen, then more for rooms
+# Phase 3: a fuller puzzle screen, accounts with a password, then more for rooms
 
-The owner put the site online on December 31, 2026, played on it and found it too minimal. So this phase starts with the puzzle screen. The room features follow in part 2, as listed under "Phase 3 checklist" in [CLAUDE.md](../CLAUDE.md).
+The owner put the site online on December 31, 2026, played on it and found it too minimal. So this phase starts with the puzzle screen. Part 2 replaces the ways to sign in. The room features follow in part 3, as listed under "Phase 3 checklist" in [CLAUDE.md](../CLAUDE.md).
 
 ## Part 1: the puzzle screen
 
@@ -86,6 +86,34 @@ No lost games and no broken rule of the game, but nine flaws. All are fixed, or 
 - Real phones, Safari, Firefox and a screen reader are not tested. The browser tests use Chromium.
 - The live site does not have these changes until the owner releases them.
 
-## Part 2: rooms
+## Part 2: username and password
+
+The owner wants people to sign in with a username and a password, and nothing else: no Google, no emailed codes. This needs no outside service, no domain and no key but `AUTH_SECRET`.
+
+### Choices
+
+| Need | Choice | Reason |
+| --- | --- | --- |
+| Slow hashing | The browser does it: PBKDF2 with SHA-256, 600,000 rounds, salted with the username. The server stores a salted HMAC of the result | The free plan gives 10 ms of processor time a request. Measured here, scrypt takes 43 ms and even 100,000 rounds of PBKDF2 take 18. The database alone lets nobody in, and each guess still costs a thief all 600,000 rounds |
+| What the server sees | 43 letters made from the password, never the password | It cannot leak or be logged. The price: only the page can check that a password is long enough. Whoever goes around the page weakens only their own account |
+| Usernames | 3 to 20 letters, numbers, `-` or `_`, the same in any case. They never change | They salt the password. Plain letters only, so that nobody can pose as someone else with a look-alike |
+| Passwords | At least 8 characters, not the username and not one of the first that everyone tries. Typed twice | Nobody can reset a forgotten one |
+| Forgotten passwords | Lost for good, and the page says so before the account is made | There is no email address to prove who is asking |
+| Changing a password | On the account page, with the current one. Signs out every other device | The only answer when someone else has learned it |
+| Making an account | Two rows in one batch, by this site's own SQL. The library only signs in | Its own way takes two steps, and a stop between them would leave a name that nobody can open |
+| No migration | The username is stored in the `email` column as `ana@name.invalid`, an address that cannot exist | The library wants an address, and the column is already unique |
+| Limits | Sign-in: 10 tries an hour for one name from one place, 100 an hour for one name, 200 a day from one place. New accounts: 20 a day from one place, 1,000 a day in all. On top, 10 requests a minute from one place | Guessing gets nowhere, one stranger cannot lock a name, and one script cannot use up the rows that may be written in a day |
+| What is said | The same words for a wrong password and an unknown name. That a name is taken has to be said when making an account | As little as possible |
+| Removed | Google, emailed codes, Resend, the local mailbox | Not wanted, and what is not there cannot break |
+
+### Steps, and how each is checked
+
+- [x] Rules for names and passwords in `core`, with unit tests
+- [x] Server: sign up, sign in, change the password, the limits. Tested against a real local database
+- [x] Page: sign in, create an account, change the password. Component tests, and browser tests on two devices
+- [ ] A second reader tries to break in
+- [ ] The documents and the privacy page
+
+## Part 3: rooms
 
 Not started. See "Start phase 3 here" in [HANDOFF.md](../HANDOFF.md).

@@ -1,10 +1,12 @@
 import {
   type ClientMessage,
   cleanName,
+  cleanUsername,
   ROOM_ROUNDS,
   ROOM_SECONDS,
   ROOM_WORDS,
   type RoomConfig,
+  usernameProblem,
 } from '@games/core'
 import { z } from 'zod'
 
@@ -37,7 +39,6 @@ export const puzzleEntry = z.object({
 
 export const packSwitch = z.object({ enabled: z.boolean() })
 
-const email = z.string().trim().toLowerCase().max(200).pipe(z.email())
 /** What the check for robots gave the browser. */
 const human = z.string().max(2048).optional()
 
@@ -47,14 +48,18 @@ export const report = z.object({
   human,
 })
 
-export const codeRequest = z.object({ email, human })
-export const codeSignIn = z.object({
-  email,
-  code: z
-    .string()
-    .trim()
-    .regex(/^\d{6}$/),
-})
+const username = z
+  .string()
+  .max(200)
+  .refine((text) => usernameProblem(text) === null)
+  .transform((text) => ({ typed: text.trim(), stored: cleanUsername(text) }))
+
+/** 32 bytes that the browser made from the password, which itself never gets here. */
+const key = z.string().regex(/^[\w-]{43}$/)
+
+export const signUp = z.object({ username, key, human })
+export const signIn = z.object({ username, key })
+export const passwordChange = z.object({ current: key, next: key })
 
 const playerName = z.string().max(200).transform(cleanName).pipe(z.string().min(1))
 

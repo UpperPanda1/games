@@ -13,9 +13,9 @@ const listeners = new Set<() => void>()
 
 function load(): SavedAccount | null {
   try {
-    const { id, name, email, ended } = JSON.parse(localStorage.getItem(KEY) ?? '')
-    if (typeof id !== 'string' || typeof name !== 'string' || typeof email !== 'string') return null
-    return { id, name, email, ...(ended === true && { ended }) }
+    const { id, username, name, ended } = JSON.parse(localStorage.getItem(KEY) ?? '')
+    if ([id, username, name].some((text) => typeof text !== 'string')) return null
+    return { id, username, name, ...(ended === true && { ended }) }
   } catch {
     return null
   }

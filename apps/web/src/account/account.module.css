@@ -36,13 +36,6 @@
   max-width: 22rem;
 }
 
-.field .code {
-  width: 9.5rem;
-  font-family: var(--mono);
-  font-size: var(--size-20);
-  letter-spacing: 0.15em;
-}
-
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -64,8 +57,31 @@
   align-self: end;
 }
 
-.or {
-  color: var(--muted);
+.show {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.show input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--right);
+}
+
+.switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+/* An empty message takes no room, but stays, so that screen readers notice when it fills. */
+.form p:empty {
+  position: absolute;
 }
 
 .muted {

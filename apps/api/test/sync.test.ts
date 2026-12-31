@@ -23,7 +23,7 @@ let ana: Browser
 beforeAll(async () => {
   stubServices()
   ana = new Browser()
-  await ana.signIn('ana@example.test')
+  await ana.signUp('ana')
 }, 60_000)
 beforeEach(async () => {
   stubServices()
@@ -160,7 +160,7 @@ describe('who may sync', () => {
 
   it('never shows the games of someone else', async () => {
     const ben = new Browser()
-    await ben.signIn('ben@example.test')
+    await ben.signUp('ben')
     await sync(ana, 0, [game(1, 'mango', 5)])
     await sync(ben, 0, [game(1, 'crane')])
     expect((await sync(ben, 0)).games).toEqual([game(1, 'crane')])

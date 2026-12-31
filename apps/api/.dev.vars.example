@@ -2,8 +2,3 @@
 # Cloudflare secrets, see DEPLOYMENT.md.
 ADMIN_KEY=only-for-this-computer
 AUTH_SECRET=only-for-this-computer-0123456789abcdef
-# Mail goes to scripts/mailbox.ts, which prints it.
-MAIL_KEY=none
-MAIL_FROM=Word archive <codes@localhost>
-MAIL_URL=http://localhost:4199/
-# For sign-in with Google, add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET here.

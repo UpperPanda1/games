@@ -12,8 +12,8 @@ import {
 import { startSync, syncGames } from '../src/lib/sync.ts'
 import { savedName, saveName } from '../src/room/player.ts'
 
-const ANA = { id: 'ana', name: 'Ana', email: 'ana@example.test' }
-const BEN = { id: 'ben', name: 'Ben', email: 'ben@example.test' }
+const ANA = { id: 'ana', name: 'Ana', username: 'ana' }
+const BEN = { id: 'ben', name: 'Ben', username: 'ben' }
 const game = (guesses: string, finishedAt: number | null = null): SavedGame => ({
   guesses: guesses.split(','),
   hard: false,
