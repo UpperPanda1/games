@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { longDate } from '../lib/dates.ts'
 import { RequestError, request } from '../lib/queries.ts'
 import controls from '../ui/controls.module.css'
+import { ErrorText } from '../ui/error-text.tsx'
 import styles from './admin.module.css'
 
 /** Kept until the tab closes, so that a reload does not ask for the key again. */
@@ -285,14 +286,5 @@ function Reports({ adminKey, overview: { reports }, onAnswer }: PartProps) {
         ))}
       </ul>
     </section>
-  )
-}
-
-function ErrorText({ error }: { error: Error | null }) {
-  if (!error) return null
-  return (
-    <p className={styles.error} role="alert">
-      {error.message}
-    </p>
   )
 }

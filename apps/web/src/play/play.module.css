@@ -151,7 +151,7 @@
   font-size: var(--size-14);
 }
 
-.links a {
+.links :is(a, button) {
   display: inline-flex;
   align-items: center;
   min-height: 44px;

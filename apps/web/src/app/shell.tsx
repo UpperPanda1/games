@@ -1,6 +1,7 @@
 import type { MouseEvent } from 'react'
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { useAccount } from '../lib/account.ts'
+import { useWaiting } from '../lib/requests.ts'
 import { updates, useUpdateReady } from '../lib/updates.ts'
 import { SITE_NAME } from '../site.ts'
 import { SECTIONS } from './sections.ts'
@@ -15,6 +16,7 @@ function skip(event: MouseEvent) {
 export function Shell() {
   const { pathname } = useLocation()
   const account = useAccount()
+  const waiting = useWaiting()
   const updateReady = useUpdateReady()
   const playing = /^\/(play|r)\//.test(pathname)
   /** Carries the visible underline too. */
@@ -33,6 +35,12 @@ export function Shell() {
           {SECTIONS.map(({ name, to, own }) => (
             <Link key={to} className={styles.link} to={to} aria-current={here(own)}>
               {name}
+              {to === '/friends' && waiting > 0 && (
+                <span className={styles.count}>
+                  {waiting}
+                  <span className="sr-only"> waiting for an answer</span>
+                </span>
+              )}
             </Link>
           ))}
         </nav>

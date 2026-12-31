@@ -1,0 +1,335 @@
+.page {
+  display: grid;
+  gap: var(--space-16);
+  max-width: 1040px;
+  margin-inline: auto;
+  padding: var(--space-16);
+}
+
+.page h2 {
+  margin-bottom: var(--space-12);
+}
+
+.page h3 {
+  margin: var(--space-24) 0 var(--space-8);
+  font-size: var(--size-14);
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-12);
+  margin-bottom: var(--space-8);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.points {
+  display: grid;
+  gap: var(--space-8);
+  margin-bottom: var(--space-24);
+  padding-left: var(--space-16);
+  list-style: square;
+}
+
+.points li::marker {
+  color: var(--right);
+}
+
+.columns,
+.column {
+  display: grid;
+  align-content: start;
+  align-items: start;
+  gap: var(--space-16);
+}
+
+@media (min-width: 860px) {
+  .columns {
+    grid-template-columns: 1fr 22rem;
+  }
+}
+
+.spread {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.spread li {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  align-items: center;
+}
+
+.spread li > :nth-child(2) {
+  display: grid;
+  gap: 2px;
+}
+
+.list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-12);
+  min-height: 56px;
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--line);
+}
+
+.list li:first-child {
+  border-top: 0;
+}
+
+.who {
+  display: grid;
+  flex: 1;
+  min-width: 7rem;
+  overflow-wrap: anywhere;
+}
+
+.who span {
+  font-size: var(--size-14);
+}
+
+.friend {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: 48px;
+  text-decoration: none;
+}
+
+.friend:hover strong {
+  text-decoration: underline;
+}
+
+.note {
+  margin-block: var(--space-12);
+  color: var(--muted);
+  font-size: var(--size-14);
+}
+
+.board {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.board td,
+.board th {
+  height: 52px;
+  padding: var(--space-4) var(--space-8);
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.board tr > :first-child {
+  width: 52px;
+}
+
+.board tr > :last-child {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.board tr[data-you] {
+  background: var(--raised);
+}
+
+.board tr[data-you] th {
+  font-weight: 700;
+}
+
+/* Places look like tiles: the first is in the right place, the next two are near it. */
+.place {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  width: max-content;
+  height: 36px;
+  padding: 0 var(--space-4);
+  border: 2px solid var(--control);
+  border-radius: var(--corner-tile);
+  font-weight: 700;
+}
+
+.place[data-place="1"] {
+  border-color: var(--right);
+  background: var(--right);
+  color: var(--on-right);
+}
+
+.place[data-place="2"],
+.place[data-place="3"] {
+  border-color: var(--near);
+}
+
+.add {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.add label {
+  font-weight: 600;
+}
+
+.add p:empty {
+  position: absolute;
+}
+
+.line {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.line input {
+  flex: 1;
+  width: 100%;
+}
+
+.privacy label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.privacy input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--right);
+}
+
+.profile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+}
+
+.duel {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-8);
+}
+
+.duel div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--control);
+  border-radius: var(--corner-tile);
+}
+
+.duel div[data-side="you"] {
+  border-top-color: var(--right);
+}
+
+.duel div[data-side="friend"] {
+  border-top-color: var(--near);
+}
+
+.duel dt {
+  color: var(--muted);
+  font-size: var(--size-14);
+  overflow-wrap: anywhere;
+}
+
+.duel dd {
+  font-size: var(--size-28);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-16);
+  margin-bottom: var(--space-8);
+  font-size: var(--size-14);
+}
+
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.legend span::before {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--near);
+  content: "";
+}
+
+.legend span[data-side="you"]::before {
+  background: var(--right);
+}
+
+/* The number stands behind the bar, which leaves room for it. */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  height: 16px;
+  font-size: var(--size-12);
+  line-height: 1;
+}
+
+.bar::before {
+  width: calc((100% - 3rem) * var(--share));
+  min-width: 2px;
+  height: 100%;
+  border-radius: 0 var(--corner-tile) var(--corner-tile) 0;
+  background: var(--near);
+  content: "";
+}
+
+.bar[data-side="you"]::before {
+  background: var(--right);
+}
+
+.figures {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.figures :is(td, th) {
+  padding: var(--space-8) 0 var(--space-8) var(--space-12);
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.figures thead :is(td, th) {
+  border-top: 0;
+  color: var(--muted);
+  font-size: var(--size-14);
+}
+
+.figures tr > :first-child {
+  padding-left: 0;
+  text-align: left;
+}

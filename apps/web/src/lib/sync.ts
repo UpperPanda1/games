@@ -10,6 +10,7 @@ import {
   toSynced,
 } from './games.ts'
 import { RequestError, request } from './queries.ts'
+import { setWaiting } from './requests.ts'
 
 const LONG_AWAY = 5 * 60_000
 
@@ -59,6 +60,7 @@ async function exchangeAll(closing: boolean): Promise<void> {
     const rows = decodeGames(answer.games)
     if (!rows) throw new Error('The answer cannot be read')
     storeSynced(id, new Map(batch), rows, answer.rev, answer.rev < since)
+    if (answer.asked !== undefined) setWaiting(answer.asked)
     const known = new Set(rows.map(({ no }) => no))
     for (const [no] of batch) if (!known.has(no)) unknown.add(no)
     batch = waiting()
@@ -71,7 +73,7 @@ async function exchange(
   since: number,
   games: readonly [number, SavedGame][],
   closing: boolean,
-): Promise<{ rev: number; games: string }> {
+): Promise<{ rev: number; games: string; asked?: number }> {
   const body = {
     player,
     since,

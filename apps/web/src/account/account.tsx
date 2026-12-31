@@ -1,7 +1,7 @@
 import { type Account, LONGEST_NAME, type Me, passwordProblem } from '@games/core'
 import { useMutation } from '@tanstack/react-query'
 import { type FormEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { Problem } from '../app/problem.tsx'
 import { useAccount } from '../lib/account.ts'
 import { addGuestGames, guestGames, useGames } from '../lib/games.ts'
@@ -10,9 +10,10 @@ import { keyFrom } from '../lib/password.ts'
 import { request } from '../lib/queries.ts'
 import { syncGames } from '../lib/sync.ts'
 import controls from '../ui/controls.module.css'
+import { ErrorText } from '../ui/error-text.tsx'
 import styles from './account.module.css'
 import { PasswordFields, sameTwice } from './password-fields.tsx'
-import { ErrorText, post, SignIn } from './sign-in.tsx'
+import { post, SignIn } from './sign-in.tsx'
 
 const games = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'game' : 'games'}`
 
@@ -108,6 +109,8 @@ interface Added {
 
 function Signed({ account, shown }: { account: Account; shown: RefObject<number> }) {
   const [added, setAdded] = useState<Added | null>(null)
+  // Someone who came from the friends page wants to go on there.
+  const back: unknown = useLocation().state?.back
   return (
     <main className={styles.page}>
       <title>Account</title>
@@ -116,11 +119,18 @@ function Signed({ account, shown }: { account: Account; shown: RefObject<number>
         <p className={styles.muted}>Signed in as {account.username}</p>
         <Saved />
       </div>
+      {typeof back === 'string' && back.startsWith('/friends') && (
+        <div>
+          <Link className={controls.primary} to={back}>
+            Go on to your friends
+          </Link>
+        </div>
+      )}
       <GuestGames added={added} onAdded={setAdded} />
       <Name key={account.name} account={account} />
       <ChangePassword username={account.username} />
       <SignOut />
-      <section>
+      <section className={controls.panel}>
         <h2>Your data</h2>
         <p>
           Download your account and all games as one file, or delete them.{' '}
@@ -188,7 +198,7 @@ function GuestGames({ added, onAdded }: GuestProps) {
     )
   }
   return (
-    <section>
+    <section className={controls.panel}>
       <h2>Games from before</h2>
       <p>
         {games(count)} {count === 1 ? 'was' : 'were'} played in this browser without an account.
@@ -230,7 +240,7 @@ function Name({ account }: { account: Account }) {
     if (!save.isPending) save.mutate()
   }
   return (
-    <form className={styles.form} onSubmit={submit}>
+    <form className={`${controls.panel} ${styles.form}`} onSubmit={submit}>
       <div className={`${styles.row} ${styles.field}`}>
         <div className={styles.field}>
           <label htmlFor="name">Name</label>
@@ -285,7 +295,7 @@ function ChangePassword({ username }: { username: string }) {
     if (!change.isPending) change.mutate()
   }
   return (
-    <section>
+    <section className={controls.panel}>
       <h2>Change password</h2>
       <form className={styles.form} onSubmit={submit}>
         {/* Tells a password manager which entry to update. */}
@@ -339,7 +349,7 @@ function SignOut() {
     onSuccess: () => forget('sent'),
   })
   return (
-    <section>
+    <section className={controls.panel}>
       <h2>Sign out</h2>
       <p>
         Your games stay in your account and leave this browser.
@@ -377,7 +387,7 @@ function Delete() {
     onSuccess: () => forget('all'),
   })
   return (
-    <section>
+    <section className={controls.panel}>
       <h2>Delete account</h2>
       <p>
         {sure

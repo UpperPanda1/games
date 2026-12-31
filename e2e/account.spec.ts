@@ -1,22 +1,16 @@
-import { type Browser, expect, type Page, type TestInfo, test } from '@playwright/test'
-import { answersFrom, checkScreen, guess, openPuzzle } from './helpers.ts'
+import { type Browser, expect, type Page, test } from '@playwright/test'
+import {
+  answersFrom,
+  checkScreen,
+  elsewhere,
+  guess,
+  nameFor,
+  openPuzzle,
+  PASSWORD,
+  signUp,
+} from './helpers.ts'
 
-/** Every device sits in a network of its own, or the limits on accounts would stop the tests. */
-const elsewhere = () => ({ 'cf-connecting-ip': `10.0.0.${Math.random()}` })
 test.use({ extraHTTPHeaders: async ({ browserName: _ }, use) => use(elsewhere()) })
-
-const PASSWORD = 'correct horse battery'
-const nameFor = (what: string, info: TestInfo) =>
-  `${what}_${info.project.name}_${Date.now() % 100_000}`.slice(0, 20)
-
-async function signUp(page: Page, username: string) {
-  await page.getByRole('button', { name: 'Create an account' }).click()
-  await page.getByLabel('Username').fill(username)
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
-  await page.getByLabel('Password again').fill(PASSWORD)
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible()
-}
 
 async function signIn(page: Page, username: string, password = PASSWORD) {
   await page.getByLabel('Username').fill(username)

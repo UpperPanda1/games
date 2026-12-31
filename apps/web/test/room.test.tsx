@@ -1,6 +1,8 @@
 import {
+  type Circle,
   type ClientMessage,
   createRoom,
+  type PlayerAccount,
   type RoomEvent,
   type RoomState,
   type ServerMessage,
@@ -14,8 +16,18 @@ import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../src/app/routes.tsx'
+import { setAccount } from '../src/lib/account.ts'
 
 const WORDS = ['zebra', 'mango', 'tulip'].map((answer, i) => ({ answer, no: 100 + i }))
+const FIGURES = {
+  points: 0,
+  played: 0,
+  won: 0,
+  guesses: 0,
+  streak: 0,
+  roomsPlayed: 0,
+  roomsWon: 0,
+}
 const accepted = { has: (word: string) => word !== 'aahed' }
 
 /** The room's real rules, with the network and the storage left out. */
@@ -23,6 +35,8 @@ class LocalRoom {
   state: RoomState = createRoom({ words: 'past', rounds: 3, seconds: 180, hard: false }, Date.now())
   socket: FakeSocket | null = null
   seat = -1
+  /** The session of this browser. */
+  account: PlayerAccount | null = null
   /** While true, answers wait, as they do on a slow network. */
   slow = false
 
@@ -33,7 +47,12 @@ class LocalRoom {
   }
   hear(message: ClientMessage) {
     if (message.type === 'hello') {
-      this.run({ type: 'join', token: message.token, name: message.name })
+      this.run({
+        type: 'join',
+        token: message.token,
+        name: message.name,
+        account: this.account,
+      })
       this.seat = seatFor(this.state, message) ?? -1
     } else {
       const event = message.type === 'start' ? { ...message, words: WORDS } : message
@@ -301,6 +320,45 @@ describe('the host in charge', () => {
     expect(screen.queryByRole('button', { name: /^Remove|^Lock/ })).toBeNull()
     room.other({ type: 'lock', seat: 0, locked: true })
     expect(screen.getByText('The host has locked the room.')).toBeTruthy()
+  })
+})
+
+describe('players with an account', () => {
+  const circle = (more: Partial<Circle> = {}): Circle => ({
+    you: { ...FIGURES, username: 'ana', name: 'Ana' },
+    friends: [{ ...FIGURES, username: 'cleo_1', name: 'Cleo' }],
+    asked: [],
+    waiting: [],
+    rooms: [],
+    showRooms: true,
+    ...more,
+  })
+
+  it('can become friends in the room', async () => {
+    setAccount({ id: 'a', username: 'ana', name: 'Ana' })
+    let now = circle()
+    const fetch = vi.fn(async (_path: string, _init?: RequestInit) => Response.json(now))
+    vi.stubGlobal('fetch', fetch)
+    room.account = { id: 'a', username: 'ana' }
+    await open('/r/K7MPQ2')
+    await screen.findByText('K7MPQ2')
+    const join = (name: string) =>
+      room.other({
+        type: 'join',
+        token: name,
+        name,
+        account: { id: name, username: `${name.toLowerCase()}_1` },
+      })
+    join('Ben')
+    join('Cleo')
+    room.other({ type: 'join', token: 'g', name: 'Guest' })
+    expect(await screen.findByText(/^Your friends see this room/)).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /as a friend$/ })).toHaveLength(1)
+    now = circle({ waiting: ['ben_1'] })
+    fireEvent.click(screen.getByRole('button', { name: 'Add Ben as a friend' }))
+    expect(await screen.findByText('Asked')).toBeTruthy()
+    expect(fetch.mock.calls.at(-1)?.[1]?.body).toBe('{"username":"ben_1"}')
+    setAccount(null)
   })
 })
 

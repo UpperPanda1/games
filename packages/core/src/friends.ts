@@ -1,0 +1,124 @@
+/** Friends and open requests of one player, together. */
+export const MOST_FRIENDS = 200
+/** Finished puzzles before an average or a share of wins has a place on a board. */
+export const ENOUGH_GAMES = 10
+
+export interface Tally {
+  /** Points of this week. */
+  points: number
+  played: number
+  won: number
+  /** All guesses, with 7 for a miss. */
+  guesses: number
+  /** The most wins in a row. */
+  streak: number
+  roomsPlayed: number
+  roomsWon: number
+}
+
+export interface Friend extends Tally {
+  username: string
+  name: string
+}
+
+/** A live room that friends are in. */
+export interface FriendRoom {
+  /** Null while the host lets nobody new in. */
+  code: string | null
+  players: number
+  playing: boolean
+  /** Usernames of the friends in it. */
+  friends: string[]
+}
+
+export interface Circle {
+  you: Friend
+  friends: Friend[]
+  /** People who want to be friends. */
+  asked: { username: string; name: string }[]
+  /** Whom you have asked. Their name is not known until they say yes. */
+  waiting: string[]
+  rooms: FriendRoom[]
+  /** Whether friends see the room you are in. */
+  showRooms: boolean
+}
+
+export interface Shared {
+  no: number
+  /** Guesses, with 7 for a miss. */
+  you: number
+  friend: number
+}
+
+export interface Comparison {
+  you: Friend
+  friend: Friend
+  friendsSince: number
+  /** Every puzzle that both have finished, newest puzzle first. */
+  shared: Shared[]
+}
+
+/** What a friend did with one puzzle. */
+export interface FriendResult {
+  username: string
+  name: string
+  guesses: string[]
+}
+
+export const RANKINGS = ['week', 'average', 'solved', 'rate', 'streak', 'rooms'] as const
+export type Ranking = (typeof RANKINGS)[number]
+
+/** The figure that a board goes by, or null if there is not enough to go by yet. */
+export function figure(board: Ranking, tally: Tally): number | null {
+  const { played, won } = tally
+  switch (board) {
+    case 'week':
+      return tally.points
+    case 'average':
+      return played < ENOUGH_GAMES ? null : tally.guesses / played
+    case 'solved':
+      return won
+    case 'rate':
+      return played < ENOUGH_GAMES ? null : won / played
+    case 'streak':
+      return tally.streak
+    case 'rooms':
+      return tally.roomsWon
+    default:
+      return board satisfies never
+  }
+}
+
+export interface Ranked<T> {
+  person: T
+  value: number | null
+  /** Null for someone who has nothing to rank yet. */
+  place: number | null
+}
+
+/** Best first, and equal figures share a place. Whoever has no figure yet comes last. */
+export function rank<T extends Friend>(board: Ranking, people: readonly T[]): Ranked<T>[] {
+  const lowWins = board === 'average'
+  const rows = people.map((person) => {
+    const value = figure(board, person)
+    // Nothing done is no first place, even if nobody did more.
+    return { person, value, place: null, counts: value !== null && (lowWins || value > 0) }
+  })
+  rows.sort((a, b) => {
+    if (a.counts !== b.counts) return a.counts ? -1 : 1
+    const better = a.counts ? (b.value ?? 0) - (a.value ?? 0) : 0
+    return (lowWins ? -better : better) || (a.person.username < b.person.username ? -1 : 1)
+  })
+  let place = 0
+  return rows.map(({ person, value, counts }, i) => {
+    if (value !== rows[i - 1]?.value) place = i + 1
+    return { person, value, place: counts ? place : null }
+  })
+}
+
+/** Monday, 0:00 UTC, before or at this moment. */
+export function weekStart(now: number): number {
+  const day = 86_400_000
+  // The first of January 1970 was a Thursday.
+  return now - ((now + 3 * day) % (7 * day))
+}

@@ -243,8 +243,28 @@ accounts.get('/me/export', signedIn, async (c) => {
   )
     .bind(account.id)
     .all()
+  const { results: wishes } = await c.env.DB.prepare(
+    `SELECT email, state FROM friends JOIN user ON user.id = friend_id WHERE user_id = ?
+     ORDER BY email`,
+  )
+    .bind(account.id)
+    .all<{ email: string; state: string }>()
+  const own = await c.env.DB.prepare(
+    `SELECT show_rooms = 1 AS showRooms, rooms_played AS roomsPlayed, rooms_won AS roomsWon
+     FROM players WHERE user_id = ?`,
+  )
+    .bind(account.id)
+    .first()
+  const people = (state: string) =>
+    wishes.filter((wish) => wish.state === state).map(({ email }) => usernameOf(email))
   c.header('content-disposition', 'attachment; filename="my-games.json"')
-  return c.json({ account, games: results })
+  return c.json({
+    account,
+    friendsAndRequests: people('yes'),
+    declined: people('no'),
+    rooms: own,
+    games: results,
+  })
 })
 
 accounts.delete('/me', signedIn, async (c) => {

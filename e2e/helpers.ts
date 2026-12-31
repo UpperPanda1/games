@@ -74,3 +74,20 @@ export async function checkScreen(page: Page, info: TestInfo, name: string) {
   )
   expect(extra, 'sideways scrolling').toBe(0)
 }
+
+/** Every device sits in a network of its own, or the limits on accounts would stop the tests. */
+export const elsewhere = () => ({ 'cf-connecting-ip': `10.0.0.${Math.random()}` })
+
+export const PASSWORD = 'correct horse battery'
+export const nameFor = (what: string, info: TestInfo) =>
+  `${what}_${info.project.name}_${Date.now() % 100_000}`.slice(0, 20)
+
+/** From the account page to a new account. */
+export async function signUp(page: Page, username: string) {
+  await page.getByRole('button', { name: 'Create an account' }).click()
+  await page.getByLabel('Username').fill(username)
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByLabel('Password again').fill(PASSWORD)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible()
+}

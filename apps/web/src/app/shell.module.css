@@ -96,6 +96,22 @@
   top: var(--space-8);
 }
 
+/* How many requests wait. A tile in the color of a letter that still has to find its place. */
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: var(--space-4);
+  padding: 0 var(--space-4);
+  border: 2px solid var(--near);
+  border-radius: var(--corner-tile);
+  color: var(--text);
+  font-size: var(--size-12);
+  font-weight: 700;
+  line-height: 1;
+}
+
 /* Set apart from the sections, because it leads to you and not to puzzles. */
 .account {
   margin-left: var(--space-4);

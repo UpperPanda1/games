@@ -1,5 +1,6 @@
 import { MAX_PLAYERS, MIN_PLAYERS, type RoomView } from '@games/core'
 import { useState } from 'react'
+import { useCircle } from '../lib/friends.ts'
 import controls from '../ui/controls.module.css'
 import { People } from './people.tsx'
 import styles from './room.module.css'
@@ -15,6 +16,8 @@ interface Props {
 export function Lobby({ code, view, send }: Props) {
   const [copied, setCopied] = useState('')
   const { config, players, host, you } = view
+  const circle = useCircle().data
+  const seen = circle?.showRooms && circle.friends.length > 0
   const here = players.filter((player) => player.here).length
   const hostName = players.find((player) => player.seat === host)?.name ?? 'the host'
   const link = `${window.location.origin}/r/${code}`
@@ -44,6 +47,13 @@ export function Lobby({ code, view, send }: Props) {
           </button>
           <span role="status">{copied}</span>
         </div>
+        {seen && (
+          <p className={styles.hint}>
+            {view.locked
+              ? 'Your friends see that you are in a room, but cannot join while it is locked.'
+              : 'Your friends see this room on their Friends page and can join.'}
+          </p>
+        )}
       </section>
       <section aria-labelledby="players" className={controls.panel}>
         <h2 id="players">

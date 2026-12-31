@@ -6,6 +6,7 @@ import { useRemember } from '../lib/me.ts'
 import { keyFrom } from '../lib/password.ts'
 import { request } from '../lib/queries.ts'
 import controls from '../ui/controls.module.css'
+import { ErrorText } from '../ui/error-text.tsx'
 import { HumanCheck } from '../ui/human-check.tsx'
 import styles from './account.module.css'
 import { PasswordFields, sameTwice } from './password-fields.tsx'
@@ -140,14 +141,5 @@ export function SignIn({ me: { open, human }, creating, onSwitch, known }: Props
         <Link to="/privacy">What is stored</Link>
       </p>
     </form>
-  )
-}
-
-export function ErrorText({ error }: { error: Error | null }) {
-  if (!error) return null
-  return (
-    <p className={styles.error} role="alert">
-      {error.message}
-    </p>
   )
 }

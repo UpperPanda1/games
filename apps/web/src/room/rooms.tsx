@@ -2,6 +2,8 @@ import { ROOM_ROUNDS, ROOM_SECONDS, type RoomConfig } from '@games/core'
 import { useMutation } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { FriendRooms } from '../friends/friend-rooms.tsx'
+import { useCircle } from '../lib/friends.ts'
 import { request } from '../lib/queries.ts'
 import { Choices } from '../ui/choices.tsx'
 import controls from '../ui/controls.module.css'
@@ -23,6 +25,7 @@ export function Rooms() {
   const [name, setName] = useState(savedName)
   const [code, setCode] = useState('')
   const navigate = useNavigate()
+  const circle = useCircle({ live: true }).data
   const change = (part: Partial<RoomConfig>) => setConfig((now) => ({ ...now, ...part }))
 
   const create = useMutation({
@@ -59,7 +62,8 @@ export function Rooms() {
           Two to eight people get the same words at the same time. Fewest guesses wins, then speed.
         </p>
       </div>
-      <form className={styles.join} onSubmit={join}>
+      <FriendRooms circle={circle} />
+      <form className={`${controls.panel} ${styles.join}`} onSubmit={join}>
         <label htmlFor="code">Have a code or a link?</label>
         <div className={styles.line}>
           <input
@@ -77,7 +81,7 @@ export function Rooms() {
           </button>
         </div>
       </form>
-      <form className={styles.form} onSubmit={submit}>
+      <form className={`${controls.panel} ${styles.form}`} onSubmit={submit}>
         <h2>New room</h2>
         <NameField value={name} onChange={setName} />
         <Choices

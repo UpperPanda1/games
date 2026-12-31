@@ -1,5 +1,6 @@
 import type { PlayerView, RoomView } from '@games/core'
 import { useState } from 'react'
+import { useCircle, useFriendChange } from '../lib/friends.ts'
 import controls from '../ui/controls.module.css'
 import { Initial } from '../ui/initial.tsx'
 import styles from './room.module.css'
@@ -41,9 +42,29 @@ export function People({ view, send }: Props) {
   )
 }
 
+/** For players with an account who are not friends yet. */
+function AddFriend({ username, name }: { username: string; name: string }) {
+  const circle = useCircle().data
+  const change = useFriendChange()
+  if (!circle || circle.friends.some((friend) => friend.username === username)) return null
+  if (circle.waiting.includes(username)) return <span className={styles.muted}>Asked</span>
+  return (
+    <button
+      type="button"
+      className={styles.quiet}
+      aria-label={`Add ${name} as a friend`}
+      title={change.error?.message}
+      disabled={change.isPending}
+      onClick={() => change.mutate({ add: username })}
+    >
+      {change.isError ? 'Did not work' : 'Add friend'}
+    </button>
+  )
+}
+
 function Person({ player, view, send }: Props & { player: PlayerView }) {
   const [sure, setSure] = useState(false)
-  const { seat, name, here } = player
+  const { seat, name, username, here } = player
   const notes = [
     seat === view.you && 'you',
     seat === view.host && 'host',
@@ -55,6 +76,9 @@ function Person({ player, view, send }: Props & { player: PlayerView }) {
       <Initial name={name} />
       <span className={styles.name}>{name}</span>
       {notes.length > 0 && <span className={styles.muted}>{notes.join(', ')}</span>}
+      {username !== null && seat !== view.you && !sure && (
+        <AddFriend username={username} name={name} />
+      )}
       {removable && !sure && (
         <button
           type="button"

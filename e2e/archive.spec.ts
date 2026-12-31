@@ -170,7 +170,7 @@ test('the site opens on the latest puzzle, with every part one step away', async
     await expect(page.getByRole('heading', { name: 'Rooms' })).toBeVisible()
     await page.goBack()
   }
-  await page.getByRole('link', { name: 'Archive' }).first().click()
+  await page.getByRole('link', { name: 'Archive', exact: true }).first().click()
   await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
   await page.getByRole('link', { name: 'Play', exact: true }).click()
   await expect(page.getByRole('heading', { name: `#${latest}` })).toBeVisible()

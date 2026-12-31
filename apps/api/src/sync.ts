@@ -9,6 +9,7 @@ import {
 import type { Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { allowed } from './counts.ts'
+import { COUNT_REQUESTS } from './friends.ts'
 import { type App, fail, fromThisSite, readJson } from './http.ts'
 import { syncRequest } from './messages.ts'
 
@@ -33,7 +34,10 @@ WHERE true
 ON CONFLICT (user_id, pack, no) DO UPDATE SET
   status = excluded.status, guesses = excluded.guesses, n = excluded.n, hard = excluded.hard,
   imported = excluded.imported, finished_at = excluded.finished_at,
-  received_at = excluded.received_at, rev = excluded.rev
+  -- Another copy of a finished game must not count again for the week.
+  received_at = CASE WHEN results.finished_at IS NULL THEN excluded.received_at
+                     ELSE results.received_at END,
+  rev = excluded.rev
 WHERE CASE
   WHEN results.finished_at IS NULL THEN
     excluded.finished_at IS NOT NULL
@@ -94,6 +98,8 @@ interface Exchange {
   /** Ask with this number next time. */
   rev: number
   games: string
+  /** How many people want to be friends and wait for an answer. */
+  asked: number
 }
 
 export async function exchange(
@@ -108,11 +114,13 @@ export async function exchange(
   const list = JSON.stringify(rows)
   const save = db.prepare(SAVE_GAMES).bind(player, pack, list, now)
   const read = db.prepare(READ_GAMES).bind(player, pack, since, list)
-  const answers = await db.batch<{ rev: number; games: string | null }>(
-    rows.length === 0 ? [read] : [save, read],
+  const requests = db.prepare(COUNT_REQUESTS).bind(player)
+  const answers = await db.batch<{ rev: number; games: string | null; asked: number }>(
+    rows.length === 0 ? [requests, read] : [save, requests, read],
   )
   const row = answers.at(-1)?.results[0]
-  return { rev: row?.rev ?? 0, games: row?.games ?? '' }
+  const asked = answers.at(-2)?.results[0]?.asked ?? 0
+  return { rev: row?.rev ?? 0, games: row?.games ?? '', asked }
 }
 
 /** The rows to store. Works while the puzzles are switched off too, since it tells no answer. */

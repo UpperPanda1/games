@@ -32,6 +32,10 @@
   color: var(--on-right);
 }
 
+.error {
+  color: var(--danger);
+}
+
 /* Something that cannot be taken back. */
 .danger {
   composes: button;
@@ -154,10 +158,10 @@
   cursor: inherit;
 }
 
-/* A solid border and bold text, so the choice does not depend on color alone. */
+/* A thicker border and bold text, so the choice does not depend on color alone. */
 .choice:has(:checked) {
-  border-color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--text);
+  border-color: var(--right);
+  box-shadow: inset 0 0 0 1px var(--right);
   font-weight: 600;
 }
 

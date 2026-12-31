@@ -4,6 +4,7 @@ import { accountOf, accounts, signedIn } from './accounts.ts'
 import { addReport, admin } from './admin.ts'
 import { cleanUp } from './counts.ts'
 import type { AppEnv } from './env.ts'
+import { friends } from './friends.ts'
 import { type App, addressOf, fail, fromThisSite, readJson, smallBody } from './http.ts'
 import { isHuman } from './human.ts'
 import { report, roomConfig } from './messages.ts'
@@ -37,6 +38,8 @@ app.get('/packs/:pack', async (c) => {
 })
 
 app.post('/sync/:pack', syncBody, signedIn, sync)
+
+app.route('/friends', friends)
 
 app.post('/reports', smallBody, async (c) => {
   const body = report.safeParse(await readJson(c))

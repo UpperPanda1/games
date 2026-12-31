@@ -10,6 +10,7 @@ export interface AppEnv {
   ADMIN: RateLimit
   SIGN_IN: RateLimit
   SYNC: RateLimit
+  FRIENDS: RateLimit
   /** Opens the owner's page. Without it that page does not exist. */
   ADMIN_KEY?: string
   /** Signs the session cookies. Without it there are no accounts, and all else still works. */

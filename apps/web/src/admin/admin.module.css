@@ -42,10 +42,6 @@
   color: var(--muted);
 }
 
-.error {
-  color: var(--danger);
-}
-
 .reports li {
   display: grid;
   gap: var(--space-8);

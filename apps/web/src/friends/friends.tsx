@@ -1,0 +1,309 @@
+import type { Circle } from '@games/core'
+import { type FormEvent, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { useAccount } from '../lib/account.ts'
+import { useCircle, useFriendChange } from '../lib/friends.ts'
+import controls from '../ui/controls.module.css'
+import { ErrorText } from '../ui/error-text.tsx'
+import { Initial } from '../ui/initial.tsx'
+import { FriendRooms } from './friend-rooms.tsx'
+import styles from './friends.module.css'
+import { Leaderboard } from './leaderboard.tsx'
+
+export function FriendsPage() {
+  const account = useAccount()
+  const [params, setParams] = useSearchParams()
+  const invited = params.get('add')?.trim() ?? ''
+  if (!account || account.ended) return <SignedOut invited={invited} />
+  return (
+    <main className={styles.page}>
+      <title>Friends</title>
+      <div className={styles.head}>
+        <div>
+          <h1>Friends</h1>
+          <p className={styles.muted}>
+            You are <strong>{account.username}</strong>. Friends find you by that name.
+          </p>
+        </div>
+        <CopyLink username={account.username} />
+      </div>
+      {invited && invited.toLowerCase() !== account.username && (
+        <Invited username={invited} onDone={() => setParams({}, { replace: true })} />
+      )}
+      <Everything />
+    </main>
+  )
+}
+
+function SignedOut({ invited }: { invited: string }) {
+  const back = invited ? `/friends?add=${encodeURIComponent(invited)}` : '/friends'
+  return (
+    <main className={styles.page}>
+      <title>Friends</title>
+      <h1>Friends</h1>
+      <section className={controls.panel} data-accent="right">
+        <h2>{invited ? `${invited} wants to be friends` : 'Play with people you know'}</h2>
+        <ul className={styles.points}>
+          <li>See who leads this week, on average, in streaks and in rooms</li>
+          <li>Join a friend's live room with one tap</li>
+          <li>Compare your results on the same puzzles</li>
+        </ul>
+        <Link className={controls.primary} to="/account" state={{ back }}>
+          Sign in or create an account
+        </Link>
+      </section>
+    </main>
+  )
+}
+
+/** The link brings someone here with this username filled in. */
+function CopyLink({ username }: { username: string }) {
+  const [copied, setCopied] = useState('')
+  const link = `${window.location.origin}/friends?add=${encodeURIComponent(username)}`
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied('Copied')
+    } catch {
+      setCopied(link)
+    }
+  }
+  return (
+    <div className={styles.row}>
+      <span role="status" className={styles.muted}>
+        {copied}
+      </span>
+      <button type="button" className={controls.button} onClick={copy}>
+        Copy my link
+      </button>
+    </div>
+  )
+}
+
+function Invited({ username, onDone }: { username: string; onDone(): void }) {
+  const change = useFriendChange()
+  return (
+    <section className={controls.panel} data-accent="right" aria-labelledby="invited">
+      <h2 id="invited">Add {username} as a friend?</h2>
+      <div className={styles.row}>
+        <button
+          type="button"
+          className={controls.primary}
+          disabled={change.isPending}
+          onClick={() => change.mutate({ add: username }, { onSuccess: onDone })}
+        >
+          Send request
+        </button>
+        <button type="button" className={controls.button} onClick={onDone}>
+          Not now
+        </button>
+      </div>
+      <ErrorText error={change.error} />
+    </section>
+  )
+}
+
+function Everything() {
+  const { data, error, refetch } = useCircle({ live: true })
+  if (!data) {
+    if (!error) return <p className={styles.muted}>Loading your friends</p>
+    return (
+      <section className={controls.panel}>
+        <h2>Your friends did not load</h2>
+        <p>{error.message}.</p>
+        <button type="button" className={controls.button} onClick={() => refetch()}>
+          Try again
+        </button>
+      </section>
+    )
+  }
+  return (
+    <>
+      {error && (
+        <p className={styles.muted} role="status">
+          {error.message}. This is how it was last time.
+        </p>
+      )}
+      <Requests circle={data} />
+      <FriendRooms circle={data} />
+      <div className={styles.columns}>
+        <Leaderboard circle={data} />
+        <div className={styles.column}>
+          <List circle={data} />
+          <Add />
+          <Waiting circle={data} />
+          <Privacy circle={data} />
+        </div>
+      </div>
+    </>
+  )
+}
+
+function Requests({ circle }: { circle: Circle }) {
+  const change = useFriendChange()
+  if (circle.asked.length === 0) return null
+  return (
+    <section className={controls.panel} data-accent="near" aria-labelledby="requests">
+      <h2 id="requests">
+        {circle.asked.length === 1 ? 'Someone wants' : `${circle.asked.length} people want`} to be
+        friends
+      </h2>
+      <ul className={styles.list}>
+        {circle.asked.map(({ username, name }) => (
+          <li key={username}>
+            <Initial name={name} />
+            <Who name={name} username={username} />
+            <span className={styles.row}>
+              <button
+                type="button"
+                className={controls.primary}
+                aria-label={`Accept ${username}`}
+                disabled={change.isPending}
+                onClick={() => change.mutate({ add: username })}
+              >
+                Accept
+              </button>
+              <button
+                type="button"
+                className={controls.button}
+                aria-label={`Decline ${username}`}
+                title="They are not told, and cannot ask again"
+                disabled={change.isPending}
+                onClick={() => change.mutate({ decline: username })}
+              >
+                Decline
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <ErrorText error={change.error} />
+    </section>
+  )
+}
+
+function Who({ name, username }: { name: string; username: string }) {
+  return (
+    <span className={styles.who}>
+      <strong>{name}</strong>
+      {name !== username && <span className={styles.muted}>{username}</span>}
+    </span>
+  )
+}
+
+function List({ circle: { friends } }: { circle: Circle }) {
+  return (
+    <section className={controls.panel} aria-labelledby="friends">
+      <h2 id="friends">{friends.length === 0 ? 'No friends yet' : `Friends, ${friends.length}`}</h2>
+      {friends.length === 0 ? (
+        <p className={styles.muted}>
+          Add someone by username, or send them your link. The board fills as you play.
+        </p>
+      ) : (
+        <ul className={styles.list}>
+          {friends
+            .toSorted((a, b) => a.name.localeCompare(b.name))
+            .map(({ name, username, won }) => (
+              <li key={username}>
+                <Link className={styles.friend} to={`/friends/${username}`}>
+                  <Initial name={name} />
+                  <Who name={name} username={username} />
+                  <span className={styles.muted}>{won.toLocaleString('en')} solved</span>
+                </Link>
+              </li>
+            ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function Add() {
+  const [username, setUsername] = useState('')
+  const [asked, setAsked] = useState('')
+  const change = useFriendChange()
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    const wanted = username.trim().toLowerCase()
+    if (change.isPending || !wanted) return
+    setAsked('')
+    change.mutate(
+      { add: wanted },
+      {
+        onSuccess: ({ friends }) => {
+          const already = friends.some((friend) => friend.username === wanted)
+          setAsked(already ? `${wanted} is your friend` : `Asked ${wanted}`)
+          setUsername('')
+        },
+      },
+    )
+  }
+  return (
+    <form className={`${controls.panel} ${styles.add}`} onSubmit={submit}>
+      <label htmlFor="username">Add by username</label>
+      <div className={styles.line}>
+        <input
+          id="username"
+          className={controls.input}
+          value={username}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={20}
+          enterKeyHint="send"
+          onChange={(event) => setUsername(event.target.value)}
+        />
+        <button type="submit" className={controls.button} disabled={change.isPending}>
+          Add
+        </button>
+      </div>
+      <p role="status">{asked}</p>
+      <ErrorText error={change.error} />
+    </form>
+  )
+}
+
+function Waiting({ circle: { waiting } }: { circle: Circle }) {
+  const change = useFriendChange()
+  if (waiting.length === 0) return null
+  return (
+    <section className={controls.panel} aria-labelledby="waiting">
+      <h2 id="waiting">Waiting for an answer</h2>
+      <ul className={styles.list}>
+        {waiting.map((username) => (
+          <li key={username}>
+            <span className={styles.who}>{username}</span>
+            <button
+              type="button"
+              className={controls.button}
+              aria-label={`Take back the request to ${username}`}
+              disabled={change.isPending}
+              onClick={() => change.mutate({ remove: username })}
+            >
+              Take back
+            </button>
+          </li>
+        ))}
+      </ul>
+      <ErrorText error={change.error} />
+    </section>
+  )
+}
+
+function Privacy({ circle: { showRooms } }: { circle: Circle }) {
+  const change = useFriendChange()
+  return (
+    <div className={styles.privacy}>
+      <label>
+        <input
+          type="checkbox"
+          checked={showRooms}
+          disabled={change.isPending}
+          onChange={(event) => change.mutate({ showRooms: event.target.checked })}
+        />
+        Friends see the room I am in and can join
+      </label>
+      <ErrorText error={change.error} />
+    </div>
+  )
+}

@@ -23,6 +23,14 @@ export const routes: RouteObject[] = [
         lazy: async () => ({ Component: (await import('../room/room.tsx')).RoomPage }),
       },
       {
+        path: 'friends',
+        lazy: async () => ({ Component: (await import('../friends/friends.tsx')).FriendsPage }),
+      },
+      {
+        path: 'friends/:username',
+        lazy: async () => ({ Component: (await import('../friends/friend.tsx')).FriendPage }),
+      },
+      {
         path: 'settings',
         lazy: async () => ({ Component: (await import('../settings/settings.tsx')).SettingsPage }),
       },

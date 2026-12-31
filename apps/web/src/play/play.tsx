@@ -25,6 +25,7 @@ import { Board, spokenGuess } from '../ui/board.tsx'
 import controls from '../ui/controls.module.css'
 import { Keyboard, keepFocus } from '../ui/keyboard.tsx'
 import { useGuessEntry } from '../ui/use-guess-entry.ts'
+import { FriendsResults } from './friends-results.tsx'
 import styles from './play.module.css'
 import { shareText } from './share-text.ts'
 
@@ -283,6 +284,7 @@ function Result({ state, finishedCount, no, answer, guesses, hard, next }: Resul
         <p className={styles.older}>Some players had to find {older.toUpperCase()} that day.</p>
       )}
       <div className={styles.links}>
+        <FriendsResults no={no} answer={answer} />
         {!account && finishedCount >= 3 && <Link to="/account">Sign in to sync your games</Link>}
         <Link to={`/about?from=/play/past/${no}#report`}>Report a problem</Link>
       </div>

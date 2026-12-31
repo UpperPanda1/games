@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useRef } from 'react'
+import { type ReactNode, useId, useRef, useState } from 'react'
 import controls from './controls.module.css'
 import styles from './dialog.module.css'
 import { keepFocus } from './keyboard.tsx'
@@ -15,6 +15,7 @@ interface Props {
 export function Dialog({ button, className, title, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const id = useId()
+  const [open, setOpen] = useState(false)
   return (
     <>
       <button
@@ -23,7 +24,10 @@ export function Dialog({ button, className, title, children }: Props) {
         aria-haspopup="dialog"
         // The focus goes back to where it was, and there the next Enter would open it again.
         onPointerDown={keepFocus}
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => {
+          setOpen(true)
+          dialog.current?.showModal()
+        }}
       >
         {button}
       </button>
@@ -32,6 +36,7 @@ export function Dialog({ button, className, title, children }: Props) {
         ref={dialog}
         className={styles.dialog}
         aria-labelledby={id}
+        onClose={() => setOpen(false)}
         onClick={(event) => {
           const { target } = event
           // A link leads away, perhaps to the same screen with something else on it.
@@ -50,7 +55,7 @@ export function Dialog({ button, className, title, children }: Props) {
               Close
             </button>
           </div>
-          {children}
+          {open && children}
         </div>
       </dialog>
     </>

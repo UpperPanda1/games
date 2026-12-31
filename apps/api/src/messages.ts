@@ -57,6 +57,13 @@ const username = z
 /** 32 bytes that the browser made from the password, which itself never gets here. */
 const key = z.string().regex(/^[\w-]{43}$/)
 
+/** Whom to add. Judged as a username, so that anything else is simply nobody. */
+export const friendRequest = z.object({
+  username: username.transform(({ stored }) => stored),
+})
+
+export const roomsSwitch = z.object({ showRooms: z.boolean() })
+
 export const signUp = z.object({ username, key, human })
 export const signIn = z.object({ username, key })
 export const passwordChange = z.object({ current: key, next: key })

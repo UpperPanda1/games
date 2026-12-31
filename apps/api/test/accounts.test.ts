@@ -426,10 +426,14 @@ describe('an account', () => {
     const browser = new Browser()
     await browser.signUp('ana')
     await browser.sync(0, '1 1 1625300000000 crane,mango')
+    await new Browser().signUp('ben')
+    await browser.post('/friends', { username: 'ben' })
     const response = await browser.get('/me/export')
     expect(response.headers.get('content-disposition')).toContain('attachment')
     expect(await response.json()).toMatchObject({
       account: { username: 'ana' },
+      friendsAndRequests: ['ben'],
+      declined: [],
       games: [{ pack: 'past', no: 1, status: 'won', guesses: 'crane,mango', hard: 1 }],
     })
     expect((await new Browser().get('/me/export')).status).toBe(401)
