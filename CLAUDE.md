@@ -10,10 +10,10 @@ It is independent and unofficial. The New York Times owns the Wordle trademark.
 
 ## Current state
 
-- **Phase:** 0 and 1 are built and tested. Phase 2 (accounts and sync) is next.
-- **Works now:** the calendar with filters, the solo game, statistics, offline play, settings, live rooms from lobby to rematch, the About page with a report form, and the owner's page at `/admin`. All of it runs locally with `pnpm dev`.
-- **Not there yet:** nothing is deployed. No accounts, sync, friends or boards.
-- **Next:** the owner's first deploy (`DEPLOYMENT.md`), then "Phase 2 checklist" below.
+- **Phase:** 0, 1 and 2 are built and tested. Phase 3 (rooms: history, host controls, limits) is next.
+- **Works now:** the calendar with filters, the solo game, statistics, offline play, settings, live rooms from lobby to rematch, accounts with sync, export and deletion, the About and privacy pages, and the owner's page at `/admin`. All of it runs locally with `pnpm dev`.
+- **Not there yet:** nothing is deployed. No friends, boards or room history. Google, Resend and Turnstile have only been tested with stand-ins.
+- **Next:** the owner's first deploy (`DEPLOYMENT.md`), then "Phase 3 checklist" below.
 
 Update this section in the same change that finishes a phase or moves the next step.
 
@@ -26,7 +26,7 @@ Update this section in the same change that finishes a phase or moves the next s
 | Tables, queries, API routes, room messages, deploy steps | `docs/build-reference.md` |
 | Where things stand, known gaps, what waits for the owner | `HANDOFF.md` |
 | Putting the site online, releases, backups, the off switch | `DEPLOYMENT.md` |
-| What a finished phase decided, measured and left open | `docs/phase-0.md`, `docs/phase-1.md` |
+| What a finished phase decided, measured and left open | `docs/phase-0.md`, `docs/phase-1.md`, `docs/phase-2.md` |
 | How the screens look now | the `screens` branch, renewed by every push to `main` |
 
 Read only the section you need. If code and docs disagree, find out which is right, then fix both in one change. When a phase ends, bring `HANDOFF.md` up to date.
@@ -65,9 +65,11 @@ For smaller choices, pick the option that fits this file, say which one, and car
 | Packs | Every answer of a pack sits in one `packs` row, rebuilt from `puzzles` by `REBUILD_PACK` after each change. The server cuts it by date |
 | Solo games | Local storage, one key per puzzle (`game:past:1062`), read once and kept in memory. The guesses decide whether a game is finished, not the saved time |
 | Offline | A hand-written service worker keeps the files of one build. The app itself keeps the pack, so the off switch can erase it. An update waits until the player taps Reload |
-| Owner's page | One secret, `ADMIN_KEY`, sent with each request. Without the secret the routes answer 404. Accounts replace it in phase 2 |
+| Owner's page | One secret, `ADMIN_KEY`, sent with each request. Without the secret the routes answer 404. An owner account could replace it later |
 | Pages that are not files | The Worker answers them with `index.html`, and a missing file with 404 (`src/pages.ts`). Cloudflare's own fallback would answer a missing script with a page |
-| Sign-in | Better Auth: guest, Google, six-digit email code. No passwords |
+| Sign-in | Better Auth: Google and a six-digit email code. No passwords. Its own routes stay closed except Google's way back. `accounts.ts` holds the site's routes and limits. Guests on the server come with room history |
+| Sync | Only through an account, by one route: `POST /api/sync/past` sends what changed here and returns what changed elsewhere. A revision that rises with every write of a player says what is new, never a time |
+| Email codes | Off until the Turnstile keys are set, because emails are few and shared by everyone |
 | Solo guesses | Checked in the browser for speed and offline play, then checked again by the server on save |
 | Puzzle source | The database, after the first load. Handed out by `GET /api/packs/:pack`, which checks the on/off switch |
 | Order of work | Archive, accounts, rooms, friends, analytics, launch |
@@ -82,6 +84,8 @@ apps/web              React app, and the build for everything
   src/play            Solo game
   src/stats           Track record of this device
   src/about           About page and report form
+  src/account         Sign-in and account page
+  src/privacy         Privacy page
   src/admin           The owner's page
   src/room            Room screens, and room-socket.ts for reconnecting
   src/ui              Board, keyboard, typing, buttons
@@ -89,12 +93,15 @@ apps/web              React app, and the build for everything
   sw, precache.ts     Service worker, and the build step that lists its files
 apps/api              Worker: routes and live rooms
   src/admin.ts        The owner's routes and reports
+  src/accounts.ts     Sign-in, account, export, deletion. auth.ts sets up the library
+  src/sync.ts         Saves and returns games
   src/room.ts         Durable Object shell: storage, sockets, alarm. No rules here
   migrations          SQL, applied in order
   wrangler.jsonc      Every Cloudflare setting
-packages/core         Pure rules: mark, game, score, dates, stats, pack, room, room-view
+packages/core         Pure rules: mark, game, score, dates, stats, sync, pack, room, room-view
 data                  puzzles.csv, word lists, ATTRIBUTION.md, scripts, checks
 e2e                   Playwright tests
+scripts               Local mailbox and keys
 docs                  Plan, design, build reference
 ```
 
@@ -105,7 +112,7 @@ docs                  Plan, design, build reference
 | Command | Does |
 | --- | --- |
 | `pnpm install` | First step. Node 22.22 or newer, pnpm 10 |
-| `pnpm dev` | Fills the local database, then runs the site, Worker and rooms at http://localhost:5173 |
+| `pnpm dev` | Fills the local database, then runs the site, Worker, rooms and a mailbox that prints sign-in codes, at http://localhost:5173 |
 | `pnpm check` | Biome, then `tsc` across the workspace. `pnpm fix` repairs what it can |
 | `pnpm test` | Every unit, Worker and screen test, in about 6 seconds. `pnpm test <path>` runs one file, `--project core`, `data`, `api` or `web` one part |
 | `pnpm e2e` | Builds, then Playwright at 360 px and 1280 px. Needs `pnpm exec playwright install chromium` once |
@@ -136,11 +143,14 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - Weekly board: only the first 10 finished puzzles per UTC day earn points, by the day the server receives them. Imported games earn none.
 - Room round: `(7 - g) * 100` plus 0 to 99 for the share of time left. Fewer guesses must always beat speed.
 
-**Merging two devices**
+**Two copies of one game** (one account, two devices)
 
-- Finished beats in progress. Between two finished games, the earlier finish wins.
+- `replaces` in `packages/core/src/sync.ts` and `SAVE_GAMES` in `apps/api/src/sync.ts` hold the same rule. Change both, and the test that compares them.
+- Finished beats in progress. Between two finished games, the earlier finish wins, then fewer guesses, then the alphabet.
 - Between two games in progress, the longer one wins if it continues the other. Otherwise the copy that reached the server first stays.
-- Rebuild totals from `results` after a merge. Never add totals together.
+- The server's answer is final for every game in the request. Only a game that went on in the meantime is sent again. Without that rule a corrected word makes the sync run forever.
+- `settle` works out the state of a sent game from its guesses. It corrects and never refuses, or the browser would send the same game forever.
+- Games of a guest are `game:past:N` in local storage, those of an account `game@ID:past:N`. They move only when the player asks.
 
 **Statistics** come from `packages/core/src/stats.ts`. A day streak counts the player's own calendar days and survives until the end of the next day. A win streak follows the order of finishing.
 
@@ -244,22 +254,26 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - **Clean-up in tests:** `saveGame` keeps games in memory. After clearing local storage, send a `storage` event with key `null`.
 - **Old servers:** if a check of the preview gives yesterday's answer, look for a preview that is still running on port 4173.
 - **Room connections:** a browser cannot read why a WebSocket was refused. To give a reason, accept it, send `end`, then close.
+- **Better Auth:** it hides a failed email, so `accounts.ts` asks it for a code and sends that itself. Its check of the tables is off because it costs 13 queries on every new server. The tests run it against the real migrations.
+- **One sync at a time:** `syncGames` returns the run that is under way, unless the account has changed. Then the next one waits for it.
+- **Promises kept from failure:** when a shared promise can fail at once, clear it in its own `catch`, not in the callback. The assignment comes after the callback and would keep the failed one.
+- **Limits in tests:** local requests have no address, so all share one. Browser tests give each device a `cf-connecting-ip` of its own.
 - **Guest accounts:** Better Auth deletes the guest when it is linked to a real account. Move room history inside the link callback, before that happens.
 - **Previews:** Workers with Durable Objects do not get per-version addresses. Use Cloudflare Previews with the staging database.
 - **Cloudflare Access:** its Worker-level policies block WebSockets. Use a hostname-based one if staging needs protecting.
 - **Word lists:** never edit `easy`, `normal`, `spicy` or `accepted` by hand. Change `blocked.txt` or `allow.txt`, run `data/scripts/build_words.py`, and read the difference.
 - **Openers:** common openers such as "salet" and "soare" are missing from the open lists. `openers.txt` adds them, and a test fails if one is refused.
 
-## Phase 2 checklist
+## Phase 3 checklist
 
-- [ ] Merge rules in `core`, tested in both orders, before any table or screen
-- [ ] Tables for users, sessions, results and totals, with a query plan for each hot query
-- [ ] Sign-in with Better Auth: guest, Google, email code. The owner has to create the Google, Resend and Turnstile keys
-- [ ] Save a result, import up to 200, fetch changes since a time
-- [ ] Turnstile in front of sign-in codes, guests and the report form
-- [ ] Sign-out, export, deletion, and a privacy page
-- [ ] Measure sign-in and a 200-game import against 10 ms on a real deploy
+- [ ] Keep the results of a finished room, and show past rooms to signed-in players
+- [ ] A seat for the account, so that a player can change devices during a game
+- [ ] Host controls: remove a player, lock the room
+- [ ] A puzzle seen in a room does not count as a normal solo game later
+- [ ] Limits and Turnstile for making rooms
+- [ ] 50 rooms of 8 simulated players with drops, checked for correct scores
+- [ ] On a real deploy: processor time of sign-in, sync and room messages
 
 ## Open questions for the owner
 
-Site name (the working title is in `apps/web/src/site.ts` and `index.html`). Where most players are, which sets the database location. Whether rooms should come before accounts. Whether search engines may index the site after launch.
+Site name (the working title is in `apps/web/src/site.ts` and `index.html`). Where most players are, which sets the database location. Whether search engines may index the site after launch.

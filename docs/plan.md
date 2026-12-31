@@ -83,6 +83,8 @@ Typical words are "cabin", "bread" and "fruit" in Easy, "elbow", "stern" and "li
 
 ## 5. Accounts, sync and merging
 
+Built in phase 2, see [phase-2.md](phase-2.md). Games sync only through an account. Two things differ from the first plan: guests get no identity on the server until rooms keep a history, and settings stay with each browser.
+
 People play first and sign up only when they want to keep or compare something.
 
 1. **Guest archive play** stays in the browser's own storage. It works offline and writes nothing to the server.
@@ -97,9 +99,9 @@ Merging follows fixed rules. Finished games end up the same whichever device syn
 | --- | --- |
 | Only one side has the puzzle | Keep it |
 | One side finished, the other in progress | Keep the finished game |
-| Both finished | Keep the one finished earlier, and tell the player the other was dropped |
+| Both finished | Keep the one finished earlier. When adding old games, say how many the account already had |
 | Both in progress, one continues the other | Keep the longer one |
-| Both in progress, different guesses | Keep the copy that reached the server first, and tell the player |
+| Both in progress, different guesses | Keep the copy that reached the server first. The game screen says that it went on elsewhere |
 | Uploaded at sign-up | Counts in personal stats, marked as imported, earns no leaderboard points |
 | Replaying a finished puzzle | Never changes the first result |
 
@@ -248,7 +250,7 @@ The gap between the last two columns is why rooms must use Cloudflare's sleeping
 
 | Risk | Control |
 | --- | --- |
-| Stolen session | Cookie that scripts cannot read, same-site, encrypted connections only, sessions can be ended from settings |
+| Stolen session | Cookie that scripts cannot read, same-site, encrypted connections only, all sessions can be ended from the account page |
 | Another site opening a room connection as you | Check the page origin and session before accepting the connection |
 | Guessing room codes | About 887 million codes and a limit on joins. The API checks that a code exists before waking a room object |
 | Sign-in code abuse | Codes last 10 minutes with 5 tries. Cloudflare Turnstile in front, a cooling-off delay in place of a lockout, and a daily email cap for the whole site with an alert |
@@ -287,7 +289,7 @@ Sizes are relative to each other, not dates.
 | --- | --- | --- | --- |
 | 0. Prepare (done, except the name) | S | Name chosen, workspace and checks set up, checked puzzle file, reviewed word lists, a two-browser room test, processor-time measurements | Two full lists agree on all puzzles, and a test room survives a refresh |
 | 1. Archive (done, not deployed) | L | Calendar, play, local stats, offline, dark theme, admin page for new days, pack switch, About page and contact address, error alerts | A guest finds and finishes any date by keyboard, on a phone, and offline. The switch-off test passes |
-| 2. Accounts and sync | M | Sign-in, merge, sign-out, export, delete, sign-in limits | Every merge rule passes in both orders, and deletion leaves no name or email |
+| 2. Accounts and sync (done, not deployed) | M | Sign-in, merge, sign-out, export, delete, sign-in limits | Every merge rule passes in both orders, and deletion leaves no name or email |
 | 3. Rooms | L | Lobby, rounds, scoring, reconnect, rematch, limits on guests and rooms, report button | 50 simulated rooms finish with correct scores despite forced drops |
 | 4. Friends and boards | M | Invites, comparison, weekly, average and room boards | A stranger cannot read anything private through any route |
 | 5. Analytics | M | Trends, opening words, information per guess | Totals match a recount from raw results |

@@ -41,7 +41,9 @@ Test cases, worked out with the same method (R right, N near, dash absent):
 
 ## Database tables
 
-Better Auth creates `user`, `session`, `account` and `verification`. These are the rest:
+Built: `puzzles`, `packs`, `reports`, and with accounts `user`, `session`, `account` and `verification` (named by Better Auth), `results` and `counts`. **For these the files in `apps/api/migrations` are the truth.** `results` there has `no`, `imported`, `received_at` and `rev` in place of some columns below, and no `profiles` table exists yet, since the name sits in `user`.
+
+The design for everything, written before the build:
 
 ```sql
 CREATE TABLE profiles (
@@ -157,7 +159,7 @@ Three small tables complete it: `invites` (a hashed token, its use, expiry and w
 
 ## Queries worth getting right
 
-Upload many saved games at once. The list travels as one JSON value, because D1 allows [100 bound values](https://developers.cloudflare.com/d1/platform/limits/) per query:
+Upload many saved games at once. The list travels as one JSON value, because D1 allows [100 bound values](https://developers.cloudflare.com/d1/platform/limits/) per query. `apps/api/src/sync.ts` holds the built version, which also breaks ties and counts revisions:
 
 ```sql
 INSERT INTO results (user_id, pack, puzzle_no, status, guesses, n, hard, origin,
@@ -219,17 +221,19 @@ ON CONFLICT DO UPDATE SET finished = finished + 1 RETURNING finished;
 
 ## API
 
-Built so far: `GET /packs/:pack`, `POST /rooms`, `GET /rooms/:code/socket`, `POST /reports` and everything under `/admin` except `/admin/users`. The rest is design.
+Built so far: `GET /packs/:pack`, `POST /rooms`, `GET /rooms/:code/socket`, `POST /reports`, everything under `/sign-in`, `/sign-out`, `/me` and `/sync`, and everything under `/admin` except `/admin/users`. The rest is design.
 
 All routes start with `/api`. Every write needs an origin check, and from phase 2 a guest or signed-in session.
 
 | Route | Does | Who |
 | --- | --- | --- |
 | `GET /packs/:pack` | The encoded puzzles, or "switched off" | Everyone |
-| `GET /me`, `PATCH /me` | Name, time zone, visibility, settings, stats totals | Self |
-| `GET /results?since=` | Results changed since a time | Self |
-| `PUT /results/:pack/:no` | Save one game: guesses, hard, local day | Signed in |
-| `POST /results/import` | Up to 200 saved games per call | Signed in |
+| `GET /me` | The account or null, the ways to sign in, the Turnstile key | Everyone |
+| `POST /sign-in/code`, `POST /sign-in/email` | Send a code, sign in with it | Everyone, limited |
+| `POST /sign-in/google`, `GET /auth/callback/google` | Google's address, and the way back | Everyone, limited |
+| `POST /sign-out` | End this session, or with `everywhere` all of them | Self |
+| `PATCH /me` | Change the name | Self |
+| `POST /sync/:pack` | `player`, `since` (a revision) and up to 200 `games`. Answers with the new revision and every game that changed or was sent, in the form of `encodeGames` | Self, 60 a minute |
 | `GET /puzzles/:pack/:no/stats` | Site average, after 20 finishes | Everyone |
 | `POST /invites`, `POST /invites/:token/accept` | Make and accept a one-use friend link | Signed in |
 | `GET /friends`, `DELETE /friends/:id` | List, remove | Signed in |
@@ -239,14 +243,14 @@ All routes start with `/api`. Every write needs an origin check, and from phase 
 | `GET /rooms/:code/socket` | Open the live connection | Guest or signed in |
 | `GET /rooms/history` | Past rooms | Self |
 | `POST /reports` | Send the owner a message: page, text up to 1,000 letters | Everyone, 3 a minute, 200 waiting at most |
-| `GET /export`, `DELETE /me` | Data export, account deletion | Self, recent sign-in |
+| `GET /me/export`, `DELETE /me` | Download, deletion | Self. Deletion needs a sign-in from the last day |
 | `GET /admin` | Next day, days due, on or off, reports. Every change below answers with the same | Owner's key |
 | `POST /admin/puzzles` | Add the next day or correct an older one: `no`, `answer`, `again`, `confirm` | Owner's key |
 | `POST /admin/pack` | Switch the past puzzles on or off | Owner's key |
 | `DELETE /admin/reports/:id`, `DELETE /admin/reports?upTo=` | Remove one report, or all up to one | Owner's key |
 | `PATCH /admin/users/:id` | Rename or suspend | Admin only |
 
-`PUT /results/:pack/:no` uses the same merge rules as the import, and the reply returns the winning copy.
+**Limits on codes:** 15 a day from one connection, 3 an hour from one connection to one mailbox, 10 an hour to one mailbox, 90 a day in all. Five tries for each code. The sender's own limits are checked first, and a refused request writes nothing.
 
 ## Live room messages
 
@@ -283,8 +287,7 @@ Later: `configure`, `remove` and `lock` for the host.
 [DEPLOYMENT.md](../DEPLOYMENT.md) has the steps for the first deploy, releases, backups and the off switch. Later phases add:
 
 - **Staging:** a second database and [Cloudflare Previews](https://developers.cloudflare.com/workers/configuration/previews/), because Workers with Durable Objects do not get the usual per-version address.
-- **Accounts:** secrets for the session, Google, Resend and Turnstile, each with `wrangler secret put`, and a Google sign-in client with the staging and live addresses.
-- **Launch:** the domain, the Resend mail records, a privacy page and terms.
+- **Launch:** the domain and terms of use.
 
 ## Adding a feature later
 

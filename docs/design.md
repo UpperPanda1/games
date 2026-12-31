@@ -15,10 +15,11 @@ The archive calendar is the home page, and a game fills the screen with nothing 
 | `/stats` | Track record and analytics | You (guests see this device's games) |
 | `/friends` | Friends, invites, boards | Signed in. Guests see what it does and a sign-in button |
 | `/friends/:id` | Side-by-side comparison | Accepted friends |
-| `/settings` | Display, play, account, data | Everyone |
+| `/settings` | Display and play, for this browser | Everyone |
+| `/account` | Sign-in, or the account: saved or not, old games, name, sign-out, download, deletion | Everyone |
 | `/about`, `/privacy` | Sources, unofficial status, contact, policies | Everyone |
 
-Four items carry all navigation: Archive, Rooms, Stats, and Friends from phase 4. Until then Settings takes the fourth place, and About is linked in the footer. They sit in a top bar on desktop and a bottom bar on phones. An account button stays at the top right of every screen outside a game, and leads to sign-in and settings. The phone bar hides during play so the keyboard gets the room.
+Four items carry all navigation: Archive, Rooms, Stats, and Friends from phase 4. Until then Settings takes the fourth place, and About is linked in the footer. They sit in a top bar on desktop and a bottom bar on phones. An account button stays at the top right of every screen outside a game. The phone bar hides during play so the keyboard gets the room.
 
 ## Archive
 

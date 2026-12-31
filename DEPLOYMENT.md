@@ -18,6 +18,7 @@ You lose nothing by it. Page files are free and unlimited on Workers too, and a 
 | Durable Object `Room` | One for each live room | `apps/api/src/room.ts` |
 | Rate limits | New rooms, reports, tries at the owner's key | `apps/api/wrangler.jsonc` |
 | Secret `ADMIN_KEY` | Opens the owner's page at `/admin` | Cloudflare only, never in git |
+| Accounts | Sign-in and saved games. Off until their keys are set | "Accounts" below |
 
 ## First deploy
 
@@ -72,6 +73,39 @@ pnpm --filter @games/api exec wrangler secret put ADMIN_KEY
 - [ ] `/admin` opens with the key. Switch the puzzles off, check in a private window, and switch them on again
 - [ ] `/assets/none.js` says "Not found", not the page
 
+## Accounts
+
+Optional, and possible at any later time. Until step 1 is done, the sign-in page says that accounts are not open yet, and everything else works.
+
+Set each secret with this command, which asks for the value:
+
+```
+pnpm --filter @games/api exec wrangler secret put NAME
+```
+
+**1. The secret for sessions.** Make it with `openssl rand -base64 48` and store it as `AUTH_SECRET`. Changing it later signs everyone out.
+
+**2. Google.** Works on a `workers.dev` address too.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), make a project, fill in the consent screen (name, support email) and publish it. The site asks only for email and profile, which needs no review by Google.
+2. Create a client of the type "Web application". As the authorized redirect address, enter `https://YOUR-ADDRESS/api/auth/callback/google`.
+3. Store its two values as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+**3. Codes by email.** Needs your own domain, because no service sends from a `workers.dev` address.
+
+1. In Cloudflare, open Turnstile and add a widget for your address, type "Managed". Store its keys as `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`. Emails stay off without them, since a script could otherwise use up a whole day's emails in minutes.
+2. Create a [Resend](https://resend.com) account, add the domain, and add the DNS records it shows. The free plan sends 100 emails a day and 3,000 a month.
+3. Store the API key as `MAIL_KEY`, and the sender as `MAIL_FROM`, for example `Word archive <codes@example.com>`.
+
+The site stops at 90 codes a day. On a larger mail plan, raise that with the secret `MAIL_PER_DAY`. The only code that knows the mail service is `apps/api/src/mail.ts`. Cloudflare's own Email Service can take its place on the $5 plan. On the free plan it sends only to addresses you have confirmed.
+
+**4. Check it.**
+
+- [ ] Signing in works with Google and with a code, and the email does not land in spam
+- [ ] A game finished on a phone shows on a computer after a reload
+- [ ] Deleting the account works
+- [ ] In Workers & Pages, `games`, Metrics, the processor time of requests stays below 10 ms. Error 1102 means that it does not. The $5 plan lifts the limit
+
 ## Later releases
 
 1. If there is a new file in `apps/api/migrations`, run `pnpm live:backup`, then `pnpm live:migrate`. Migrations only add things, so the running version keeps working.
@@ -112,7 +146,10 @@ Once this is on, every push to `main` is a release. Change rule 9 in `CLAUDE.md`
 "routes": [{ "pattern": "example.com", "custom_domain": true }]
 ```
 
-Keep "Wordle" and near spellings out of the name. Games are saved per address, so move to the final domain before inviting many people: records on the `workers.dev` address do not come along.
+3. In the domain's settings, under SSL/TLS, Edge Certificates, turn on "Always Use HTTPS".
+4. If accounts are on, add the new address to the Google client and to the Turnstile widget.
+
+Keep "Wordle" and near spellings out of the name. Games without an account are saved per address, so move to the final domain before inviting many people: records on the `workers.dev` address do not come along.
 
 **Search engines** are kept out by `X-Robots-Tag: noindex` in `apps/web/public/_headers`. Delete that line to let them in, and check `apps/web/public/robots.txt`.
 
@@ -122,7 +159,7 @@ Keep "Wordle" and near spellings out of the name. Games are saved per address, s
 | --- | --- |
 | Every few days | Open `/admin`. Add the days that are due, each checked against a second source, and read the reports |
 | Now and then | Copy added days into `data/puzzles.csv`, so that a new database starts complete. A **corrected** word has to go there too, or the next `pnpm live:seed` puts the old one back |
-| Weekly | `pnpm live:backup` writes `.wrangler/backup.sql`. Keep a copy somewhere else. Cloudflare can also rewind the database, 7 days on the free plan and 30 on the paid one |
+| Weekly | `pnpm live:backup` writes `.wrangler/backup.sql`. Keep a copy somewhere safe, because it holds the players' email addresses, and **delete copies after 30 days**: the privacy page promises that. Cloudflare can also rewind the database, 7 days on the free plan and 30 on the paid one |
 | After a problem | Workers & Pages, `games`, Logs shows every error |
 
 **If someone asks for the puzzles to be removed:** open `/admin` and switch them off. New visitors stop getting them at once. An open page asks again within 15 minutes, and a device that comes back erases its copy. A device that stays offline keeps its copy until it is online again. Rooms with dictionary words go on working. Then answer the message.
@@ -137,6 +174,10 @@ Keep "Wordle" and near spellings out of the name. Games are saved per address, s
 | "These puzzles are not available" | They are switched off in `/admin`, or `pnpm live:seed` has not run |
 | `/admin` says "Not found" | `ADMIN_KEY` is missing or shorter than 20 characters |
 | "Too many tries. Wait a minute" | More than 30 requests to the owner's page in a minute |
+| "Accounts are not open yet" | `AUTH_SECRET` is missing or shorter than 32 characters, or neither Google nor email is complete |
+| Google says "redirect_uri_mismatch" | The address in the Google client differs, even by one letter |
+| "The email could not be sent" | The log shows the answer of the mail service: 401 or 403 is the key or the domain |
+| "No more emails can be sent today" | The daily limit is reached. It starts again at 00:00 UTC |
 | Deploy fails on `database_id` | Step 2 was not finished |
 | Someone sees an old version | They have not pressed "Reload" yet. Closing every tab of the site does the same |
 

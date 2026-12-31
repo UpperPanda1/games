@@ -14,8 +14,13 @@
   margin-top: var(--space-8);
 }
 
+.page h1 + p {
+  margin-top: var(--space-4);
+}
+
 .form {
   display: grid;
+  width: 100%;
   gap: var(--space-12);
   justify-items: start;
 }
@@ -41,12 +46,22 @@
 .row {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: center;
   gap: var(--space-8);
 }
 
+.page p + .row {
+  margin-top: var(--space-12);
+}
+
 .row .field {
-  flex: 1 1 12rem;
+  flex: 0 1 22rem;
+}
+
+/* The button lines up with the box, not with its label. */
+.field > .field + button,
+.row > .field + button {
+  align-self: end;
 }
 
 .or {
