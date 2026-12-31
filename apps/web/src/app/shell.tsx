@@ -1,9 +1,11 @@
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router'
+import { updates, useUpdateReady } from '../lib/updates.ts'
 import { SITE_NAME } from '../site.ts'
 import styles from './shell.module.css'
 
 export function Shell() {
   const { pathname } = useLocation()
+  const updateReady = useUpdateReady()
   const playing = /^\/(play|r)\//.test(pathname)
   return (
     <div className={playing ? `${styles.shell} ${styles.playing}` : styles.shell}>
@@ -22,16 +24,30 @@ export function Shell() {
           <NavLink className={styles.link ?? ''} to="/rooms">
             Rooms
           </NavLink>{' '}
+          <NavLink className={styles.link ?? ''} to="/stats">
+            Stats
+          </NavLink>{' '}
           <NavLink className={styles.link ?? ''} to="/settings">
             Settings
           </NavLink>
         </nav>
       </header>
+      <div role="status">
+        {updateReady && !playing && (
+          <p className={styles.update}>
+            A new version is ready.{' '}
+            <button type="button" onClick={() => updates.apply()}>
+              Reload
+            </button>
+          </p>
+        )}
+      </div>
       <div className={styles.content} id="content" tabIndex={-1}>
         <Outlet />
       </div>
       <footer className={styles.foot}>
-        Unofficial, and not linked to The New York Times, which owns the Wordle name.
+        Unofficial, and not linked to The New York Times, which owns the Wordle name.{' '}
+        <Link to="/about">About this site</Link>
       </footer>
       <ScrollRestoration />
     </div>

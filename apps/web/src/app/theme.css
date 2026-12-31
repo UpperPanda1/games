@@ -36,6 +36,34 @@
   --corner-panel: 8px;
 }
 
+:root {
+  /* A letter in the wrong place: an outline, or a solid tile if the player prefers. */
+  --near-fill: transparent;
+  --on-near: var(--near);
+  /* What the large keyboard adds to every key. */
+  --key-extra: 0px;
+}
+
+:root[data-tiles="solid"] {
+  --near-fill: var(--near);
+  --on-near: light-dark(#ffffff, #0f1113);
+}
+
+:root[data-keyboard="large"] {
+  --key-extra: 12px;
+}
+
+:root[data-contrast="high"] {
+  --bg: light-dark(#ffffff, #000000);
+  --surface: light-dark(#ffffff, #0f1113);
+  --raised: light-dark(#e4e5e6, #2a2f35);
+  --line: light-dark(#565d66, #8a939d);
+  --control: light-dark(#30353b, #c5ccd3);
+  --muted: light-dark(#30353b, #dde1e5);
+  --absent: light-dark(#c9ccd0, #3b424a);
+  --on-absent: light-dark(#15181b, #ffffff);
+}
+
 :root[data-theme="light"] {
   color-scheme: light;
 }

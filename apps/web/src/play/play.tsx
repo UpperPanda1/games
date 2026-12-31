@@ -4,6 +4,7 @@ import {
   dayOf,
   keyMarks,
   mark,
+  OLDER_ANSWERS,
   type Pack,
   statusOf,
   type WordList,
@@ -70,7 +71,7 @@ function Puzzle({ no, answer, pack, words }: Props) {
 
   const saved = games.get(no)
   const guesses = saved?.guesses ?? NO_GUESSES
-  const hard = saved?.hard ?? settings.hard
+  const hard = saved?.hard ?? settings.hard === 'on'
   const status = statusOf(guesses, answer)
   const marks = guesses.map((guess) => mark(guess, answer))
 
@@ -119,7 +120,7 @@ function Puzzle({ no, answer, pack, words }: Props) {
             // Keeps the focus off the button, or the next Enter would switch it back.
             onPointerDown={(event) => event.preventDefault()}
             title={guesses.length > 0 ? 'This can only change before the first guess' : undefined}
-            onClick={() => changeSettings({ hard: !hard })}
+            onClick={() => changeSettings({ hard: hard ? 'off' : 'on' })}
           >
             Hard mode {hard ? 'on' : 'off'}
           </button>
@@ -175,6 +176,7 @@ interface ResultProps {
 
 function Result({ no, answer, guesses, hard, next }: ResultProps) {
   const [shared, setShared] = useState('')
+  const older = OLDER_ANSWERS.get(no)
 
   const share = async () => {
     const link = `${window.location.origin}/play/past/${no}`
@@ -201,6 +203,10 @@ function Result({ no, answer, guesses, hard, next }: ResultProps) {
         )}
       </div>
       <p role="status">{shared}</p>
+      {older && <p>Some players had to find {older.toUpperCase()} that day.</p>}
+      <Link className={styles.report} to={`/about?from=/play/past/${no}#report`}>
+        Report a problem
+      </Link>
     </section>
   )
 }

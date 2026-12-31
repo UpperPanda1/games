@@ -1,18 +1,26 @@
 import { dayOf, numberOf } from '@games/core'
 import { type KeyboardEvent, type ReactNode, useRef } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { Problem } from '../app/problem.tsx'
+import { PackProblem, Problem } from '../app/problem.tsx'
 import { type Games, nextUnplayed, useGames } from '../lib/games.ts'
 import { cannotPlay, usePack } from '../lib/queries.ts'
 import { SITE_NAME } from '../site.ts'
 import controls from '../ui/controls.module.css'
 import styles from './archive.module.css'
 import { Jump } from './jump.tsx'
-import { MONTH_NAMES, Month } from './month.tsx'
+import { type DayState, MONTH_NAMES, Month } from './month.tsx'
 
 const FIRST_YEAR = 2021
 const FIRST_MONTH = '2021-06'
 const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
+
+/** What the days look like. Each one also filters the calendar. */
+const LOOKS: readonly { look: DayState['look']; name: string }[] = [
+  { look: 'won', name: 'Solved' },
+  { look: 'lost', name: 'Not solved' },
+  { look: 'started', name: 'In progress' },
+  { look: 'open', name: 'Not played' },
+]
 
 const monthOf = (no: number) => dayOf(no).slice(0, 7)
 
@@ -29,11 +37,7 @@ export function Archive() {
   const grid = useRef<HTMLDivElement>(null)
 
   if (cannotPlay(pack)) {
-    return (
-      <Problem title="The puzzles did not load" retry={() => pack.refetch()}>
-        {pack.error?.message}.
-      </Problem>
-    )
+    return <PackProblem pack={pack} />
   }
   if (!pack.data) return <main className={styles.page} aria-busy="true" />
 
@@ -48,10 +52,13 @@ export function Archive() {
   const year = Number(month.slice(0, 4))
   const lastYear = Number(lastMonth.slice(0, 4))
 
-  // The month is in the address, so it survives opening a game and coming back.
+  const only = LOOKS.find(({ look }) => look === params.get('show'))?.look ?? null
+
+  // Month and filter are in the address, so they survive opening a game and coming back.
+  const address = (m: string, show = only) => `?m=${m}${show ? `&show=${show}` : ''}`
   const inYear = (y: number) => {
     const same = `${y}${month.slice(4)}`
-    return `?m=${same < FIRST_MONTH ? FIRST_MONTH : same > lastMonth ? lastMonth : same}`
+    return address(same < FIRST_MONTH ? FIRST_MONTH : same > lastMonth ? lastMonth : same)
   }
 
   const focusDay = (no: number) => {
@@ -66,7 +73,7 @@ export function Archive() {
     event.preventDefault()
     if (monthOf(to) === month) return focusDay(to)
     // The new month has to be on the page before one of its days can take the focus.
-    navigate(`?m=${monthOf(to)}`, { replace: true, preventScrollReset: true, flushSync: true })
+    navigate(address(monthOf(to)), { replace: true, preventScrollReset: true, flushSync: true })
     focusDay(to)
   }
 
@@ -102,13 +109,13 @@ export function Archive() {
         <Jump count={count} />
       </div>
       <div className={styles.stepper}>
-        <Step to={addMonths(month, -1)} shown={month > FIRST_MONTH} label="Month before">
+        <Step to={address(addMonths(month, -1))} shown={month > FIRST_MONTH} label="Month before">
           <path d="M15 5l-7 7 7 7" />
         </Step>
         <select
           aria-label="Month"
           value={month}
-          onChange={(event) => navigate(`?m=${event.target.value}`, { replace: true })}
+          onChange={(event) => navigate(address(event.target.value), { replace: true })}
         >
           {MONTH_NAMES.map((name, i) => {
             const value = `${year}-${String(i + 1).padStart(2, '0')}`
@@ -120,7 +127,7 @@ export function Archive() {
             )
           })}
         </select>
-        <Step to={addMonths(month, 1)} shown={month < lastMonth} label="Month after">
+        <Step to={address(addMonths(month, 1))} shown={month < lastMonth} label="Month after">
           <path d="M9 5l7 7-7 7" />
         </Step>
       </div>
@@ -135,21 +142,29 @@ export function Archive() {
             pack={pack.data}
             games={games}
             tabStop={firstOfMonth}
+            only={only}
           />
         ))}
       </div>
-      <ul className={styles.key} aria-label="What the days look like">
-        {(['won', 'lost', 'started', 'open'] as const).map((look) => (
-          <li key={look}>
-            <span className={`${styles.day} ${styles[look] ?? ''}`} />
-            {
-              { won: 'Solved', lost: 'Not solved', started: 'In progress', open: 'Not played' }[
-                look
-              ]
+      <div className={styles.key}>
+        <span>Show only</span>
+        {LOOKS.map(({ look, name }) => (
+          <button
+            key={look}
+            type="button"
+            aria-pressed={only === look}
+            onClick={() =>
+              navigate(address(month, only === look ? null : look), {
+                replace: true,
+                preventScrollReset: true,
+              })
             }
-          </li>
+          >
+            <span className={`${styles.day} ${styles[look] ?? ''}`} aria-hidden="true" />
+            {name}
+          </button>
         ))}
-      </ul>
+      </div>
     </main>
   )
 }
@@ -207,7 +222,7 @@ function Actions({ games, count }: { games: Games; count: number }) {
 function Step(props: { to: string; shown: boolean; label: string; children: ReactNode }) {
   if (!props.shown) return <span />
   return (
-    <Link to={`?m=${props.to}`} replace preventScrollReset aria-label={props.label}>
+    <Link to={props.to} replace preventScrollReset aria-label={props.label}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         {props.children}
       </svg>

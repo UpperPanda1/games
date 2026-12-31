@@ -36,7 +36,8 @@
 
 .near {
   border-color: var(--near);
-  color: var(--near);
+  background: var(--near-fill);
+  color: var(--on-near);
 }
 
 .absent {

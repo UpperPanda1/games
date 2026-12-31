@@ -1,0 +1,232 @@
+import { type AdminOverview, encodePack } from '@games/core'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { createMemoryRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { routes } from '../src/app/routes.tsx'
+import { saveGame } from '../src/lib/games.ts'
+import { createQueryClient } from '../src/lib/queries.ts'
+
+const PACK = Array.from({ length: 300 }, () => 'zebra')
+type Answer = (path: string, init: RequestInit) => Response | undefined
+let answer: Answer
+
+beforeEach(() => {
+  sessionStorage.clear()
+  // Makes the site forget the games of the test before, as another tab would.
+  window.dispatchEvent(new StorageEvent('storage', { key: null }))
+  answer = () => undefined
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async (path: string, init: RequestInit = {}) =>
+        answer(path, init) ?? new Response(encodePack(PACK)),
+    ),
+  )
+})
+
+function open(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  render(
+    <QueryClientProvider client={createQueryClient({ retryDelay: 0 })}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+  return router
+}
+
+const refusal = (status: number, code: string, message: string) =>
+  Response.json({ error: { code, message } }, { status })
+
+describe('the calendar filter', () => {
+  // Number 250 is 24 February 2022.
+  beforeEach(() => saveGame(250, { guesses: ['zebra'], hard: false, finishedAt: 1 }))
+
+  it('steps the other days back, stays in the address and switches off again', async () => {
+    const router = open('/?m=2022-02')
+    const solved = await screen.findByRole('link', { name: /number 250, solved/ })
+    const other = screen.getByRole('link', { name: /number 251, not played/ })
+    const before = other.className
+
+    fireEvent.click(screen.getByRole('button', { name: 'Solved' }))
+    expect(other.className).not.toBe(before)
+    expect(solved.className).toMatch(/won/)
+    expect(router.state.location.search).toBe('?m=2022-02&show=won')
+    expect(screen.getByRole('button', { name: 'Solved', pressed: true })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('link', { name: '2021' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?m=2021-06&show=won'))
+    fireEvent.click(screen.getByRole('button', { name: 'Solved' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?m=2021-06'))
+  })
+
+  it('ignores a filter that does not exist', async () => {
+    open('/?m=2022-02&show=nonsense')
+    const day = await screen.findByRole('link', { name: /number 251, not played/ })
+    expect(day.className).not.toMatch(/aside/)
+  })
+})
+
+describe('the statistics page', () => {
+  it('invites a new player to start', async () => {
+    open('/stats')
+    expect(await screen.findByText(/^Nothing here yet/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Pick a puzzle' })).toBeTruthy()
+  })
+
+  it('counts finished games only', async () => {
+    const now = Date.now()
+    saveGame(1, { guesses: ['zebra'], hard: false, finishedAt: now - 2 })
+    saveGame(2, { guesses: ['crane', 'slate', 'zebra'], hard: false, finishedAt: now - 1 })
+    saveGame(3, { guesses: Array(6).fill('crane'), hard: false, finishedAt: now })
+    saveGame(4, { guesses: ['crane'], hard: false, finishedAt: null })
+    open('/stats')
+    const figure = async (name: string) =>
+      (await screen.findByText(name)).parentElement?.querySelector('dd')?.textContent
+    expect(await figure('Games finished')).toBe('3')
+    expect(await figure('Solved')).toBe('67%')
+    // 1, 3 and 7 for the miss.
+    expect(await figure('Average guesses')).toMatch(/^3\.67/)
+    expect(await figure('Solved in a row')).toBe('0Best 2')
+    expect(await figure('Days in a row')).toBe('1Best 1')
+    expect(screen.getByText('Solved in 3: 1')).toBeTruthy()
+    expect(screen.getByText('Not solved: 1')).toBeTruthy()
+    const latest = screen.getByRole('region', { name: 'Latest games' })
+    const links = within(latest).getAllByRole('link')
+    expect(links.map((link) => link.textContent)).toEqual(['#3', '#2', '#1'])
+  })
+})
+
+describe('settings', () => {
+  it('puts every choice about looks on the page', async () => {
+    open('/settings')
+    fireEvent.click(await screen.findByRole('radio', { name: 'Solid' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'High' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Large' }))
+    expect(document.documentElement.dataset).toMatchObject({
+      tiles: 'solid',
+      contrast: 'high',
+      keyboard: 'large',
+    })
+    expect(JSON.parse(localStorage.getItem('settings') ?? '')).toMatchObject({ tiles: 'solid' })
+  })
+})
+
+describe('a day with two answers', () => {
+  it('says so after the game, not before', async () => {
+    open('/play/past/241')
+    await screen.findByRole('group', { name: 'Keyboard' })
+    expect(screen.queryByText(/AGORA/)).toBeNull()
+  })
+
+  it('names the other word once the game is over', async () => {
+    saveGame(241, { guesses: ['zebra'], hard: false, finishedAt: 1 })
+    open('/play/past/241')
+    expect(await screen.findByText(/AGORA/)).toBeTruthy()
+  })
+})
+
+describe('reporting a problem', () => {
+  it('sends the words together with the puzzle they are about', async () => {
+    const sent: unknown[] = []
+    answer = (path, init) => {
+      if (path !== '/api/reports') return undefined
+      sent.push(JSON.parse(String(init.body)))
+      return Response.json({ ok: true }, { status: 201 })
+    }
+    open('/about?from=/play/past/62#report')
+    const box = await screen.findByRole('textbox', { name: /What is wrong with #62/ })
+    expect(document.activeElement).toBe(box)
+    fireEvent.change(box, { target: { value: 'Wrong word' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(await screen.findByText('Sent. Thank you')).toBeTruthy()
+    expect(sent).toEqual([{ page: '/play/past/62', text: 'Wrong word' }])
+    expect(box).toHaveProperty('value', '')
+  })
+
+  it('keeps the words when sending fails', async () => {
+    answer = (path) =>
+      path === '/api/reports' ? refusal(429, 'slow_down', 'Wait a minute') : undefined
+    open('/about?from=/somewhere')
+    const box = await screen.findByRole('textbox', { name: /^Report a problem/ })
+    fireEvent.change(box, { target: { value: 'Hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Wait a minute')
+    expect(box).toHaveProperty('value', 'Hello')
+  })
+})
+
+describe('the owner page', () => {
+  const OVERVIEW: AdminOverview = {
+    enabled: true,
+    count: 300,
+    next: { no: 300, day: '2022-04-15' },
+    due: 2,
+    reports: [{ id: 9, sentAt: 1, page: '/play/past/62', text: 'Wrong <b>word</b>' }],
+  }
+  let calls: { path: string; method: string; body: unknown }[]
+
+  beforeEach(() => {
+    calls = []
+    answer = (path, init) => {
+      if (!path.startsWith('/api/admin')) return undefined
+      if (new Headers(init.headers).get('authorization') !== 'Bearer the-key') {
+        return refusal(401, 'wrong_key', 'That is not the key')
+      }
+      const body = init.body ? JSON.parse(String(init.body)) : null
+      calls.push({ path, method: init.method ?? 'GET', body })
+      return Response.json(OVERVIEW)
+    }
+  })
+
+  async function enter(key = 'the-key') {
+    open('/admin')
+    fireEvent.change(await screen.findByLabelText('Key'), { target: { value: key } })
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+  }
+
+  it('asks for the key again when it is wrong', async () => {
+    await enter('nonsense')
+    expect((await screen.findByRole('alert')).textContent).toBe('That is not the key')
+    expect(sessionStorage.length).toBe(0)
+  })
+
+  it('shows what waits, and a report as plain text', async () => {
+    await enter()
+    expect(await screen.findByText(/2 days are due/)).toBeTruthy()
+    expect(screen.getByText('Wrong <b>word</b>')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    await waitFor(() =>
+      expect(calls.at(-1)).toEqual({ path: '/api/admin/reports/9', method: 'DELETE', body: null }),
+    )
+  })
+
+  it('adds the next day, and asks again before anything unusual', async () => {
+    const normal = answer
+    answer = (path, init) => {
+      const body = init.body ? JSON.parse(String(init.body)) : null
+      if (path === '/api/admin/puzzles' && !body.confirm) {
+        return refusal(409, 'confirm_unlisted', 'Use it anyway?')
+      }
+      return normal(path, init)
+    }
+    await enter()
+    const word = await screen.findByLabelText('Word')
+    fireEvent.change(word, { target: { value: 'Mango' } })
+    fireEvent.change(screen.getByLabelText('The word again'), { target: { value: 'mango' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save #300' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Yes, use it' }))
+    expect(await screen.findByText('Saved #300')).toBeTruthy()
+    expect(calls.at(-1)?.body).toEqual({ no: 300, answer: 'mango', again: 'mango', confirm: true })
+    expect(word).toHaveProperty('value', '')
+  })
+
+  it('takes a second press to switch the puzzles off', async () => {
+    await enter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Switch the puzzles off' }))
+    expect(calls.some(({ path }) => path === '/api/admin/pack')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, switch them off' }))
+    await waitFor(() => expect(calls.at(-1)?.body).toEqual({ enabled: false }))
+  })
+})

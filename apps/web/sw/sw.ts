@@ -1,0 +1,42 @@
+/**
+ * Keeps the site on the device, so it opens without a network.
+ *
+ * Every build has its own cache with all of its files, and a page always gets files of one
+ * build. A new build waits until every tab is closed or the player asks for it.
+ * The API is never touched here: the app itself keeps the puzzles.
+ */
+declare const self: ServiceWorkerGlobalScope
+/** Filled in by the build, see precache.ts. */
+declare const __FILES__: string[]
+declare const __VERSION__: string
+
+const PREFIX = 'site-'
+const CACHE = PREFIX + __VERSION__
+
+self.addEventListener('install', (event) => {
+  const files = __FILES__.map((path) => new Request(path, { cache: 'no-cache' }))
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(files)))
+})
+
+self.addEventListener('activate', (event) => {
+  const clean = async () => {
+    const old = (await caches.keys()).filter((key) => key.startsWith(PREFIX) && key !== CACHE)
+    await Promise.all(old.map((key) => caches.delete(key)))
+  }
+  event.waitUntil(clean())
+})
+
+self.addEventListener('message', ({ data }) => {
+  if (data === 'update') self.skipWaiting()
+})
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event
+  const url = new URL(request.url)
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return
+  if (url.pathname.startsWith('/api/')) return
+  // Every page is the same file. The app reads the address and shows the right screen.
+  const wanted = request.mode === 'navigate' ? '/' : request
+  const answer = async () => (await (await caches.open(CACHE)).match(wanted)) ?? fetch(request)
+  event.respondWith(answer())
+})

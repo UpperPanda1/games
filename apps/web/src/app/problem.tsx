@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import type { usePack } from '../lib/queries.ts'
 import controls from '../ui/controls.module.css'
 import styles from './problem.module.css'
 
@@ -26,6 +27,15 @@ export function Problem({ title, children, retry }: Props) {
         </Link>
       )}
     </main>
+  )
+}
+
+/** Shown by every screen that needs the puzzles and has none. */
+export function PackProblem({ pack }: { pack: ReturnType<typeof usePack> }) {
+  return (
+    <Problem title="The puzzles did not load" retry={() => pack.refetch()}>
+      {pack.error?.message}.
+    </Problem>
   )
 }
 

@@ -1,0 +1,60 @@
+.page {
+  display: grid;
+  gap: var(--space-32);
+  max-width: 640px;
+  margin-inline: auto;
+  padding: var(--space-16);
+}
+
+.page h2 {
+  margin-bottom: var(--space-8);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-12);
+  justify-items: start;
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+}
+
+.fields label {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.fields input {
+  width: 9rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-top: var(--space-12);
+}
+
+.note {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.reports li {
+  display: grid;
+  gap: var(--space-8);
+  justify-items: start;
+  padding-block: var(--space-16);
+  border-top: 1px solid var(--line);
+}
+
+.reports p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

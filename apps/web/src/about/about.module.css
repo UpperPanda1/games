@@ -1,0 +1,42 @@
+.page {
+  display: grid;
+  gap: var(--space-32);
+  max-width: 640px;
+  margin-inline: auto;
+  padding: var(--space-16);
+}
+
+.page h2 {
+  margin-bottom: var(--space-8);
+}
+
+.page p + p,
+.page p + ul {
+  margin-top: var(--space-12);
+}
+
+.page li + li {
+  margin-top: var(--space-8);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-12);
+  justify-items: start;
+}
+
+.form textarea {
+  width: 100%;
+  min-height: 7rem;
+  padding: var(--space-12);
+  border: 1px solid var(--control);
+  border-radius: var(--corner-button);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.error {
+  color: var(--danger);
+}

@@ -12,6 +12,7 @@
     "e2e",
     "packages/*/test",
     "apps/web/vite.config.ts",
+    "apps/web/precache.ts",
     "apps/*/vitest.config.ts",
     "packages/*/vitest.config.ts"
   ],

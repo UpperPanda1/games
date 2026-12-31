@@ -1,38 +1,52 @@
 import { useSyncExternalStore } from 'react'
 
-export const THEMES = ['dark', 'light', 'auto'] as const
+/** Every choice with its values. The first value is the default. */
+export const OPTIONS = {
+  theme: ['dark', 'light', 'auto'],
+  tiles: ['outline', 'solid'],
+  contrast: ['normal', 'high'],
+  keyboard: ['normal', 'large'],
+  hard: ['off', 'on'],
+} as const
 
-export interface Settings {
-  theme: (typeof THEMES)[number]
-  hard: boolean
-}
+type Option = keyof typeof OPTIONS
+export type Settings = { [K in Option]: (typeof OPTIONS)[K][number] }
 
 const KEY = 'settings'
-const DEFAULTS: Settings = { theme: 'dark', hard: false }
 
 function load(): Settings {
+  let saved: Record<string, unknown> = {}
   try {
-    const saved: { theme?: unknown; hard?: unknown } = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    return {
-      theme: THEMES.find((theme) => theme === saved.theme) ?? DEFAULTS.theme,
-      hard: saved.hard === true,
-    }
+    saved = Object(JSON.parse(localStorage.getItem(KEY) ?? '{}'))
   } catch {
-    return DEFAULTS
+    // Damaged or blocked, so the defaults hold.
+  }
+  const pick = <K extends Option>(option: K): Settings[K] => {
+    const values: readonly string[] = OPTIONS[option]
+    const value = values.find((known) => known === saved[option]) ?? OPTIONS[option][0]
+    return value as Settings[K]
+  }
+  return {
+    theme: pick('theme'),
+    tiles: pick('tiles'),
+    contrast: pick('contrast'),
+    keyboard: pick('keyboard'),
+    hard: pick('hard'),
   }
 }
 
 let settings = load()
 const listeners = new Set<() => void>()
 
-/** The colors follow `color-scheme`, which the page sets from this attribute. */
-export function applyTheme() {
-  document.documentElement.dataset.theme = settings.theme
+/** Puts the choices about looks on the page, where theme.css reads them. */
+export function applySettings() {
+  const { theme, tiles, contrast, keyboard } = settings
+  Object.assign(document.documentElement.dataset, { theme, tiles, contrast, keyboard })
 }
 
 export function changeSettings(change: Partial<Settings>) {
   settings = { ...settings, ...change }
-  applyTheme()
+  applySettings()
   try {
     localStorage.setItem(KEY, JSON.stringify(settings))
   } catch {

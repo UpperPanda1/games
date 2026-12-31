@@ -174,11 +174,11 @@
 
 .colors .near {
   border-color: var(--near);
-  background: transparent;
+  background: var(--near-fill);
 }
 
 .play {
-  --around: 350px;
+  --around: calc(350px + 3 * var(--key-extra));
   display: flex;
   grid-column: 1 / -1;
   flex-direction: column;
@@ -221,7 +221,7 @@
   }
   .play,
   .watch {
-    --around: 335px;
+    --around: calc(335px + 3 * var(--key-extra));
     grid-row: 1 / -1;
     grid-column: 1;
   }

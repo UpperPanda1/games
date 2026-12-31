@@ -2,13 +2,8 @@ import { changeSettings, useSettings } from '../lib/settings.ts'
 import { Choices } from '../ui/choices.tsx'
 import styles from './settings.module.css'
 
-const ON_OFF = [
-  { value: 'off', label: 'Off' },
-  { value: 'on', label: 'On' },
-] as const
-
 export function SettingsPage() {
-  const { theme, hard } = useSettings()
+  const settings = useSettings()
   return (
     <main className={styles.page}>
       <title>Settings</title>
@@ -16,21 +11,54 @@ export function SettingsPage() {
       <Choices
         legend="Colors"
         name="theme"
-        value={theme}
+        value={settings.theme}
         options={[
           { value: 'dark', label: 'Dark' },
           { value: 'light', label: 'Light' },
           { value: 'auto', label: 'Match device' },
         ]}
-        onChange={(value) => changeSettings({ theme: value })}
+        onChange={(theme) => changeSettings({ theme })}
+      />
+      <Choices
+        legend="Contrast"
+        name="contrast"
+        value={settings.contrast}
+        options={[
+          { value: 'normal', label: 'Normal' },
+          { value: 'high', label: 'High' },
+        ]}
+        onChange={(contrast) => changeSettings({ contrast })}
+      />
+      <Choices
+        legend="Letters in the wrong place"
+        name="tiles"
+        value={settings.tiles}
+        options={[
+          { value: 'outline', label: 'Outline' },
+          { value: 'solid', label: 'Solid' },
+        ]}
+        onChange={(tiles) => changeSettings({ tiles })}
+      />
+      <Choices
+        legend="Keyboard"
+        name="keyboard"
+        value={settings.keyboard}
+        options={[
+          { value: 'normal', label: 'Normal' },
+          { value: 'large', label: 'Large' },
+        ]}
+        onChange={(keyboard) => changeSettings({ keyboard })}
       />
       <div>
         <Choices
           legend="Hard mode for new games"
           name="hard"
-          value={hard ? 'on' : 'off'}
-          options={ON_OFF}
-          onChange={(value) => changeSettings({ hard: value === 'on' })}
+          value={settings.hard}
+          options={[
+            { value: 'off', label: 'Off' },
+            { value: 'on', label: 'On' },
+          ]}
+          onChange={(hard) => changeSettings({ hard })}
         />
         <p className={styles.note}>
           Every hint you have been shown must be used in the next guess.

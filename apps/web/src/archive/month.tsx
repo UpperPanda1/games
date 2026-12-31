@@ -52,9 +52,12 @@ interface Props {
   games: Games
   /** The one day that Tab stops at. Arrow keys move on from there. */
   tabStop: number
+  /** With a filter on, days that look different step back. */
+  only: DayState['look'] | null
 }
 
-export const Month = memo(function Month({ year, month, current, pack, games, tabStop }: Props) {
+export const Month = memo(function Month(props: Props) {
+  const { year, month, current, pack, games, tabStop, only } = props
   const first = new Date(Date.UTC(year, month, 1))
   const length = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
   const offset = (first.getUTCDay() - FIRST_WEEKDAY + 7) % 7
@@ -83,10 +86,11 @@ export const Month = memo(function Month({ year, month, current, pack, games, ta
             )
           }
           const { look, text } = dayState(games, pack, no)
+          const shown = only === null || look === only ? look : 'aside'
           return (
             <li key={iso + i} style={place}>
               <Link
-                className={`${styles.day} ${styles[look] ?? ''}`}
+                className={`${styles.day} ${styles[shown] ?? ''}`}
                 to={`/play/past/${no}`}
                 data-no={no}
                 tabIndex={no === tabStop ? 0 : -1}

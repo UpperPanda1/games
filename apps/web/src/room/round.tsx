@@ -1,14 +1,13 @@
 import {
   type BoardView,
-  checkGuess,
   keyMarks,
   MAX_GUESSES,
   type RoomPhase,
   type RoomView,
+  WORD_LENGTH,
 } from '@games/core'
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { problemText } from '../lib/problem-text.ts'
-import { useWords } from '../lib/queries.ts'
 import { Board, spokenGuess } from '../ui/board.tsx'
 import { Keyboard } from '../ui/keyboard.tsx'
 import { useGuessEntry } from '../ui/use-guess-entry.ts'
@@ -104,17 +103,12 @@ interface OwnProps {
 }
 
 function OwnBoard({ view, board, round, lost, send, notice }: OwnProps) {
-  const words = useWords()
   const guesses = board.guesses ?? []
   const marks = board.marks ?? []
 
   const submit = (word: string) => {
-    // The room checks every guess itself. Checking the list here only makes a refusal instant.
-    if (words.data) {
-      const game = { answer: '', guesses: [], hard: false }
-      const problem = checkGuess(word, game, words.data)
-      if (problem) return problemText(problem)
-    }
+    if (word.length < WORD_LENGTH) return problemText({ kind: 'short' })
+    // Only the room can judge the rest, because its word may be missing from the word list.
     const sent = send({ type: 'guess', round, index: guesses.length, word })
     return sent ? null : 'No connection. Your word is still here'
   }

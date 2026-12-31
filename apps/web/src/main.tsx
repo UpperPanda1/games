@@ -6,16 +6,16 @@ import { createRoot } from 'react-dom/client'
 import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { routes } from './app/routes.tsx'
-import { queryClient } from './lib/queries.ts'
-import { applyTheme } from './lib/settings.ts'
+import { createQueryClient } from './lib/queries.ts'
+import { applySettings } from './lib/settings.ts'
 
-applyTheme()
+applySettings()
 
 const root = document.getElementById('root')
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <QueryClientProvider client={queryClient}>
+      <QueryClientProvider client={createQueryClient()}>
         <RouterProvider router={createBrowserRouter(routes)} />
       </QueryClientProvider>
     </StrictMode>,

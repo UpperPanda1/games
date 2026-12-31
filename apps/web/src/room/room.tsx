@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Problem } from '../app/problem.tsx'
 import { problemText } from '../lib/problem-text.ts'
+import { updates } from '../lib/updates.ts'
 import controls from '../ui/controls.module.css'
 import { Seconds } from './clock.tsx'
 import { Lobby } from './lobby.tsx'
@@ -66,7 +67,7 @@ function Ended({ reason }: { reason: RoomEnd }) {
   const { title, text } = ENDINGS[reason]
   const canReturn = reason === 'elsewhere' || reason === 'old'
   return (
-    <Problem title={title} {...(canReturn && { retry: () => window.location.reload() })}>
+    <Problem title={title} {...(canReturn && { retry: () => updates.apply() })}>
       {text}
     </Problem>
   )

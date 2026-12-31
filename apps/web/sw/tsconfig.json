@@ -1,0 +1,9 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "WebWorker"],
+    "outDir": "../node_modules/.tsc-sw",
+    "tsBuildInfoFile": "../node_modules/.tsc-sw/tsconfig.tsbuildinfo"
+  },
+  "include": ["."]
+}

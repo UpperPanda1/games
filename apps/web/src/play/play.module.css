@@ -1,6 +1,6 @@
 .page {
   /* The height of everything around the board, for working out the tile size. */
-  --around: 280px;
+  --around: calc(280px + 3 * var(--key-extra));
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -108,6 +108,14 @@
   color: var(--muted);
 }
 
+.report {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: var(--size-14);
+}
+
 .buttons {
   display: flex;
   flex-wrap: wrap;
@@ -117,7 +125,7 @@
 
 @media (min-width: 640px) and (min-height: 761px) {
   .page {
-    --around: 360px;
+    --around: calc(360px + 3 * var(--key-extra));
     padding-bottom: var(--space-32);
   }
 }

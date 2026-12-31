@@ -17,7 +17,7 @@
 .key {
   flex: 1 1 0;
   max-width: 48px;
-  height: 52px;
+  height: calc(52px + var(--key-extra));
   padding: 0;
   border: 2px solid transparent;
   border-radius: var(--corner-tile);
@@ -48,8 +48,8 @@
 
 .near {
   border-color: var(--near);
-  background: transparent;
-  color: var(--near);
+  background: var(--near-fill);
+  color: var(--on-near);
 }
 
 .absent {
@@ -67,6 +67,6 @@
 
 @media (max-height: 560px) {
   .key {
-    height: 40px;
+    height: calc(40px + var(--key-extra));
   }
 }

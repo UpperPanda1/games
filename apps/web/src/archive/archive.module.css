@@ -160,19 +160,41 @@ a.won:hover {
   border-left-color: transparent;
 }
 
+/* A day that the filter leaves out. It can still be opened. */
+.aside {
+  background: transparent;
+  color: var(--muted);
+}
+
 .key {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-8) var(--space-16);
+  align-items: center;
+  gap: 0 var(--space-12);
   margin-top: var(--space-24);
   color: var(--muted);
   font-size: var(--size-14);
 }
 
-.key li {
+.key button {
   display: flex;
   align-items: center;
   gap: var(--space-8);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.key button:hover {
+  color: var(--text);
+}
+
+.key button[aria-pressed="true"] {
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: inset 0 -2px var(--right);
 }
 
 .key .day {
@@ -191,16 +213,15 @@ a.won:hover {
   .tools {
     display: contents;
   }
-  .jump {
+  .key {
     order: 1;
-    margin-top: var(--space-16);
+    margin-top: 0;
   }
-  .found {
+  .jump {
     order: 2;
   }
-  .key {
+  .found {
     order: 3;
-    margin-top: 0;
   }
   .actions,
   .jump,

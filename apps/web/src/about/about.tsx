@@ -1,0 +1,124 @@
+import { useMutation } from '@tanstack/react-query'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { useLocation, useSearchParams } from 'react-router'
+import { request } from '../lib/queries.ts'
+import { SITE_NAME } from '../site.ts'
+import controls from '../ui/controls.module.css'
+import styles from './about.module.css'
+
+export function About() {
+  return (
+    <main className={styles.page}>
+      <title>About</title>
+      <section>
+        <h1>About {SITE_NAME}</h1>
+        <p>
+          Every daily five-letter word puzzle since June 19, 2021, to play in any order, alone or in
+          a live room with friends. A new day opens once that date has ended everywhere on Earth.
+        </p>
+        <p>
+          This is an independent, unofficial site. It is not linked to The New York Times, which
+          owns the Wordle name and runs the daily puzzle.
+        </p>
+      </section>
+      <section>
+        <h2>How it works</h2>
+        <p>
+          Find the word in six guesses. After each guess, a solid blue tile means the letter is in
+          the right place, an orange outline means it belongs somewhere else, and a gray tile means
+          it is not in the word.
+        </p>
+        <p>
+          Hard mode makes you use every hint you have been shown. Averages count a missed word as
+          seven guesses.
+        </p>
+      </section>
+      <section>
+        <h2>Your data</h2>
+        <p>
+          Your games and settings stay in this browser. There are no accounts, ads or trackers. In a
+          room, the server keeps the names and guesses until five minutes after everyone has left. A
+          message you send below is kept until it has been read and removed.
+        </p>
+      </section>
+      <Report />
+      <section>
+        <h2>Credits</h2>
+        <ul>
+          <li>
+            Words: <a href="http://wordlist.aspell.net/">SCOWL</a>, copyright 2000-2016 by Kevin
+            Atkinson, and the public domain ENABLE list
+          </li>
+          <li>
+            Easy, normal and harder levels:{' '}
+            <a href="https://github.com/rspeer/wordfreq">wordfreq</a> by Robyn Speer. Those three
+            lists are shared under{' '}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
+          </li>
+          <li>
+            Letters: <a href="https://www.brailleinstitute.org/freefont/">Atkinson Hyperlegible</a>{' '}
+            by the Braille Institute
+          </li>
+        </ul>
+      </section>
+    </main>
+  )
+}
+
+function Report() {
+  const [params] = useSearchParams()
+  const puzzle = /^\/play\/past\/(\d{1,5})$/.exec(params.get('from') ?? '')?.[1]
+  const [text, setText] = useState('')
+  const { hash } = useLocation()
+  const box = useRef<HTMLTextAreaElement>(null)
+
+  // The router keeps the scroll position but does not follow #report by itself.
+  useEffect(() => {
+    if (hash === '#report') box.current?.focus()
+  }, [hash])
+
+  const send = useMutation({
+    mutationFn: () =>
+      request('/api/reports', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ page: puzzle ? `/play/past/${puzzle}` : '/about', text }),
+      }),
+    onSuccess: () => setText(''),
+  })
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (!send.isPending) send.mutate()
+  }
+
+  return (
+    <section id="report">
+      <h2>Contact</h2>
+      <form className={styles.form} onSubmit={submit}>
+        <label htmlFor="message">
+          {puzzle
+            ? `What is wrong with #${puzzle}?`
+            : 'Report a problem, or ask for something to be removed.'}{' '}
+          Add an address if you would like an answer.
+        </label>
+        <textarea
+          id="message"
+          ref={box}
+          required
+          maxLength={1000}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <button type="submit" className={controls.button} disabled={send.isPending}>
+          Send
+        </button>
+        <p role="status">{send.isSuccess && 'Sent. Thank you'}</p>
+        {send.error && (
+          <p className={styles.error} role="alert">
+            {send.error.message}
+          </p>
+        )}
+      </form>
+    </section>
+  )
+}

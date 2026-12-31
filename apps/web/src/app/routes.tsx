@@ -24,6 +24,19 @@ export const routes: RouteObject[] = [
         path: 'settings',
         lazy: async () => ({ Component: (await import('../settings/settings.tsx')).SettingsPage }),
       },
+      {
+        path: 'stats',
+        lazy: async () => ({ Component: (await import('../stats/stats.tsx')).StatsPage }),
+      },
+      {
+        path: 'about',
+        lazy: async () => ({ Component: (await import('../about/about.tsx')).About }),
+      },
+      // Not linked anywhere. The key protects it, not the address.
+      {
+        path: 'admin',
+        lazy: async () => ({ Component: (await import('../admin/admin.tsx')).Admin }),
+      },
       { path: '*', element: <NotFound /> },
     ],
   },
