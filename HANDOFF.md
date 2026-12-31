@@ -2,15 +2,15 @@
 
 For whoever takes over next, a person or a new Claude session. This page says where things stand. [CLAUDE.md](CLAUDE.md) has the rules and the lessons, so read that one before changing code. To start a new Claude session, paste the prompt in [PROMPT.md](PROMPT.md).
 
-Last updated December 31, 2026, at the end of phase 2. Update it at the end of every phase.
+Last updated December 31, 2026, after part 1 of phase 3, the fuller puzzle screen. Update it at the end of every phase.
 
 ## In one minute
 
 - **What it is:** a website to play every past Wordle since June 19, 2021, alone or in live rooms, with an account for those who want their games on every device. Unofficial, no account needed.
-- **What works:** everything in phases 0, 1 and 2. See the list below.
+- **What works:** everything in phases 0, 1 and 2, and the puzzle screen the owner asked for in phase 3. See the list below.
 - **Rooms already work,** from the lobby to the rematch. Phase 3 adds to them.
-- **What does not exist yet:** past rooms and host controls (phase 3), friends and boards (4), analytics (5). **Nothing is online yet.**
-- **What comes next:** the owner does the first deploy with [DEPLOYMENT.md](DEPLOYMENT.md). Then phase 3, more for rooms.
+- **What does not exist yet:** past rooms and host controls (phase 3), friends and boards (4), analytics (5). **The site is online** at https://rafgames.rafeedaboy.workers.dev, still without the new puzzle screen.
+- **What comes next:** the owner runs `pnpm live:release`. Then part 2 of phase 3, more for rooms.
 
 ```
 pnpm install
@@ -25,7 +25,7 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 | Part | What it does | Code |
 | --- | --- | --- |
 | Archive | Calendar of every day, filters, jump by number or date, arrow keys | `apps/web/src/archive` |
-| Solo game | Board, keyboard, hard mode, copy result, saved after each guess | `apps/web/src/play` |
+| Solo game | Board and keyboard sized to the window, previous, random and next puzzle, hard mode, copy result, saved after each guess | `apps/web/src/play` |
 | Live rooms | Join by code or link, 2 to 8 players, past puzzles or three word levels, 3 to 10 rounds, 1 to 5 minutes each, hard mode, points, reconnecting, late joiners, rematch. No account needed | `apps/web/src/room`, `apps/api/src/room.ts`, `packages/core/src/room.ts` |
 | Statistics | Streaks, guess spread, years, full months, latest games | `apps/web/src/stats`, `packages/core/src/stats.ts` |
 | Offline | The app and all puzzles stay on the device. Updates wait for the player | `apps/web/sw`, `apps/web/precache.ts`, `apps/web/src/lib/updates.ts` |
@@ -33,7 +33,7 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 | Accounts | Emailed code or Google, name, download, deletion, sign-out on all devices | `apps/web/src/account`, `apps/api/src/accounts.ts`, `auth.ts` |
 | Sync | Games of an account on every device, also after playing offline | `packages/core/src/sync.ts`, `apps/api/src/sync.ts`, `apps/web/src/lib/sync.ts`, `games.ts` |
 | About, Privacy | Unofficial statement, how it works, data, credits, report form | `apps/web/src/about`, `apps/web/src/privacy` |
-| Settings | Dark, light, high contrast, solid tiles, large keyboard, hard mode | `apps/web/src/settings` |
+| Settings | Dark, light, high contrast, outlined tiles, large keyboard, hard mode, and a way back to the screen before | `apps/web/src/settings` |
 
 ## How the pieces fit
 
@@ -46,7 +46,8 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 
 ## Waiting for the owner
 
-- [ ] First deploy, with a Cloudflare account ([DEPLOYMENT.md](DEPLOYMENT.md))
+- [x] First deploy ([DEPLOYMENT.md](DEPLOYMENT.md))
+- [ ] Release of the new puzzle screen: `pnpm live:release`. No migration is needed
 - [ ] Site name. "Word archive" is a working title, in `apps/web/src/site.ts`, `index.html` and `manifest.webmanifest`
 - [ ] Where most players are, which sets the place of the database for good
 - [ ] Whether search engines may list the site
@@ -55,25 +56,29 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 ## Known gaps
 
 - **Puzzle #2020 (December 30, 2026) is not in `data/puzzles.csv`.** It opens at 12:00 UTC on December 31. Look it up in two places, then add it on `/admin` or in the file. Later days follow the same way.
-- **Not tested:** Cloudflare itself, real phones, Safari, Firefox, and a full game with a screen reader. The browser tests use Chromium at 360 and 1280 pixels, with an automatic accessibility check on each screen.
+- **Not tested:** real phones, Safari, Firefox, and a full game with a screen reader. The browser tests use Chromium at 360 and 1280 pixels, with an automatic accessibility check on each screen.
+- **As an installed app on an iPhone,** the last row of keys may touch the bar at the bottom edge. Not seen, only suspected from the code.
+- **A phone has no link to the settings during a game.** The bar with the sections is hidden there to leave room for the keyboard.
 - **Someone patient can fill the report box** (200 messages) from one address in about an hour, as long as the Turnstile keys are not set. The owner can clear it with one button.
 - **No automatic alerts or backups.** `pnpm live:backup` and the dashboard do it by hand.
 - **Clearing browser data erases games** of players without an account.
-- **Google, Resend and Turnstile were tested with stand-ins only.** Their real answers come with the first deploy.
-- **Sign-in is the heaviest request.** The session check takes about 2 ms of processor time and 200 games about 2 ms here, but loading the sign-in library takes about 50 ms when a server starts. That should count as start-up, not as a request. Watch it after the deploy.
+- **Google, Resend and Turnstile were tested with stand-ins only.** Their real answers come once their keys are set.
+- **Sign-in is the heaviest request.** The session check takes about 2 ms of processor time and 200 games about 2 ms here, but loading the sign-in library takes about 50 ms when a server starts. That should count as start-up, not as a request. Watch it on the live site.
 
 ## Checks
 
 | Check | Result on December 31, 2026 |
 | --- | --- |
 | `pnpm check` | Clean |
-| `pnpm test` | 413 tests pass |
-| `pnpm e2e` | 28 pass in Chromium on GitHub. One runs on desktop only, so phone skips it |
-| `wrangler deploy --dry-run` | Passed. Nothing has been deployed |
+| `pnpm test` | 425 tests pass |
+| `pnpm e2e` | 37 pass in Chromium on GitHub. Four run on desktop only, so phone skips them |
+| `wrangler deploy --dry-run` | Passed at the end of phase 2 |
 
-A fresh reader reviewed each phase and found 14, 13 and 17 flaws, and 8 more when checking the fixes of phase 2. All are fixed, each with a test where one was possible. See [docs/phase-0.md](docs/phase-0.md), [docs/phase-1.md](docs/phase-1.md) and [docs/phase-2.md](docs/phase-2.md).
+A fresh reader reviewed each phase and found 14, 13 and 17 flaws, and 8 more when checking the fixes of phase 2. All are fixed, each with a test where one was possible. The new puzzle screen had nine more, see [docs/phase-3.md](docs/phase-3.md). The others are in [docs/phase-0.md](docs/phase-0.md), [docs/phase-1.md](docs/phase-1.md) and [docs/phase-2.md](docs/phase-2.md).
 
 ## Start phase 3 here
+
+Part 1, the puzzle screen, is done. This is part 2.
 
 1. Read section 7 (rooms) of [docs/plan.md](docs/plan.md), and "Live room messages" in [docs/build-reference.md](docs/build-reference.md).
 2. This is what the plan has and the code does not:

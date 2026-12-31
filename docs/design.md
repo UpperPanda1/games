@@ -37,7 +37,7 @@ Four items carry all navigation: Archive, Rooms, Stats, and Friends from phase 4
 ![Phone screens for the archive, a solo game and a room, sample data](images/phone-screens.png)
 
 - **Archive:** one month at a time, whole on a 360 by 640 px screen. The years stay in a row above it and the month name opens the phone's own list, so any date is three taps away. The jump box sits below the calendar. An unfinished game shows as "Continue" in place of the blue button's text.
-- **Game:** the arrow returns to the calendar at the same place. Hard mode is a button at the top right that locks with the first guess.
+- **Game:** the arrow returns to the calendar at the same place. Hard mode is a button at the top right that locks with the first guess. Previous, Random and Next sit under the puzzle number. Previous and Next lead to the day before and after, played or not. Random opens an unfinished puzzle.
 - **Room:** friends shrink to a strip above your board. With more than three opponents the strip scrolls sideways.
 
 ## Live room on desktop
@@ -66,7 +66,7 @@ The keyboard sits below the board and is left out of this drawing. The clock and
 | Stats | Six figures, guess spread, a table by year, latest games. Trend and opening words come in phase 5 | Same order in one column |
 | Friends | Weekly board on the left, friend list on the right | Board first, list below. Tabs switch between week, average and rooms |
 | Comparison | Two columns under one shared scale, biggest gaps below | Paired bars in one column. With nothing shared yet, it suggests a puzzle for both to play |
-| Settings | One 560 px column of plain rows | Same, full width |
+| Settings | One 560 px column of plain rows. "Back" leads to the screen before | Same, full width |
 
 Every screen also needs its empty, loading, offline and error state. For example: "No friends yet. Copy your invite link."
 
@@ -90,27 +90,29 @@ Dark is the default. Settings offers dark, light and match device. Text reaches 
 | `on-absent` | #AEB6BF | #454B53 | Letters on `absent` |
 | `danger` | #F07A72 | #B3261E | Delete, errors |
 
-**Tile states use shape as well as color.** In grayscale the blue and orange look almost the same (1.2 to 1), so color alone is not enough:
+**Right and wrong place differ by color.** The owner chose solid tiles as the default on December 31, 2026. Blue and orange stay apart for color-blind players, but in grayscale they look almost the same (1.2 to 1). For anyone who needs a shape, the settings offer the outline, and screen readers say every state:
 
 | State | Look | Spoken as |
 | --- | --- | --- |
 | Right place | Solid blue, `on-right` letter | "A, right place" |
-| Wrong place | Orange outline, orange letter | "C, wrong place" |
+| Wrong place | Solid orange, dark letter (white in the light theme). An orange outline if the player chooses it | "C, wrong place" |
 | Not in the word | Dim gray fill, gray letter | "S, not in word" |
 | Typed, not sent | Gray outline, main text color | "R" |
 | Empty | Faint outline | "empty" |
 
-The calendar uses the same shapes: solid blue for solved, orange outline for missed, a blue corner for in progress, gray outline for played in a room, and plain for unplayed.
+The calendar uses shapes: solid blue for solved, orange outline for missed, a blue corner for in progress, gray outline for played in a room, and plain for unplayed.
 
 ## Type, spacing and motion
 
 - **Typeface:** Atkinson Hyperlegible Next, made to keep similar letters apart, which suits a letter game. It is free under the [Open Font License](https://fontsource.org/fonts/atkinson-hyperlegible-next/about) with weights from 200 to 800. Host the file yourself. Use its Mono version for clocks and tables.
 - **Sizes:** 12, 14, 16 (body), 20 and 28 px. Weights 400, 600 and 700 only.
 - **Spacing:** 4, 8, 12, 16, 24, 32 and 48 px. Corners are 4 px on tiles and keys, 6 on buttons, 8 on panels.
-- **Tiles:** 60 px on desktop. On phones, the smaller of 58 px and what fits the visible height, down to 36 px. Below that, in landscape or with enlarged text, the page scrolls instead of shrinking further.
-- **Touch size:** buttons 44 px high. Letter keys are 30 by 52 px at a 360 px width, with 4 px gaps.
-- **Widths:** the archive stops at 1,120 px and the game at 520 px. Layout changes at 640 and 1,024 px.
-- **Motion:** a tile takes 220 ms to show its result, each one 90 ms after the last. Sheets take 160 ms. A rejected word shakes once, by 4 px. Nothing else moves. With reduced motion on, results appear at once.
+- **Tiles:** up to 72 px, or what the window leaves beside the keys, down to 36 px. Below that, in landscape or with enlarged text, the page scrolls instead of shrinking further.
+- **Keys:** 8% of the window's height, 8.6% on phones, between 54 and 72 px. 44 px in windows below 560 px. At a 360 px width they are 30 px wide, with 4 px gaps. The large keyboard adds 8 px to the height.
+- **Board and keyboard** stay 8 px apart, 12 px on large windows. Spare height goes above and below them. Messages lie over this gap.
+- **Touch size:** buttons 44 px high. Above the board they are 40 px in windows up to 720 px high, where every pixel goes to the board and the keys.
+- **Widths:** the archive stops at 1,120 px and the game at 600 px. Layout changes at 640 and 1,024 px.
+- **Motion:** a tile takes 400 ms to show its result, each one 200 ms after the last, 1.2 seconds in all. Typing goes on meanwhile. Sheets take 160 ms. A rejected word shakes once, by 4 px. Nothing else moves. With reduced motion on, results appear at once.
 
 ## Keeping it plain
 
@@ -128,4 +130,4 @@ The calendar uses the same shapes: solid blue for solved, orange outline for mis
 - Every row of the board and every day of the calendar has a spoken label. Finished, missed and unplayed days are spoken, not just colored.
 - Text can grow to 200% without losing controls.
 - Room deadlines are the one hard time limit. The host can choose 5 minutes, and solo play has no limit at all.
-- Settings include solid-fill tiles, a high-contrast set, a larger keyboard, and reduced motion.
+- Settings include outlined tiles for letters in the wrong place, a high-contrast set, a larger keyboard, and reduced motion.

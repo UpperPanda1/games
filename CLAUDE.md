@@ -10,10 +10,10 @@ It is independent and unofficial. The New York Times owns the Wordle trademark.
 
 ## Current state
 
-- **Phase:** 0, 1 and 2 are built and tested. Phase 3 (rooms: history, host controls, limits) is next.
-- **Works now:** the calendar with filters, the solo game, statistics, offline play, settings, live rooms from lobby to rematch, accounts with sync, export and deletion, the About and privacy pages, and the owner's page at `/admin`. All of it runs locally with `pnpm dev`.
-- **Not there yet:** nothing is deployed. No friends, boards or room history. Google, Resend and Turnstile have only been tested with stand-ins.
-- **Next:** the owner's first deploy (`DEPLOYMENT.md`), then "Phase 3 checklist" below.
+- **Phase:** 0, 1 and 2 are built and tested. Phase 3 has begun: part 1, a fuller puzzle screen, is done. Part 2 (rooms: history, host controls, limits) is next.
+- **Works now:** the calendar with filters, the solo game, statistics, offline play, settings, live rooms from lobby to rematch, accounts with sync, export and deletion, the About and privacy pages, and the owner's page at `/admin`. All of it runs locally with `pnpm dev`. The owner put the site online on December 31, 2026, at https://rafgames.rafeedaboy.workers.dev.
+- **Not there yet:** part 1 of phase 3 waits for the owner's release. No friends, boards or room history. Google, Resend and Turnstile have only been tested with stand-ins.
+- **Next:** the owner releases with `pnpm live:release`, then "Phase 3 checklist" below.
 
 Update this section in the same change that finishes a phase or moves the next step.
 
@@ -27,7 +27,7 @@ Update this section in the same change that finishes a phase or moves the next s
 | Where things stand, known gaps, what waits for the owner | `HANDOFF.md` |
 | A ready prompt that starts a new session | `PROMPT.md` |
 | Putting the site online, releases, backups, the off switch | `DEPLOYMENT.md` |
-| What a finished phase decided, measured and left open | `docs/phase-0.md`, `docs/phase-1.md`, `docs/phase-2.md` |
+| What a finished phase decided, measured and left open | `docs/phase-0.md`, `docs/phase-1.md`, `docs/phase-2.md`. `docs/phase-3.md` is under way |
 | How the screens look now | the `screens` branch, renewed by every push to `main` |
 
 Read only the section you need. If code and docs disagree, find out which is right, then fix both in one change. When a phase ends, bring `HANDOFF.md` and `PROMPT.md` up to date.
@@ -186,7 +186,8 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 
 - CSS modules with the tokens in `docs/design.md`. No raw hex values, font sizes or spacing in components.
 - No gradients, glow, blurred glass, confetti, emoji or decorative icons. Separate things with space and one thin line.
-- Color is never the only signal. Right is a solid fill, near is an outline, absent is dim.
+- Color is never the only signal, with one exception that the owner chose: right and near are both solid by default. The outline in the settings is the way to tell them apart without color, so keep it working.
+- The game fills the window exactly. `--key` in `theme.css` sets the keys, and `--around` in `play.module.css` and `room.module.css` lists every pixel that is not board. Change a height there and `--around` has to follow, or the page scrolls. `checkFit` in `e2e/helpers.ts` catches it.
 
 **API and database**
 
@@ -249,6 +250,9 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - **Local owner's key:** `pnpm local:key` copies `apps/api/.dev.vars.example` to `.dev.vars`. The build needs that file to be there before it runs, or `/admin` answers 404.
 - **Security policy:** `apps/web/public/_headers` allows only files from the site itself. Inline scripts and `data:` fonts are blocked, which is why the build inlines nothing.
 - **Focus after a click:** a clicked button keeps the focus, so the next Enter presses it again. On the game screen, buttons that stay on screen need `onPointerDown` with `preventDefault`.
+- **Changed defaults:** `changeSettings` saves every setting at once, so a browser holds the old default as if the player had chosen it. To change a default, rename the setting, as `tiles` became `near`.
+- **The way back in the settings:** it reads `history.state.idx`, which React Router writes but does not document. Tests with a real history guard it. A plain `#hash` link would add an entry without it.
+- **Length of the reveal:** it stands in `board.module.css` and in `use-guess-entry.ts`. A browser test compares both.
 - **Query errors:** TanStack Query sets `isError` when a refresh fails although the data is still there. Use `problem` from `usePack`, which is set only when there is nothing to play with.
 - **Service worker cache:** look files up with `ignoreVary`. The preview server sends `Vary: Origin`, which hides every script from the cache, and the site fails offline only.
 - **Missing scripts:** an old tab asks for files that a new release has removed. Importing the same address again fails forever, so offer a page reload instead.
@@ -268,6 +272,7 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 
 ## Phase 3 checklist
 
+- [x] Part 1: a bigger board and keyboard, previous, random and next, a slower reveal, a way back from the settings (`docs/phase-3.md`)
 - [ ] Keep the results of a finished room, and show past rooms to signed-in players
 - [ ] A seat for the account, so that a player can change devices during a game
 - [ ] Host controls: remove a player, lock the room
