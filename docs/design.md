@@ -4,17 +4,17 @@ The archive calendar is the home page, and a game fills the screen with nothing 
 
 ## Site map
 
-| Address | Screen | Who can see it |
-| --- | --- | --- |
-| `/` | Archive calendar | Everyone |
-| `/play/past/1062` | One puzzle, by pack and number | Everyone |
-| `/rooms` | Create or join a room, recent rooms | Everyone |
-| `/r/K7MPQ2` | Lobby, rounds and results of one room | Anyone with the link |
-| `/stats` | Track record and analytics | You (guests see this device's games) |
-| `/friends` | Friends, invites, boards | Signed in. Guests see what it does and a sign-in button |
-| `/friends/:id` | Side-by-side comparison | Accepted friends |
-| `/settings` | Display, play, account, data | Everyone |
-| `/about`, `/privacy` | Sources, unofficial status, contact, policies | Everyone |
+| Address              | Screen                                        | Who can see it                                          |
+| -------------------- | --------------------------------------------- | ------------------------------------------------------- |
+| `/`                  | Archive calendar                              | Everyone                                                |
+| `/play/past/1062`    | One puzzle, by pack and number                | Everyone                                                |
+| `/rooms`             | Create or join a room, recent rooms           | Everyone                                                |
+| `/r/K7MPQ2`          | Lobby, rounds and results of one room         | Anyone with the link                                    |
+| `/stats`             | Track record and analytics                    | You (guests see this device's games)                    |
+| `/friends`           | Friends, invites, boards                      | Signed in. Guests see what it does and a sign-in button |
+| `/friends/:id`       | Side-by-side comparison                       | Accepted friends                                        |
+| `/settings`          | Display, play, account, data                  | Everyone                                                |
+| `/about`, `/privacy` | Sources, unofficial status, contact, policies | Everyone                                                |
 
 Four items carry all navigation: Archive, Rooms, Stats, Friends. They sit in a top bar on desktop and a bottom bar on phones. An account button stays at the top right of every screen outside a game, and leads to sign-in and settings. The phone bar hides during play so the keyboard gets the room.
 
@@ -53,16 +53,16 @@ The keyboard sits below the board and is left out of this drawing. Other players
 
 ## Layout of the other screens
 
-| Screen | Desktop | Phone |
-| --- | --- | --- |
-| Game result | Under the board: your guesses, site average, friends' results, "Next unplayed", "Share" | Same, in place of the keyboard |
-| Room lobby | Settings on the left, players and link on the right, "Start" at the bottom | Link first, then players, then settings in one collapsed row |
-| Room reveal | The answer, everyone's full boards side by side, points gained | The answer, then boards stacked, yours first |
-| Room results | Final table, then a grid of rounds by players | Final table, then one row per round that expands |
-| Stats | Four figures across the top, guess spread and trend below, then opening words | Same order in one column |
-| Friends | Weekly board on the left, friend list on the right | Board first, list below. Tabs switch between week, average and rooms |
-| Comparison | Two columns under one shared scale, biggest gaps below | Paired bars in one column. With nothing shared yet, it suggests a puzzle for both to play |
-| Settings | One 560 px column of plain rows | Same, full width |
+| Screen       | Desktop                                                                                 | Phone                                                                                     |
+| ------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Game result  | Under the board: your guesses, site average, friends' results, "Next unplayed", "Share" | Same, in place of the keyboard                                                            |
+| Room lobby   | Settings on the left, players and link on the right, "Start" at the bottom              | Link first, then players, then settings in one collapsed row                              |
+| Room reveal  | The answer, everyone's full boards side by side, points gained                          | The answer, then boards stacked, yours first                                              |
+| Room results | Final table, then a grid of rounds by players                                           | Final table, then one row per round that expands                                          |
+| Stats        | Four figures across the top, guess spread and trend below, then opening words           | Same order in one column                                                                  |
+| Friends      | Weekly board on the left, friend list on the right                                      | Board first, list below. Tabs switch between week, average and rooms                      |
+| Comparison   | Two columns under one shared scale, biggest gaps below                                  | Paired bars in one column. With nothing shared yet, it suggests a puzzle for both to play |
+| Settings     | One 560 px column of plain rows                                                         | Same, full width                                                                          |
 
 Every screen also needs its empty, loading, offline and error state. For example: "No friends yet. Copy your invite link."
 
@@ -70,31 +70,31 @@ Every screen also needs its empty, loading, offline and error state. For example
 
 Dark is the default. Settings offers dark, light and match device. Text reaches at least 4.5 to 1 on `bg`, `surface` and `raised` in both themes. Do not put blue or orange text on `absent`.
 
-| Token | Dark | Light | Use |
-| --- | --- | --- | --- |
-| `bg` | #0F1113 | #FAFAF8 | Page |
-| `surface` | #171A1D | #FFFFFF | Panels, sheets |
-| `raised` | #1F2327 | #F1F1EE | Unplayed days, hover |
-| `line` | #2B3036 | #DCDDD9 | Dividers |
-| `control` | #69727D | #7D838A | Borders of inputs and buttons (3 to 1 or better) |
-| `text` | #ECEEF0 | #15181B | Main text (16.3 to 1 on dark) |
-| `muted` | #A3ABB5 | #565D66 | Secondary text (8.2 to 1 on dark) |
-| `right` | #5AA9F0 | #1767B0 | Right place, main button, solved |
-| `on-right` | #0F1113 | #FFFFFF | Letters and words on `right` |
-| `near` | #F0A24A | #8F4C00 | Wrong place, missed |
-| `absent` | #2A2F35 | #D9DBDD | Letter not in the word |
-| `on-absent` | #AEB6BF | #454B53 | Letters on `absent` |
-| `danger` | #F07A72 | #B3261E | Delete, errors |
+| Token       | Dark    | Light   | Use                                              |
+| ----------- | ------- | ------- | ------------------------------------------------ |
+| `bg`        | #0F1113 | #FAFAF8 | Page                                             |
+| `surface`   | #171A1D | #FFFFFF | Panels, sheets                                   |
+| `raised`    | #1F2327 | #F1F1EE | Unplayed days, hover                             |
+| `line`      | #2B3036 | #DCDDD9 | Dividers                                         |
+| `control`   | #69727D | #7D838A | Borders of inputs and buttons (3 to 1 or better) |
+| `text`      | #ECEEF0 | #15181B | Main text (16.3 to 1 on dark)                    |
+| `muted`     | #A3ABB5 | #565D66 | Secondary text (8.2 to 1 on dark)                |
+| `right`     | #5AA9F0 | #1767B0 | Right place, main button, solved                 |
+| `on-right`  | #0F1113 | #FFFFFF | Letters and words on `right`                     |
+| `near`      | #F0A24A | #8F4C00 | Wrong place, missed                              |
+| `absent`    | #2A2F35 | #D9DBDD | Letter not in the word                           |
+| `on-absent` | #AEB6BF | #454B53 | Letters on `absent`                              |
+| `danger`    | #F07A72 | #B3261E | Delete, errors                                   |
 
 **Tile states use shape as well as color.** In grayscale the blue and orange look almost the same (1.2 to 1), so color alone is not enough:
 
-| State | Look | Spoken as |
-| --- | --- | --- |
-| Right place | Solid blue, `on-right` letter | "A, right place" |
-| Wrong place | Orange outline, orange letter | "C, wrong place" |
-| Not in the word | Dim gray fill, gray letter | "S, not in word" |
-| Typed, not sent | Gray outline, main text color | "R" |
-| Empty | Faint outline | "empty" |
+| State           | Look                          | Spoken as        |
+| --------------- | ----------------------------- | ---------------- |
+| Right place     | Solid blue, `on-right` letter | "A, right place" |
+| Wrong place     | Orange outline, orange letter | "C, wrong place" |
+| Not in the word | Dim gray fill, gray letter    | "S, not in word" |
+| Typed, not sent | Gray outline, main text color | "R"              |
+| Empty           | Faint outline                 | "empty"          |
 
 The calendar uses the same shapes: solid blue for solved, orange outline for missed, a blue corner for in progress, gray outline for played in a room, and plain for unplayed.
 

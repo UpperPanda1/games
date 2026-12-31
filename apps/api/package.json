@@ -1,0 +1,16 @@
+{
+  "name": "@games/api",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@games/core": "workspace:*",
+    "hono": "5.0.7",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.13.2",
+    "@cloudflare/workers-types": "5.20261229.1",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  }
+}

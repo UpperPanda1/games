@@ -1,0 +1,2 @@
+# Common words the filter drops by mistake, because they look like plurals or past tenses.
+breed freed genus greed kudos tweed

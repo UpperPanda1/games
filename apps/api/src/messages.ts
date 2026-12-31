@@ -1,0 +1,52 @@
+import {
+  type ClientMessage,
+  ROOM_ROUNDS,
+  ROOM_SECONDS,
+  ROOM_WORDS,
+  type RoomConfig,
+} from '@games/core'
+import { z } from 'zod'
+
+export const roomConfig = z.object({
+  words: z.enum(ROOM_WORDS),
+  rounds: z.literal([...ROOM_ROUNDS]),
+  seconds: z.literal([...ROOM_SECONDS]),
+  hard: z.boolean(),
+}) satisfies z.ZodType<RoomConfig>
+
+const playerName = z
+  .string()
+  .max(200)
+  // Control and invisible characters could reorder or hide the names next to them.
+  .transform((name) => name.replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim())
+  .pipe(z.string().min(1).max(20))
+
+const clientMessage = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('hello'),
+    v: z.number(),
+    token: z.string().min(16).max(64),
+    name: playerName,
+  }),
+  z.object({ type: z.literal('start') }),
+  z.object({
+    type: z.literal('guess'),
+    round: z.int().min(0),
+    index: z.int().min(0),
+    word: z.string().max(5),
+  }),
+  z.object({ type: z.literal('next') }),
+  z.object({ type: z.literal('leave') }),
+]) satisfies z.ZodType<ClientMessage>
+
+const LONGEST_MESSAGE = 1000
+
+/** The message in a frame, or null for anything a real tab would not send. */
+export function readMessage(frame: string | ArrayBuffer): ClientMessage | null {
+  if (typeof frame !== 'string' || frame.length > LONGEST_MESSAGE) return null
+  try {
+    return clientMessage.safeParse(JSON.parse(frame)).data ?? null
+  } catch {
+    return null
+  }
+}

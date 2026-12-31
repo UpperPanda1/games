@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "games",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-15",
+  "assets": {
+    "not_found_handling": "single-page-application",
+    // Everything else is a static file, which costs nothing and never starts the Worker.
+    "run_worker_first": ["/api/*"]
+  },
+  // No database_id: Wrangler creates the database on the first deploy.
+  "d1_databases": [{ "binding": "DB", "database_name": "games", "migrations_dir": "migrations" }],
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "ratelimits": [
+    { "name": "NEW_ROOMS", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+  ],
+  "observability": { "enabled": true }
+}

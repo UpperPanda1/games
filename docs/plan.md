@@ -4,16 +4,16 @@ Version of December 31, 2026. Companion files: [design.md](design.md) for screen
 
 The product is one dark, keyboard-first web app where anyone can play every past Wordle puzzle, keep a record, compare with friends and play live rooms. It runs on Cloudflare: a React front end, one API Worker, a D1 database, and one Durable Object per live room. The estimate is $0 a month up to about 1,000 daily players, then from $5 a month.
 
-| Decision | Choice | Main reason |
-| --- | --- | --- |
-| Launch shape | Public, with every past puzzle, no account needed to play | The archive is the product. Each puzzle set is a pack that the server can switch on or off |
-| Name and look | Original name, blue and orange tiles | The site has its own identity, and the colors are easier for color-blind players |
-| Home screen | The calendar archive itself | Any day since June 19, 2021 is at most three taps away |
-| Front end | React, TypeScript, Vite, installable and offline-capable | Play needs instant feedback, not server-rendered pages |
-| API and rooms | Cloudflare Workers with Hono, Durable Objects for rooms | Every player in a room reaches the same object, which owns the clock and the answers |
-| Database | Cloudflare D1 (SQLite) | Plain SQL, free to start, same platform |
-| Sign-in | Play as a guest, then Google or an emailed code | No passwords to store or leak |
-| Build order | Archive, accounts, rooms, friends, analytics, launch | Each step is usable by itself |
+| Decision      | Choice                                                    | Main reason                                                                                |
+| ------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Launch shape  | Public, with every past puzzle, no account needed to play | The archive is the product. Each puzzle set is a pack that the server can switch on or off |
+| Name and look | Original name, blue and orange tiles                      | The site has its own identity, and the colors are easier for color-blind players           |
+| Home screen   | The calendar archive itself                               | Any day since June 19, 2021 is at most three taps away                                     |
+| Front end     | React, TypeScript, Vite, installable and offline-capable  | Play needs instant feedback, not server-rendered pages                                     |
+| API and rooms | Cloudflare Workers with Hono, Durable Objects for rooms   | Every player in a room reaches the same object, which owns the clock and the answers       |
+| Database      | Cloudflare D1 (SQLite)                                    | Plain SQL, free to start, same platform                                                    |
+| Sign-in       | Play as a guest, then Google or an emailed code           | No passwords to store or leak                                                              |
+| Build order   | Archive, accounts, rooms, friends, analytics, launch      | Each step is usable by itself                                                              |
 
 Assumptions: one developer or a small team, a running cost near zero, players mostly in Asia-Pacific, and English words only.
 
@@ -34,12 +34,12 @@ The full history is available and small: 2,021 puzzles, numbered 0 to 2020, for 
 
 A first check compared 14 puzzle numbers across three public lists ([YourDictionary](https://wordfinder.yourdictionary.com/wordle/answers/), [Beebom](https://beebom.com/puzzle/past-wordle-answers/) and [Past Wordle Words](https://pastwordlewords.com/)). They agreed on the official answer every time. Nobody has compared all 2,021 yet, so that is the first task of the build.
 
-| Irregularity | What happened | How the site handles it |
-| --- | --- | --- |
-| Days with two answers | On #241, #284, #324 and #325 some players saw an older word | Store the replacement as the answer and the old word as a note shown after the game |
-| Repeated answers | None before #1689. The Times [began reusing words](https://www.tomsguide.com/gaming/wordle-just-confirmed-major-change-for-next-week-and-its-controversial) on February 2, 2026, and [one list](https://wordlegameunlimited.com/past-wordle-words/) counts 35 by December 29 | Key every puzzle by pack and number, never by word |
-| Words outside the original list | The same list counts 91 editor-added answers since March 2023 | Merge every past answer into the accepted-guess list, and test it |
-| Skipped days | None found in the three lists | A check fails the build if a date or number is missing |
+| Irregularity                    | What happened                                                                                                                                                                                                                                                                | How the site handles it                                                             |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Days with two answers           | On #241, #284, #324 and #325 some players saw an older word                                                                                                                                                                                                                  | Store the replacement as the answer and the old word as a note shown after the game |
+| Repeated answers                | None before #1689. The Times [began reusing words](https://www.tomsguide.com/gaming/wordle-just-confirmed-major-change-for-next-week-and-its-controversial) on February 2, 2026, and [one list](https://wordlegameunlimited.com/past-wordle-words/) counts 35 by December 29 | Key every puzzle by pack and number, never by word                                  |
+| Words outside the original list | The same list counts 91 editor-added answers since March 2023                                                                                                                                                                                                                | Merge every past answer into the accepted-guess list, and test it                   |
+| Skipped days                    | None found in the three lists                                                                                                                                                                                                                                                | A check fails the build if a date or number is missing                              |
 
 **Where it lives.** The first load comes from a checked file, `private/puzzles.csv`, which must stay out of git. After that the database is the only source of truth, and a nightly job writes a CSV copy to private storage as a backup. The browser downloads the pack through the API, which checks the on/off switch first. All 2,021 answers come to about 10 KB before compression, and the app then keeps them for offline play. If the server says the pack is off, the app deletes its copy.
 
@@ -49,12 +49,12 @@ A first check compared 14 puzzle numbers across three public lists ([YourDiction
 
 Use a separate, friendlier word list for rooms, and a much larger list for what counts as a valid guess. The sizes below come from a first version built from open data, before hand review.
 
-| List | Source and filter | Size | License |
-| --- | --- | --- | --- |
-| Easy | Common US words, no plain plurals or -ed forms, frequency 4.0 and up | 734 | See below |
-| Normal (default) | Easy plus frequency 3.2 to 4.0 | 1,516 | See below |
-| Spicy (optional) | Normal plus frequency 2.6 to 3.2 | 2,223 | See below |
-| Accepted guesses | SCOWL to size 70, ENABLE, every room word and every past answer | More than 8,600 | Permissive and public domain |
+| List             | Source and filter                                                    | Size            | License                      |
+| ---------------- | -------------------------------------------------------------------- | --------------- | ---------------------------- |
+| Easy             | Common US words, no plain plurals or -ed forms, frequency 4.0 and up | 734             | See below                    |
+| Normal (default) | Easy plus frequency 3.2 to 4.0                                       | 1,516           | See below                    |
+| Spicy (optional) | Normal plus frequency 2.6 to 3.2                                     | 2,223           | See below                    |
+| Accepted guesses | SCOWL to size 70, ENABLE, every room word and every past answer      | More than 8,600 | Permissive and public domain |
 
 Typical words are "cabin", "bread" and "fruit" in Easy, "elbow", "stern" and "liner" in Normal, and "tiara", "jetty" and "irate" in Spicy.
 
@@ -66,16 +66,16 @@ Typical words are "cabin", "bread" and "fruit" in Easy, "elbow", "stern" and "li
 
 ## 4. Features
 
-| Area | First release | Later |
-| --- | --- | --- |
-| Archive | Calendar by year and month, jump to a number or date, random unplayed, next unplayed, filters, offline play | Collections such as "hardest 50", notes on a puzzle |
-| Play | Hard mode, color settings, optional timer, share text, resume | Other word lengths, custom puzzles by link |
-| Accounts | Guest play, Google or email code, merge, export, delete | Passkeys |
-| Track record | Win rate, guess spread, streaks, months completed, full history | Yearly summary |
-| Analytics | Trends, opening words, repeated-letter results, information gained per guess | Compare against a solver |
-| Friends | Invite link, side-by-side comparison, friends boards | Groups |
-| Leaderboards | Friends: weekly, average, rooms | Opt-in public board |
-| Rooms | 2 to 8 players, past puzzles or dictionary, 3, 5, 7 or 10 rounds, rematch | Own-pace mode, teams, spectators |
+| Area         | First release                                                                                               | Later                                               |
+| ------------ | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Archive      | Calendar by year and month, jump to a number or date, random unplayed, next unplayed, filters, offline play | Collections such as "hardest 50", notes on a puzzle |
+| Play         | Hard mode, color settings, optional timer, share text, resume                                               | Other word lengths, custom puzzles by link          |
+| Accounts     | Guest play, Google or email code, merge, export, delete                                                     | Passkeys                                            |
+| Track record | Win rate, guess spread, streaks, months completed, full history                                             | Yearly summary                                      |
+| Analytics    | Trends, opening words, repeated-letter results, information gained per guess                                | Compare against a solver                            |
+| Friends      | Invite link, side-by-side comparison, friends boards                                                        | Groups                                              |
+| Leaderboards | Friends: weekly, average, rooms                                                                             | Opt-in public board                                 |
+| Rooms        | 2 to 8 players, past puzzles or dictionary, 3, 5, 7 or 10 rounds, rematch                                   | Own-pace mode, teams, spectators                    |
 
 **Left out on purpose:** free-text chat (it needs moderation), ads, badges and coins, native mobile apps, and an answer list page. The installable web app covers phones.
 
@@ -91,15 +91,15 @@ People play first and sign up only when they want to keep or compare something.
 
 Merging follows fixed rules. Finished games end up the same whichever device syncs first:
 
-| Case | Rule |
-| --- | --- |
-| Only one side has the puzzle | Keep it |
-| One side finished, the other in progress | Keep the finished game |
-| Both finished | Keep the one finished earlier, and tell the player the other was dropped |
-| Both in progress, one continues the other | Keep the longer one |
-| Both in progress, different guesses | Keep the copy that reached the server first, and tell the player |
-| Uploaded at sign-up | Counts in personal stats, marked as imported, earns no leaderboard points |
-| Replaying a finished puzzle | Never changes the first result |
+| Case                                      | Rule                                                                      |
+| ----------------------------------------- | ------------------------------------------------------------------------- |
+| Only one side has the puzzle              | Keep it                                                                   |
+| One side finished, the other in progress  | Keep the finished game                                                    |
+| Both finished                             | Keep the one finished earlier, and tell the player the other was dropped  |
+| Both in progress, one continues the other | Keep the longer one                                                       |
+| Both in progress, different guesses       | Keep the copy that reached the server first, and tell the player          |
+| Uploaded at sign-up                       | Counts in personal stats, marked as imported, earns no leaderboard points |
+| Replaying a finished puzzle               | Never changes the first result                                            |
 
 Stats totals are rebuilt from the results after a merge, never added together. That prevents double counting.
 
@@ -143,29 +143,29 @@ The lobby shows how many words are in the pool. It never drops below 200. This s
 
 **Scoring.** Fewer guesses always beats speed. Speed only separates people who used the same number.
 
-| Result | Points |
-| --- | --- |
-| Solved in g guesses | (7 − g) × 100, plus 0 to 99 for the share of time left |
-| Not solved, or out of time | 0 |
+| Result                     | Points                                                 |
+| -------------------------- | ------------------------------------------------------ |
+| Solved in g guesses        | (7 − g) × 100, plus 0 to 99 for the share of time left |
+| Not solved, or out of time | 0                                                      |
 
 A solve in three guesses at the last second scores 400. A solve in four with nearly all the time left scores at most 399. Final ties break by rounds solved, then fewer total guesses, then less total time. An unsolved or missed round counts as 7 guesses and the full time, so giving up early never helps. Anyone still level shares the place.
 
-| Situation | Rule |
-| --- | --- |
-| Connection drops | The seat and board are kept, and the clock keeps running. Returning restores the exact state |
-| Gone for 60 seconds | Marked away. The round stops waiting for them, and they can return at any time |
-| Everyone away | The current round runs out, then the room pauses at the reveal. It closes after 5 minutes and saves finished rounds |
-| Host leaves | In a game, the longest-connected player takes over after 30 seconds. In the lobby it takes 3 minutes, because phones cut the connection while the host pastes the link. The first host gets the role back on return |
-| Only one player left | They finish the round, then the game ends. It does not count as a win |
-| Joining after the start | They watch, then play from the next round. Missed rounds score 0 and the results say when they joined. In the last round they can only watch |
-| Room is full | 8 seats. Away players keep theirs during a game. In the lobby a seat frees after 3 minutes away |
-| Locked room | Blocks new people, never someone returning to their seat |
-| Removed by the host | They leave the standings and cannot return as the same guest or account. The host can lock the room against a new guest name |
-| A rejected word | A short message and a small shake. It does not use a guess |
-| Guess sent as time ends | The server's arrival time decides |
-| Two tabs open | The newest tab controls the seat. The older one shows "open in another tab" |
-| Rematch | Same people and settings, and no word already used in this room. If the pool runs short, the lobby asks before reusing words |
-| One word under two numbers | The pool is reduced to unique words, so a repeat such as #0 and #1689 cannot come up twice |
+| Situation                  | Rule                                                                                                                                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connection drops           | The seat and board are kept, and the clock keeps running. Returning restores the exact state                                                                                                                        |
+| Gone for 60 seconds        | Marked away. The round stops waiting for them, and they can return at any time                                                                                                                                      |
+| Everyone away              | The current round runs out, then the room pauses at the reveal. It closes after 5 minutes and saves finished rounds                                                                                                 |
+| Host leaves                | In a game, the longest-connected player takes over after 30 seconds. In the lobby it takes 3 minutes, because phones cut the connection while the host pastes the link. The first host gets the role back on return |
+| Only one player left       | They finish the round, then the game ends. It does not count as a win                                                                                                                                               |
+| Joining after the start    | They watch, then play from the next round. Missed rounds score 0 and the results say when they joined. In the last round they can only watch                                                                        |
+| Room is full               | 8 seats. Away players keep theirs during a game. In the lobby a seat frees after 3 minutes away                                                                                                                     |
+| Locked room                | Blocks new people, never someone returning to their seat                                                                                                                                                            |
+| Removed by the host        | They leave the standings and cannot return as the same guest or account. The host can lock the room against a new guest name                                                                                        |
+| A rejected word            | A short message and a small shake. It does not use a guess                                                                                                                                                          |
+| Guess sent as time ends    | The server's arrival time decides                                                                                                                                                                                   |
+| Two tabs open              | The newest tab controls the seat. The older one shows "open in another tab"                                                                                                                                         |
+| Rematch                    | Same people and settings, and no word already used in this room. If the pool runs short, the lobby asks before reusing words                                                                                        |
+| One word under two numbers | The pool is reduced to unique words, so a repeat such as #0 and #1689 cannot come up twice                                                                                                                          |
 
 A past puzzle played in a room gets its own archive mark, "played in a room". It counts as finished for "next unplayed" and "skip". It can still be played solo, but that game earns no points and stays out of solo averages.
 
@@ -179,22 +179,22 @@ The browser runs the game, the Worker guards the data, and each live room is its
 
 **Where guesses are checked.** Solo and room play need different answers:
 
-|  | Solo archive | Rooms |
-| --- | --- | --- |
-| Checked in | The browser, then checked again on the server when saved | The room object only |
-| Why | Instant and offline. The answers are already public, so hiding them only prevents accidents | Live competition needs a word nobody has been sent |
-| What the browser gets | A lightly encoded answer pack from the API, so an answer is not visible by chance | Own colors and friends' guess counts. Friends' colors after finishing, letters at the reveal |
-| What the server trusts | The list of guesses, never a claimed score | Nothing except the typed word |
+|                        | Solo archive                                                                                | Rooms                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Checked in             | The browser, then checked again on the server when saved                                    | The room object only                                                                         |
+| Why                    | Instant and offline. The answers are already public, so hiding them only prevents accidents | Live competition needs a word nobody has been sent                                           |
+| What the browser gets  | A lightly encoded answer pack from the API, so an answer is not visible by chance           | Own colors and friends' guess counts. Friends' colors after finishing, letters at the reveal |
+| What the server trusts | The list of guesses, never a claimed score                                                  | Nothing except the typed word                                                                |
 
 **Options compared.** Prices and limits were read on December 31, 2026.
 
-| Option | For | Against |
-| --- | --- | --- |
-| Cloudflare: Workers, D1, Durable Objects (chosen) | One platform. A room is one addressable object with its own storage and timer. Free plan covers all three | Tied to Cloudflare for rooms. A D1 database stops at [10 GB](https://developers.cloudflare.com/d1/platform/limits/) |
-| Next.js on Vercel with Supabase | Familiar. Full Postgres | Players in one room [can land on different instances](https://vercel.com/docs/functions/websockets), so rooms also need a shared store. Two vendors |
-| Convex | Live queries built in, pleasant to write | Own database and query style, so harder to leave |
-| Firebase | Mature sign-in and sync | [100 simultaneous connections](https://firebase.google.com/pricing) on the free Realtime Database. Comparisons and rankings are awkward without SQL |
-| One Node server with Postgres on Fly.io or Render | Easiest to move anywhere | You run, patch and scale it. A restart drops every room unless you add storage |
+| Option                                            | For                                                                                                       | Against                                                                                                                                             |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare: Workers, D1, Durable Objects (chosen) | One platform. A room is one addressable object with its own storage and timer. Free plan covers all three | Tied to Cloudflare for rooms. A D1 database stops at [10 GB](https://developers.cloudflare.com/d1/platform/limits/)                                 |
+| Next.js on Vercel with Supabase                   | Familiar. Full Postgres                                                                                   | Players in one room [can land on different instances](https://vercel.com/docs/functions/websockets), so rooms also need a shared store. Two vendors |
+| Convex                                            | Live queries built in, pleasant to write                                                                  | Own database and query style, so harder to leave                                                                                                    |
+| Firebase                                          | Mature sign-in and sync                                                                                   | [100 simultaneous connections](https://firebase.google.com/pricing) on the free Realtime Database. Comparisons and rankings are awkward without SQL |
+| One Node server with Postgres on Fly.io or Render | Easiest to move anywhere                                                                                  | You run, patch and scale it. A restart drops every room unless you add storage                                                                      |
 
 **What keeps it changeable.** Three boundaries matter more than the framework:
 
@@ -208,27 +208,27 @@ The browser runs the game, the Worker guards the data, and each live room is its
 
 Host everything on Cloudflare. Start free, and pay $5 a month when real use needs it.
 
-| Provider | Free | First paid step |
-| --- | --- | --- |
-| [Workers](https://developers.cloudflare.com/workers/platform/pricing/) | 100,000 requests a day, 10 ms of processor time each, static files free | $5 a month: 10 million requests, then $0.30 a million |
-| [D1](https://developers.cloudflare.com/d1/platform/pricing/) | 5 million rows read and 100,000 written a day, 500 MB per database | Within the $5: 25 billion read, 50 million written, 5 GB |
-| [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) | 100,000 requests and 13,000 GB-seconds a day | Within the $5: 1 million requests and 400,000 GB-seconds a month |
-| [Resend](https://resend.com/pricing.md) (sign-in emails) | 3,000 a month, at most 100 a day | $20 a month for 50,000 |
-| [Supabase](https://supabase.com/pricing) | 500 MB, 200 live connections, paused after a week without use | From $25 a month |
-| [Vercel](https://vercel.com/pricing) | Personal or [non-commercial use only](https://vercel.com/legal/terms) | $20 a month for each developer |
-| [Convex](https://www.convex.dev/pricing) | 1 million calls, 0.5 GB | Pay per use past the free amounts, or $25 a developer each month |
-| [Firebase](https://firebase.google.com/pricing) | 100 live connections, 50,000 reads and 20,000 writes a day | Pay per use, up to 200,000 connections per database |
-| [Fly.io](https://docs.fly.io/about/pricing) | Short trial only | From $2.19 a month for the smallest server, managed Postgres from $38 |
-| [Render](https://render.com/pricing) | Free instance with limits | $7 a month for a server, $6 for Postgres |
+| Provider                                                                               | Free                                                                    | First paid step                                                       |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| [Workers](https://developers.cloudflare.com/workers/platform/pricing/)                 | 100,000 requests a day, 10 ms of processor time each, static files free | $5 a month: 10 million requests, then $0.30 a million                 |
+| [D1](https://developers.cloudflare.com/d1/platform/pricing/)                           | 5 million rows read and 100,000 written a day, 500 MB per database      | Within the $5: 25 billion read, 50 million written, 5 GB              |
+| [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) | 100,000 requests and 13,000 GB-seconds a day                            | Within the $5: 1 million requests and 400,000 GB-seconds a month      |
+| [Resend](https://resend.com/pricing.md) (sign-in emails)                               | 3,000 a month, at most 100 a day                                        | $20 a month for 50,000                                                |
+| [Supabase](https://supabase.com/pricing)                                               | 500 MB, 200 live connections, paused after a week without use           | From $25 a month                                                      |
+| [Vercel](https://vercel.com/pricing)                                                   | Personal or [non-commercial use only](https://vercel.com/legal/terms)   | $20 a month for each developer                                        |
+| [Convex](https://www.convex.dev/pricing)                                               | 1 million calls, 0.5 GB                                                 | Pay per use past the free amounts, or $25 a developer each month      |
+| [Firebase](https://firebase.google.com/pricing)                                        | 100 live connections, 50,000 reads and 20,000 writes a day              | Pay per use, up to 200,000 connections per database                   |
+| [Fly.io](https://docs.fly.io/about/pricing)                                            | Short trial only                                                        | From $2.19 a month for the smallest server, managed Postgres from $38 |
+| [Render](https://render.com/pricing)                                                   | Free instance with limits                                               | $7 a month for a server, $6 for Postgres                              |
 
 **What it costs as it grows.** These are estimates, not quotes. Each daily player makes 22 requests and 30 row writes, and 30% join one 15-minute room of four.
 
 | Daily players | Rooms a day | Monthly cost, rooms sleeping when idle | Monthly cost, rooms always awake |
-| --- | --- | --- | --- |
-| 100 | 8 | $0 | $0 |
-| 1,000 | 75 | $0 | $0 |
-| 10,000 | 750 | $5 | $32 |
-| 50,000 | 3,750 | $24 | $166 |
+| ------------- | ----------- | -------------------------------------- | -------------------------------- |
+| 100           | 8           | $0                                     | $0                               |
+| 1,000         | 75          | $0                                     | $0                               |
+| 10,000        | 750         | $5                                     | $32                              |
+| 50,000        | 3,750       | $24                                    | $166                             |
 
 The gap between the last two columns is why rooms must use Cloudflare's sleeping connections and alarms, not running timers. The table leaves out two things. Sign-in email needs a paid plan past 100 codes a day. Database storage past 5 GB costs $0.75 a GB each month, about $4 at 10 GB. At 50,000 daily players the database would pass 10 GB within a year and need splitting by user.
 
@@ -242,19 +242,19 @@ The gap between the last two columns is why rooms must use Cloudflare's sleeping
 
 ## 10. Security and privacy
 
-| Risk | Control |
-| --- | --- |
-| Stolen session | Cookie that scripts cannot read, same-site, encrypted connections only, sessions can be ended from settings |
-| Another site opening a room connection as you | Check the page origin and session before accepting the connection |
-| Guessing room codes | About 887 million codes and a limit on joins. The API checks that a code exists before waking a room object |
-| Sign-in code abuse | Codes last 10 minutes with 5 tries. Cloudflare Turnstile in front, a cooling-off delay in place of a lockout, and a daily email cap for the whole site with an alert |
-| Scripts using up the free limits | Turnstile and limits on creating guests and rooms, counted by session and address together, since one mobile address can hold many people |
-| Fake results | The server recomputes every result from the guesses and rejects impossible ones |
-| Reading other people's data | Every query is limited to the signed-in user or an accepted friend, with a test for each route |
-| Script injection | Names are shown as plain text, and a strict content policy blocks inline scripts |
-| Offensive names | Blocked-word check, a report button, admin rename |
-| Flooding a room | At most 5 messages a second per player, 1 KB each, then disconnect |
-| Forwarded friend invites | Each link works once and expires after 7 days |
+| Risk                                          | Control                                                                                                                                                              |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stolen session                                | Cookie that scripts cannot read, same-site, encrypted connections only, sessions can be ended from settings                                                          |
+| Another site opening a room connection as you | Check the page origin and session before accepting the connection                                                                                                    |
+| Guessing room codes                           | About 887 million codes and a limit on joins. The API checks that a code exists before waking a room object                                                          |
+| Sign-in code abuse                            | Codes last 10 minutes with 5 tries. Cloudflare Turnstile in front, a cooling-off delay in place of a lockout, and a daily email cap for the whole site with an alert |
+| Scripts using up the free limits              | Turnstile and limits on creating guests and rooms, counted by session and address together, since one mobile address can hold many people                            |
+| Fake results                                  | The server recomputes every result from the guesses and rejects impossible ones                                                                                      |
+| Reading other people's data                   | Every query is limited to the signed-in user or an accepted friend, with a test for each route                                                                       |
+| Script injection                              | Names are shown as plain text, and a strict content policy blocks inline scripts                                                                                     |
+| Offensive names                               | Blocked-word check, a report button, admin rename                                                                                                                    |
+| Flooding a room                               | At most 5 messages a second per player, 1 KB each, then disconnect                                                                                                   |
+| Forwarded friend invites                      | Each link works once and expires after 7 days                                                                                                                        |
 
 Cloudflare's built-in limiter is [approximate and per location](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/). Use it for general traffic, and keep strict counts for sign-in codes in D1.
 
@@ -279,15 +279,15 @@ Watch five numbers: failed requests, slowest 5% of API calls, share of rooms tha
 
 Sizes are relative to each other, not dates.
 
-| Phase | Size | Delivers | Done when |
-| --- | --- | --- | --- |
-| 0. Prepare | S | Name chosen, workspace and checks set up, checked puzzle file, reviewed word lists, a two-browser room test, processor-time measurements | Two full lists agree on all puzzles, and a test room survives a refresh |
-| 1. Archive | L | Calendar, play, local stats, offline, dark theme, admin page for new days, pack switch, About page and contact address, error alerts | A guest finds and finishes any date by keyboard, on a phone, and offline. The switch-off test passes |
-| 2. Accounts and sync | M | Sign-in, merge, sign-out, export, delete, sign-in limits | Every merge rule passes in both orders, and deletion leaves no name or email |
-| 3. Rooms | L | Lobby, rounds, scoring, reconnect, rematch, limits on guests and rooms, report button | 50 simulated rooms finish with correct scores despite forced drops |
-| 4. Friends and boards | M | Invites, comparison, weekly, average and room boards | A stranger cannot read anything private through any route |
-| 5. Analytics | M | Trends, opening words, information per guess | Totals match a recount from raw results |
-| 6. Launch | M | Domain, load test, accessibility audit, privacy page and terms, light theme polish, optional public board | A stranger can play, sign up, export and delete without help, and the switch-off drill works |
+| Phase                 | Size | Delivers                                                                                                                                 | Done when                                                                                            |
+| --------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 0. Prepare            | S    | Name chosen, workspace and checks set up, checked puzzle file, reviewed word lists, a two-browser room test, processor-time measurements | Two full lists agree on all puzzles, and a test room survives a refresh                              |
+| 1. Archive            | L    | Calendar, play, local stats, offline, dark theme, admin page for new days, pack switch, About page and contact address, error alerts     | A guest finds and finishes any date by keyboard, on a phone, and offline. The switch-off test passes |
+| 2. Accounts and sync  | M    | Sign-in, merge, sign-out, export, delete, sign-in limits                                                                                 | Every merge rule passes in both orders, and deletion leaves no name or email                         |
+| 3. Rooms              | L    | Lobby, rounds, scoring, reconnect, rematch, limits on guests and rooms, report button                                                    | 50 simulated rooms finish with correct scores despite forced drops                                   |
+| 4. Friends and boards | M    | Invites, comparison, weekly, average and room boards                                                                                     | A stranger cannot read anything private through any route                                            |
+| 5. Analytics          | M    | Trends, opening words, information per guess                                                                                             | Totals match a recount from raw results                                                              |
+| 6. Launch             | M    | Domain, load test, accessibility audit, privacy page and terms, light theme polish, optional public board                                | A stranger can play, sign up, export and delete without help, and the switch-off drill works         |
 
 Rooms come before friends because they work for guests. They also set the site apart: the Times already has [friend leaderboards](https://www.today.com/popculture/nyt-multi-game-leaderboard-rcna202155), and no live Wordle rooms were found there. The small room test sits in phase 0 because rooms are the hardest part to get right.
 
@@ -295,13 +295,13 @@ Rooms come before friends because they work for guests. They also set the site a
 
 **Main risks**
 
-| Risk | Early sign | Response |
-| --- | --- | --- |
-| Request to remove content | A message to the contact address, or a notice to the host | Switch the pack off, reply, and keep the rest of the site running |
-| Room bugs under bad networks | Reconnect success below 98% | Keep the pure room function and replay recorded rooms as tests |
-| Scope growth | Phase 1 keeps gaining features | Ship phase 1 to five friends before starting phase 2 |
-| Free limits reached | Alert at 70% | Move to the $5 plan |
-| Daily updates forgotten | A "not added yet" day | Reminder after 48 hours, weekly batch entry |
+| Risk                         | Early sign                                                | Response                                                          |
+| ---------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------- |
+| Request to remove content    | A message to the contact address, or a notice to the host | Switch the pack off, reply, and keep the rest of the site running |
+| Room bugs under bad networks | Reconnect success below 98%                               | Keep the pure room function and replay recorded rooms as tests    |
+| Scope growth                 | Phase 1 keeps gaining features                            | Ship phase 1 to five friends before starting phase 2              |
+| Free limits reached          | Alert at 70%                                              | Move to the $5 plan                                               |
+| Daily updates forgotten      | A "not added yet" day                                     | Reminder after 48 hours, weekly batch entry                       |
 
 ## 13. Open choices for the owner
 
@@ -316,23 +316,23 @@ A separate reviewer, who had not seen how the plan was made, read all three docu
 
 **What changed**
 
-| Finding | Change |
-| --- | --- |
-| The switch for past puzzles did not stop the answer file being served | The API now hands out the pack and checks the switch. The app deletes its copy |
-| Any second puzzle set would have clashed with past puzzle numbers | Every puzzle, result and address now carries a pack name |
-| Cloudflare Access can block live rooms | Not used on the live site. The hostname-based kind is noted for staging |
-| New days had two sources of truth and needed a deploy | The database is the only source after the first load |
-| A changed page could shrink a room's word pool | A minimum pool size, shown in the lobby |
-| Two people sharing a browser could mix records | Separate local storage per account, and a question before merging |
-| Seeing friends' colors mid-round was worth more than speed | Only guess counts show until you finish |
-| Room rules had gaps and one contradiction | Rules added for away players, solo rooms, late joins, locks, removals, ties and rematches |
-| Sync results depended on which device came first | Finished games now merge the same way in either order, tested in SQLite |
-| Imported games lost their dates and streaks | The import keeps them, skips unknown puzzles and refuses impossible rows |
-| Phones had no way to reach settings or sign-in | An account button on every phone screen |
-| Word difficulty was missing from room setup | Added, with Normal as the default |
-| Limits covered sign-in only | Limits added for guests, rooms and total email |
-| Deletion left a name behind in shared rooms | Renamed on every deletion path, and backups expire |
-| One light-theme color was slightly too faint | Orange darkened, now 5.8 to 1 or better on page surfaces |
+| Finding                                                               | Change                                                                                    |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| The switch for past puzzles did not stop the answer file being served | The API now hands out the pack and checks the switch. The app deletes its copy            |
+| Any second puzzle set would have clashed with past puzzle numbers     | Every puzzle, result and address now carries a pack name                                  |
+| Cloudflare Access can block live rooms                                | Not used on the live site. The hostname-based kind is noted for staging                   |
+| New days had two sources of truth and needed a deploy                 | The database is the only source after the first load                                      |
+| A changed page could shrink a room's word pool                        | A minimum pool size, shown in the lobby                                                   |
+| Two people sharing a browser could mix records                        | Separate local storage per account, and a question before merging                         |
+| Seeing friends' colors mid-round was worth more than speed            | Only guess counts show until you finish                                                   |
+| Room rules had gaps and one contradiction                             | Rules added for away players, solo rooms, late joins, locks, removals, ties and rematches |
+| Sync results depended on which device came first                      | Finished games now merge the same way in either order, tested in SQLite                   |
+| Imported games lost their dates and streaks                           | The import keeps them, skips unknown puzzles and refuses impossible rows                  |
+| Phones had no way to reach settings or sign-in                        | An account button on every phone screen                                                   |
+| Word difficulty was missing from room setup                           | Added, with Normal as the default                                                         |
+| Limits covered sign-in only                                           | Limits added for guests, rooms and total email                                            |
+| Deletion left a name behind in shared rooms                           | Renamed on every deletion path, and backups expire                                        |
+| One light-theme color was slightly too faint                          | Orange darkened, now 5.8 to 1 or better on page surfaces                                  |
 
 **Not taken, or only in part**
 
