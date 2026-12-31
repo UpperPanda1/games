@@ -50,6 +50,11 @@ app.post('/rooms', smallBody, async (c) => {
   const { success } = await c.env.NEW_ROOMS.limit({ key: addressOf(c) })
   if (!success) return fail(c, 429, 'slow_down', 'Too many new rooms. Try again in a minute')
 
+  // Otherwise the friends would only find out when the game should start.
+  if (config.data.words === 'past' && !(await readPack(c.env.DB, 'past', Date.now()))) {
+    return fail(c, 409, 'pack_off', 'Past puzzles are not available. Pick other words')
+  }
+
   // With 887 million codes a second try is rare, and a third means something else is wrong.
   for (let i = 0; i < 3; i++) {
     const code = newRoomCode(randomBelow)

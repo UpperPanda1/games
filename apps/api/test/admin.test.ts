@@ -140,6 +140,11 @@ describe('the off switch', () => {
       enabled: false,
     })
     expect((await call('GET', '/packs/past')).status).toBe(404)
+    const room = { words: 'past', rounds: 3, seconds: 180, hard: false }
+    const refused = await call('POST', '/rooms', room)
+    expect(refused.status).toBe(409)
+    expect(await errorOf(refused)).toBe('pack_off')
+    expect((await call('POST', '/rooms', { ...room, words: 'easy' })).status).toBe(201)
     await call('POST', '/admin/pack', { enabled: true })
     expect((await pack()).count).toBe(10)
   })

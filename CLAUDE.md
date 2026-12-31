@@ -10,10 +10,10 @@ It is independent and unofficial. The New York Times owns the Wordle trademark.
 
 ## Current state
 
-- **Phase:** 0 is built and tested. Phase 1 (archive) is next.
-- **Works now:** the calendar, the solo game saved in the browser, settings, and live rooms from lobby to rematch. All of it runs locally with `pnpm dev`.
-- **Not there yet:** nothing is deployed. No accounts, offline mode, statistics, About page or admin page.
-- **Next:** see "Phase 1 checklist" below.
+- **Phase:** 0 and 1 are built and tested. Phase 2 (accounts and sync) is next.
+- **Works now:** the calendar with filters, the solo game, statistics, offline play, settings, live rooms from lobby to rematch, the About page with a report form, and the owner's page at `/admin`. All of it runs locally with `pnpm dev`.
+- **Not there yet:** nothing is deployed. No accounts, sync, friends or boards.
+- **Next:** the owner's first deploy (`DEPLOYMENT.md`), then "Phase 2 checklist" below.
 
 Update this section in the same change that finishes a phase or moves the next step.
 
@@ -24,10 +24,12 @@ Update this section in the same change that finishes a phase or moves the next s
 | Why something was decided, features, room rules, costs, phases | `docs/plan.md` |
 | Screens, flows, colors, type, spacing, accessibility | `docs/design.md` |
 | Tables, queries, API routes, room messages, deploy steps | `docs/build-reference.md` |
-| What phase 0 decided, measured and left open | `docs/phase-0.md` |
+| Where things stand, known gaps, what waits for the owner | `HANDOFF.md` |
+| Putting the site online, releases, backups, the off switch | `DEPLOYMENT.md` |
+| What a finished phase decided, measured and left open | `docs/phase-0.md`, `docs/phase-1.md` |
 | How the screens look now | the `screens` branch, renewed by every push to `main` |
 
-Read only the section you need. If code and docs disagree, find out which is right, then fix both in one change.
+Read only the section you need. If code and docs disagree, find out which is right, then fix both in one change. When a phase ends, bring `HANDOFF.md` up to date.
 
 ## Rules that must not be broken
 
@@ -39,7 +41,7 @@ Read only the section you need. If code and docs disagree, find out which is rig
 6. **Never decide what a player may see anywhere but in `viewFor`** (`packages/core/src/room-view.ts`). Everything a room sends goes through it.
 7. **Never edit a migration that has been applied.** Add a new one.
 8. **Never skip, delete or loosen a test to get a green run.** Fix the cause, or say why the test is wrong.
-9. **Never run a command against the live database or deploy to live** unless the owner asked for that exact step.
+9. **Never run a `live:` command, touch the live database or deploy** unless the owner asked for that exact step.
 
 ## Ask the owner first
 
@@ -61,7 +63,10 @@ For smaller choices, pick the option that fits this file, say which one, and car
 | Rooms | One Durable Object per room, sleeping WebSockets, alarms for every deadline. After each change every player gets one full view, never a small update |
 | Database | D1 with hand-written SQL migrations, because the tables use `WITHOUT ROWID` and checks that Drizzle cannot generate. Drizzle comes with accounts in phase 2 if it still helps |
 | Packs | Every answer of a pack sits in one `packs` row, rebuilt from `puzzles` by `REBUILD_PACK` after each change. The server cuts it by date |
-| Solo games | Local storage, one key per puzzle (`game:past:1062`), read once and kept in memory |
+| Solo games | Local storage, one key per puzzle (`game:past:1062`), read once and kept in memory. The guesses decide whether a game is finished, not the saved time |
+| Offline | A hand-written service worker keeps the files of one build. The app itself keeps the pack, so the off switch can erase it. An update waits until the player taps Reload |
+| Owner's page | One secret, `ADMIN_KEY`, sent with each request. Without the secret the routes answer 404. Accounts replace it in phase 2 |
+| Pages that are not files | The Worker answers them with `index.html`, and a missing file with 404 (`src/pages.ts`). Cloudflare's own fallback would answer a missing script with a page |
 | Sign-in | Better Auth: guest, Google, six-digit email code. No passwords |
 | Solo guesses | Checked in the browser for speed and offline play, then checked again by the server on save |
 | Puzzle source | The database, after the first load. Handed out by `GET /api/packs/:pack`, which checks the on/off switch |
@@ -75,14 +80,19 @@ apps/web              React app, and the build for everything
   src/app             Frame, routes, theme.css with every design token
   src/archive         Calendar and jump box
   src/play            Solo game
+  src/stats           Track record of this device
+  src/about           About page and report form
+  src/admin           The owner's page
   src/room            Room screens, and room-socket.ts for reconnecting
   src/ui              Board, keyboard, typing, buttons
-  src/lib             Saved games, settings, requests
+  src/lib             Saved games and pack, settings, requests, updates
+  sw, precache.ts     Service worker, and the build step that lists its files
 apps/api              Worker: routes and live rooms
+  src/admin.ts        The owner's routes and reports
   src/room.ts         Durable Object shell: storage, sockets, alarm. No rules here
   migrations          SQL, applied in order
   wrangler.jsonc      Every Cloudflare setting
-packages/core         Pure rules: mark, game, score, dates, pack, room, room-view
+packages/core         Pure rules: mark, game, score, dates, stats, pack, room, room-view
 data                  puzzles.csv, word lists, ATTRIBUTION.md, scripts, checks
 e2e                   Playwright tests
 docs                  Plan, design, build reference
@@ -97,12 +107,13 @@ docs                  Plan, design, build reference
 | `pnpm install` | First step. Node 22.22 or newer, pnpm 10 |
 | `pnpm dev` | Fills the local database, then runs the site, Worker and rooms at http://localhost:5173 |
 | `pnpm check` | Biome, then `tsc` across the workspace. `pnpm fix` repairs what it can |
-| `pnpm test` | Every unit, Worker and screen test, in about 5 seconds. `pnpm test <path>` runs one file, `--project core`, `data`, `api` or `web` one part |
+| `pnpm test` | Every unit, Worker and screen test, in about 6 seconds. `pnpm test <path>` runs one file, `--project core`, `data`, `api` or `web` one part |
 | `pnpm e2e` | Builds, then Playwright at 360 px and 1280 px. Needs `pnpm exec playwright install chromium` once |
 | `pnpm db:new <name>` | Makes an empty migration |
 | `pnpm db:migrate`, `pnpm db:seed` | Applies migrations, loads `data/puzzles.csv`. Both local, both safe to repeat |
 | `pnpm data:check` | Checks the puzzle file and the word lists |
 | `pnpm build` | Browser files and Worker in `apps/web/dist` |
+| `pnpm live:release`, `live:migrate`, `live:seed`, `live:backup` | Act on the live site. Only when the owner asks for that step |
 
 Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen or flow changed. GitHub runs all three on every push. If you cannot run a browser, push and read the result there, then look at the `screens` branch.
 
@@ -114,7 +125,8 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - For the `past` pack, day = June 19, 2021 + `no` days. So #0 is 2021-06-19 and #1689 is 2026-02-02. Use calendar dates, not local timestamps.
 - On #241, #284, #324 and #325 some players saw an older word. It is in `older_answer` and does not count as a win.
 - A new day opens at 12:00 UTC on the following day, when that date has ended everywhere. `openCount` in `dates.ts` decides, so no job has to run.
-- `data/puzzles.csv` ends at #2019 (December 29, 2026). Later days still have to be added, with a second source for each.
+- `data/puzzles.csv` ends at #2019 (December 29, 2026). Later days still have to be added, with a second source for each. After launch they are added on `/admin`, and corrections go into the file too, because `db:seed` and `live:seed` write the file's words back.
+- An answer is always an accepted guess, even when it is missing from the word list. In a room only the server can judge that, so the browser checks nothing but the length.
 
 **Marking a guess:** two passes. First mark letters in the right place, then give out the remaining letters from left to right. One pass gets repeated letters wrong. See `packages/core/src/mark.ts`.
 
@@ -129,6 +141,8 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - Finished beats in progress. Between two finished games, the earlier finish wins.
 - Between two games in progress, the longer one wins if it continues the other. Otherwise the copy that reached the server first stays.
 - Rebuild totals from `results` after a merge. Never add totals together.
+
+**Statistics** come from `packages/core/src/stats.ts`. A day streak counts the player's own calendar days and survives until the end of the next day. A win streak follows the order of finishing.
 
 **Rooms**
 
@@ -221,9 +235,14 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - **Test plugin:** it is `@cloudflare/vitest-plugin`, the new name of `vitest-pool-workers`, and it works with Vitest 5. Tests in one file share storage.
 - **Node:** use 22.22 or newer, the lowest version React Router 8 accepts.
 - **Router import:** take `RouterProvider` from `react-router/dom`. The one from `react-router` ignores `flushSync`, which breaks the arrow keys in the calendar.
+- **Local owner's key:** `pnpm local:key` copies `apps/api/.dev.vars.example` to `.dev.vars`. The build needs that file to be there before it runs, or `/admin` answers 404.
 - **Security policy:** `apps/web/public/_headers` allows only files from the site itself. Inline scripts and `data:` fonts are blocked, which is why the build inlines nothing.
 - **Focus after a click:** a clicked button keeps the focus, so the next Enter presses it again. On the game screen, buttons that stay on screen need `onPointerDown` with `preventDefault`.
-- **Query errors:** TanStack Query sets `isError` when a refresh fails although the data is still there. Use `cannotPlay` for the pack.
+- **Query errors:** TanStack Query sets `isError` when a refresh fails although the data is still there. Use `problem` from `usePack`, which is set only when there is nothing to play with.
+- **Service worker cache:** look files up with `ignoreVary`. The preview server sends `Vary: Origin`, which hides every script from the cache, and the site fails offline only.
+- **Missing scripts:** an old tab asks for files that a new release has removed. Importing the same address again fails forever, so offer a page reload instead.
+- **Clean-up in tests:** `saveGame` keeps games in memory. After clearing local storage, send a `storage` event with key `null`.
+- **Old servers:** if a check of the preview gives yesterday's answer, look for a preview that is still running on port 4173.
 - **Room connections:** a browser cannot read why a WebSocket was refused. To give a reason, accept it, send `end`, then close.
 - **Guest accounts:** Better Auth deletes the guest when it is linked to a real account. Move room history inside the link callback, before that happens.
 - **Previews:** Workers with Durable Objects do not get per-version addresses. Use Cloudflare Previews with the staging database.
@@ -231,17 +250,15 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - **Word lists:** never edit `easy`, `normal`, `spicy` or `accepted` by hand. Change `blocked.txt` or `allow.txt`, run `data/scripts/build_words.py`, and read the difference.
 - **Openers:** common openers such as "salet" and "soare" are missing from the open lists. `openers.txt` adds them, and a test fails if one is refused.
 
-## Phase 1 checklist
+## Phase 2 checklist
 
-- [ ] First deploy to a `workers.dev` address (the owner's Cloudflare account, steps in `docs/build-reference.md`)
-- [ ] Offline: keep the app, the word list and the pack on the device
-- [ ] Admin page to add a new day, typed twice, then `REBUILD_PACK`
-- [ ] Calendar filters: unplayed, not solved
-- [ ] Statistics from the games on this device
-- [ ] Note after the game on the four days with two answers
-- [ ] About page with a contact address, and a way to report a problem
-- [ ] Settings: larger keyboard, high contrast
-- [ ] Error alerts, and an alert at 70% of a daily limit
+- [ ] Merge rules in `core`, tested in both orders, before any table or screen
+- [ ] Tables for users, sessions, results and totals, with a query plan for each hot query
+- [ ] Sign-in with Better Auth: guest, Google, email code. The owner has to create the Google, Resend and Turnstile keys
+- [ ] Save a result, import up to 200, fetch changes since a time
+- [ ] Turnstile in front of sign-in codes, guests and the report form
+- [ ] Sign-out, export, deletion, and a privacy page
+- [ ] Measure sign-in and a 200-game import against 10 ms on a real deploy
 
 ## Open questions for the owner
 

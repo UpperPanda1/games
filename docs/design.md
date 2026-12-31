@@ -18,7 +18,7 @@ The archive calendar is the home page, and a game fills the screen with nothing 
 | `/settings` | Display, play, account, data | Everyone |
 | `/about`, `/privacy` | Sources, unofficial status, contact, policies | Everyone |
 
-Four items carry all navigation: Archive, Rooms, Stats, Friends. They sit in a top bar on desktop and a bottom bar on phones. An account button stays at the top right of every screen outside a game, and leads to sign-in and settings. The phone bar hides during play so the keyboard gets the room.
+Four items carry all navigation: Archive, Rooms, Stats, and Friends from phase 4. Until then Settings takes the fourth place, and About is linked in the footer. They sit in a top bar on desktop and a bottom bar on phones. An account button stays at the top right of every screen outside a game, and leads to sign-in and settings. The phone bar hides during play so the keyboard gets the room.
 
 ## Archive
 
@@ -26,6 +26,7 @@ Four items carry all navigation: Archive, Rooms, Stats, Friends. They sit in a t
 
 - A day's color shows its state. The number of guesses appears on hover, on long press, and to screen readers.
 - The jump box takes a puzzle number (`1062`), a date (`2024-05-16`, `16 May 2024`) or `yesterday`. If `05/06/2023` could mean two dates, it offers both.
+- The key below the calendar is also the filter: Solved, Not solved, In progress, Not played. Days left out step back but can still be opened.
 - The archive never lists answers. Finished days show your own result only.
 - The page opens on the year you last used. The selected year, filter and scroll position survive going back from a game.
 - Arrow keys move by day, Page Up and Page Down by month, Enter opens. Slash focuses the jump box.
@@ -61,7 +62,7 @@ The keyboard sits below the board and is left out of this drawing. The clock and
 | Room lobby | Settings on the left, players and link on the right, "Start" at the bottom | Link first, then players, then settings in one collapsed row |
 | Room reveal | The answer, everyone's full boards side by side, points gained | The answer, then boards stacked, yours first |
 | Room results | Final table, then a grid of rounds by players | Final table, then one row per round that expands |
-| Stats | Four figures across the top, guess spread and trend below, then opening words | Same order in one column |
+| Stats | Six figures, guess spread, a table by year, latest games. Trend and opening words come in phase 5 | Same order in one column |
 | Friends | Weekly board on the left, friend list on the right | Board first, list below. Tabs switch between week, average and rooms |
 | Comparison | Two columns under one shared scale, biggest gaps below | Paired bars in one column. With nothing shared yet, it suggests a puzzle for both to play |
 | Settings | One 560 px column of plain rows | Same, full width |

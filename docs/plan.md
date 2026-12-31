@@ -286,7 +286,7 @@ Sizes are relative to each other, not dates.
 | Phase | Size | Delivers | Done when |
 | --- | --- | --- | --- |
 | 0. Prepare (done, except the name) | S | Name chosen, workspace and checks set up, checked puzzle file, reviewed word lists, a two-browser room test, processor-time measurements | Two full lists agree on all puzzles, and a test room survives a refresh |
-| 1. Archive | L | Calendar, play, local stats, offline, dark theme, admin page for new days, pack switch, About page and contact address, error alerts | A guest finds and finishes any date by keyboard, on a phone, and offline. The switch-off test passes |
+| 1. Archive (done, not deployed) | L | Calendar, play, local stats, offline, dark theme, admin page for new days, pack switch, About page and contact address, error alerts | A guest finds and finishes any date by keyboard, on a phone, and offline. The switch-off test passes |
 | 2. Accounts and sync | M | Sign-in, merge, sign-out, export, delete, sign-in limits | Every merge rule passes in both orders, and deletion leaves no name or email |
 | 3. Rooms | L | Lobby, rounds, scoring, reconnect, rematch, limits on guests and rooms, report button | 50 simulated rooms finish with correct scores despite forced drops |
 | 4. Friends and boards | M | Invites, comparison, weekly, average and room boards | A stranger cannot read anything private through any route |
