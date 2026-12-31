@@ -27,6 +27,23 @@ test('two people play a room, and a refresh loses nothing', async ({
   const ben = await join(browser, ana, 'Benedetta-Maximilian')
   await expect(ana.getByText('Benedetta-Maximilian')).toBeVisible()
   await checkScreen(ana, info, 'room-lobby')
+
+  // A locked room keeps new people out, and someone removed stays out.
+  await ana.getByRole('button', { name: 'Lock room' }).click()
+  await expect(ana.getByText('Locked. Nobody new can join.')).toBeVisible()
+  const cleo = await (await browser.newContext()).newPage()
+  await cleo.goto(ana.url())
+  await cleo.getByLabel('Your name').fill('Cleo')
+  await cleo.getByRole('button', { name: 'Join' }).click()
+  await expect(cleo.getByRole('heading', { name: 'This room is locked' })).toBeVisible()
+  await ana.getByRole('button', { name: 'Unlock room' }).click()
+  await cleo.getByRole('button', { name: 'Try again' }).click()
+  await ana.getByRole('button', { name: 'Remove Cleo' }).click()
+  await checkScreen(ana, info, 'room-remove')
+  await ana.getByRole('button', { name: 'Remove for good' }).click()
+  await expect(
+    cleo.getByRole('heading', { name: 'You are not in this room any more' }),
+  ).toBeVisible()
   await ana.getByRole('button', { name: 'Start' }).click()
 
   const others = ana.getByRole('list', { name: 'Other players' })
@@ -37,6 +54,9 @@ test('two people play a room, and a refresh loses nothing', async ({
   await expect(ana.getByRole('img', { name: /^Guess 1/ })).toBeVisible()
   await checkFit(ana)
   await checkScreen(ana, info, 'room-playing')
+  await ana.getByRole('button', { name: 'Players' }).click()
+  await checkScreen(ana, info, 'room-players')
+  await ana.keyboard.press('Escape')
 
   // Without a connection, all keys stay in reach.
   let restore = () => {}

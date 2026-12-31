@@ -18,6 +18,10 @@ export function problemText(problem: RoomProblem): string {
       return 'Too late for that guess'
     case 'full':
       return 'Room is full'
+    case 'locked':
+      return 'This room is locked'
+    case 'removed':
+      return 'The host has removed you'
     case 'not-now':
       return 'That is not possible right now'
     case 'no-words':

@@ -1,0 +1,11 @@
+.initial {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--control);
+  border-radius: var(--corner-tile);
+  font-weight: 700;
+  line-height: 1;
+}

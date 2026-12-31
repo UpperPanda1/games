@@ -26,7 +26,7 @@ export function StatsPage() {
       {finished.length === 0 ? (
         <div className={styles.empty}>
           <p>Nothing here yet. Your results appear after the first finished game.</p>
-          <Link className={controls.primary} to="/">
+          <Link className={controls.primary} to="/archive">
             Pick a puzzle
           </Link>
         </div>
@@ -135,7 +135,7 @@ function Years({ stats }: { stats: Statistics }) {
           {stats.years.map(({ year, finished, total, average }) => (
             <tr key={year}>
               <th scope="row">
-                <Link to={`/?m=${year}-12`}>{year}</Link>
+                <Link to={`/archive?m=${year}-12`}>{year}</Link>
               </th>
               <td>
                 {finished} of {total}

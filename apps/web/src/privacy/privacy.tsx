@@ -40,8 +40,8 @@ export function Privacy() {
       <section>
         <h2>In a room</h2>
         <p>
-          The people in the room see your name and your guesses. The server erases both five minutes
-          after everyone has left.
+          The people in the room see your name and your guesses. The server erases the room as soon
+          as everyone has left, or a few minutes after the last connection was lost.
         </p>
       </section>
       <section>

@@ -7,7 +7,7 @@
 .bar {
   display: flex;
   align-items: center;
-  gap: var(--space-4) var(--space-16);
+  gap: var(--space-4) var(--space-12);
   width: 100%;
   max-width: 1152px;
   min-height: 56px;
@@ -98,7 +98,7 @@
 
 /* Set apart from the sections, because it leads to you and not to puzzles. */
 .account {
-  margin-left: var(--space-12);
+  margin-left: var(--space-4);
   padding-inline: var(--space-12);
   border: 1px solid var(--control);
   border-radius: var(--corner-button);
@@ -116,7 +116,7 @@
     inset: auto 0 0;
     z-index: 1;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     gap: 0;
     padding-bottom: env(safe-area-inset-bottom);
     border-top: 1px solid var(--line);
@@ -128,6 +128,9 @@
   }
   .bar nav .link[aria-current="page"] {
     box-shadow: inset 0 2px var(--right);
+  }
+  .account {
+    margin-left: 0;
   }
   .foot {
     padding-bottom: calc(80px + env(safe-area-inset-bottom));

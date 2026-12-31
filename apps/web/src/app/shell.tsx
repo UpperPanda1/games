@@ -1,8 +1,9 @@
 import type { MouseEvent } from 'react'
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router'
+import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { useAccount } from '../lib/account.ts'
 import { updates, useUpdateReady } from '../lib/updates.ts'
 import { SITE_NAME } from '../site.ts'
+import { SECTIONS } from './sections.ts'
 import styles from './shell.module.css'
 
 /** Without the browser's own jump, which would add an entry that the router cannot go back over. */
@@ -16,6 +17,8 @@ export function Shell() {
   const account = useAccount()
   const updateReady = useUpdateReady()
   const playing = /^\/(play|r)\//.test(pathname)
+  /** Carries the visible underline too. */
+  const here = (own: RegExp) => (own.test(pathname) ? 'page' : undefined)
   return (
     <div className={playing ? `${styles.shell} ${styles.playing}` : styles.shell}>
       {/* biome-ignore lint/a11y/useValidAnchor: it does lead to a place on the page */}
@@ -27,23 +30,22 @@ export function Shell() {
           {SITE_NAME}
         </Link>
         <nav aria-label="Main">
-          {/* NavLink sets aria-current, which also carries the visible underline. */}
-          <NavLink className={styles.link ?? ''} to="/" end>
-            Archive
-          </NavLink>{' '}
-          <NavLink className={styles.link ?? ''} to="/rooms">
-            Rooms
-          </NavLink>{' '}
-          <NavLink className={styles.link ?? ''} to="/stats">
-            Stats
-          </NavLink>{' '}
-          <NavLink className={styles.link ?? ''} to="/settings">
-            Settings
-          </NavLink>
+          {SECTIONS.map(({ name, to, own }) => (
+            <Link key={to} className={styles.link} to={to} aria-current={here(own)}>
+              {name}
+            </Link>
+          ))}
         </nav>
-        <NavLink className={`${styles.link} ${styles.account}`} to="/account">
+        <Link className={styles.link} to="/settings" aria-current={here(/^\/settings$/)}>
+          Settings
+        </Link>
+        <Link
+          className={`${styles.link} ${styles.account}`}
+          to="/account"
+          aria-current={here(/^\/account$/)}
+        >
           {account && !account.ended ? 'Account' : 'Sign in'}
-        </NavLink>
+        </Link>
       </header>
       <div role="status">
         {updateReady && !playing && (

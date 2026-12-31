@@ -1,4 +1,4 @@
-import type { ServerMessage } from '@games/core'
+import { ROOM_PROTOCOL, type ServerMessage } from '@games/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openRoom, type RoomConnection } from '../src/room/room-socket.ts'
 
@@ -65,7 +65,7 @@ describe('openRoom', () => {
   it('says hello first, then passes messages on', () => {
     FakeSocket.last.open()
     expect(FakeSocket.last.sent.map((text) => JSON.parse(text))).toEqual([
-      { type: 'hello', v: 1, token: 't', name: 'Ana' },
+      { type: 'hello', v: ROOM_PROTOCOL, token: 't', name: 'Ana' },
     ])
     FakeSocket.last.receive({ type: 'refused', problem: { kind: 'late' } })
     expect(messages).toEqual([{ type: 'refused', problem: { kind: 'late' } }])

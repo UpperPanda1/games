@@ -6,9 +6,11 @@ import { Problem } from '../app/problem.tsx'
 import { problemText } from '../lib/problem-text.ts'
 import { updates } from '../lib/updates.ts'
 import controls from '../ui/controls.module.css'
+import { Dialog } from '../ui/dialog.tsx'
 import { Seconds } from './clock.tsx'
 import { Lobby } from './lobby.tsx'
 import { NameField } from './name-field.tsx'
+import { People } from './people.tsx'
 import { savedName, saveName } from './player.ts'
 import { Results } from './results.tsx'
 import { Reveal } from './reveal.tsx'
@@ -52,12 +54,20 @@ export function RoomPage() {
 const ENDINGS: Record<RoomEnd, { title: string; text: string }> = {
   gone: {
     title: 'This room is closed',
-    text: 'The code may be mistyped. A room closes five minutes after the last person leaves.',
+    text: 'The code may be mistyped. A room closes when the last person has left.',
   },
   full: { title: 'Room is full', text: 'Eight people are in it already.' },
+  locked: {
+    title: 'This room is locked',
+    text: 'The host lets nobody new in at the moment. Ask them to unlock it, then try again.',
+  },
+  removed: {
+    title: 'You are not in this room any more',
+    text: 'The host has removed you.',
+  },
   elsewhere: {
     title: 'Open in another tab',
-    text: 'This room is now open in another tab or window of this browser.',
+    text: 'This room is now open in another tab, or on another device with your account.',
   },
   old: { title: 'There is a newer version', text: 'Reload the page to go on playing.' },
   left: { title: 'You left the room', text: 'The link brings you back while the room is open.' },
@@ -65,7 +75,7 @@ const ENDINGS: Record<RoomEnd, { title: string; text: string }> = {
 
 function Ended({ reason }: { reason: RoomEnd }) {
   const { title, text } = ENDINGS[reason]
-  const canReturn = reason === 'elsewhere' || reason === 'old'
+  const canReturn = reason === 'elsewhere' || reason === 'old' || reason === 'locked'
   return (
     <Problem title={title} {...(canReturn && { retry: () => updates.apply() })}>
       {text}
@@ -118,9 +128,17 @@ function LiveRoomPage({ code, name }: { code: string; name: string }) {
           Room {code}
           <span className={styles.muted}>{round}</span>
         </h1>
-        <button type="button" className={styles.quiet} onClick={leave}>
-          Leave
-        </button>
+        <div className={styles.ways}>
+          {/* In the lobby the same list is on the page. */}
+          {phase.name !== 'lobby' && (
+            <Dialog button="Players" className={styles.quiet} title={`Players in room ${code}`}>
+              <People view={view} send={send} />
+            </Dialog>
+          )}
+          <button type="button" className={styles.quiet} onClick={leave}>
+            Leave
+          </button>
+        </div>
       </div>
       {phase.name === 'lobby' && <Lobby code={code} view={view} send={send} />}
       {phase.name === 'countdown' && (

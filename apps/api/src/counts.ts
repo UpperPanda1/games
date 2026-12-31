@@ -1,4 +1,5 @@
 import type { AppEnv } from './env.ts'
+import { forgottenSince } from './room-presence.ts'
 
 /**
  * Counts one more of something, unless the limit for this stretch of time is reached. Exact and
@@ -37,6 +38,7 @@ export async function cleanUp(db: D1Database, now: number): Promise<void> {
   const date = new Date(now).toISOString()
   await db.batch([
     db.prepare('DELETE FROM session WHERE expiresAt < ?').bind(date),
+    db.prepare('DELETE FROM rooms WHERE changed_at < ?').bind(forgottenSince(now)),
     db.prepare('DELETE FROM counts WHERE period < ?').bind(now / 3_600_000 - 48),
   ])
 }

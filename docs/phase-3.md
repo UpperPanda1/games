@@ -138,6 +138,54 @@ No way into someone else's account, but twelve flaws. All are fixed, each with a
 - A forgotten password. The owner could later get a button for it on `/admin`.
 - Processor time on Cloudflare, and how long the hashing takes on an old phone. On this project's computer it takes a tenth of a second.
 
-## Part 3: rooms
+## Part 3: host controls, friends and leaderboards
 
-Not started. See "Start phase 3 here" in [HANDOFF.md](../HANDOFF.md).
+Asked for by the owner on December 31, 2026. Friends were phase 4 of the plan and come now.
+
+1. A room and everything in it is deleted once everyone has gone. No past rooms.
+2. The host can remove a player and lock the room.
+3. The site opens on the latest puzzle. The archive is one step away.
+4. Friends: requests, a list, the rooms they are in, and leaderboards on several figures.
+5. Screens that stay plain, with outlines and accents where they help to find things.
+
+### How the server does it
+
+**Friends are two wishes.** The table `friends` has one row for what one player wants with another: `yes` or `no`. Two people are friends when both rows say `yes`. Everything follows from that:
+
+| Action | Change | What the other one sees |
+| --- | --- | --- |
+| Ask, or accept | My row says `yes`. Asking and accepting are the same write, so two people who ask each other at once are friends | A request, or a new friend |
+| Decline | My row says `no` | Nothing. The request stays "waiting" for them, and asking again changes nothing |
+| Take a request back | My row goes | The request is gone |
+| Remove a friend | Both rows go, in one batch | I am gone from their list. They may ask again |
+
+People find each other by username, or by a link that holds it. There is no search and no list of players. No answer holds an internal id, and someone who was only asked shows their username, never their name.
+
+**Leaderboards are counted when someone looks.** `tallies` keeps the figures of one player together with the revision of the games they were counted from. Every write of a game raises that revision already, for the sync. So `GET /friends` counts again only for those whose revision has moved. Saving a game costs nothing more than before, and a corrected word or a merged game can never leave a wrong figure behind.
+
+**Rooms tell the database who is in them,** in `rooms` and `room_players`, and only if someone there has an account. The room object writes when the picture for friends changes (someone comes or goes, the game starts or ends, the lock), not in every round. Asking the rooms themselves would wake each one up every time a friend looks. The rows go with the room.
+
+**The account of a player in a room** comes from the session cookie of the connection, set by the Worker and never by the browser. It also holds the seat, so a player can go on with another device, and one account cannot sit in a room twice.
+
+### Choices
+
+| Need | Choice | Reason |
+| --- | --- | --- |
+| When a room goes | At once when the last one presses "Leave". One minute after the last connection dropped, three in the lobby | A reload or a tunnel also looks like leaving. In the lobby the host is often in another app, sending the link |
+| Someone removed | Loses seat and points, and cannot return with the same browser or account | A new browser gets around it, so the lock is there |
+| Lock | Keeps new people out, never someone with a seat | A dropped connection must not cost the game |
+| Rooms won | Two numbers for each account. A game counts if at least two accounts played to its end | Counts without keeping any room. One person with two tabs cannot win against themselves |
+| Points this week | 6 for one guess down to 1 for six, for the first 10 finished puzzles of a day, by the server's clock in UTC. Added old games earn none | As planned. It does not reward hours online |
+| Average and share solved | From 10 finished puzzles on | One lucky game should not lead. The plan had 30, which leaves a new circle of friends without a board |
+| Seen by friends | Name, figures, results by puzzle, and the current room, which a switch hides | Said on the privacy page |
+| How many | 200 friends and open requests, 100 tries to add someone a day | Keeps lists short and guessing at usernames slow |
+| Open requests | The number comes with the sync that runs when the site opens | No request of its own on every visit |
+
+### Steps
+
+- [ ] Rooms: remove, lock, seat by account, close early
+- [ ] The latest puzzle first, and a menu during a game on phones
+- [ ] Server: friends, tallies, rooms of friends
+- [ ] Screens: friends, one friend, leaderboards, friends on a puzzle
+- [ ] Outlines and accents
+- [ ] A second reader checks this part, then the whole code and its speed

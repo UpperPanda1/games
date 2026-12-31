@@ -23,6 +23,24 @@
   min-height: var(--row);
 }
 
+.ways {
+  display: flex;
+  align-items: center;
+}
+
+/* The menu takes the place of the arrow. */
+@media (max-width: 639px) {
+  .ways svg {
+    width: 20px;
+  }
+  .ways a {
+    padding: 0;
+  }
+  .ways a svg {
+    display: none;
+  }
+}
+
 .title {
   text-align: center;
 }

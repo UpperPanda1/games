@@ -24,8 +24,8 @@ export function Problem({ title, children, retry }: Props) {
             Try again
           </button>
         )}
-        {pathname !== '/' && (
-          <Link className={retry ? controls.button : controls.primary} to="/">
+        {pathname !== '/archive' && (
+          <Link className={retry ? controls.button : controls.primary} to="/archive">
             Go to the archive
           </Link>
         )}

@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest'
 import {
   createRoom,
   nextAlarm,
+  presence,
   type RoomEvent,
   type RoomState,
   type RoomWord,
+  seatFor,
   step,
-  tokenSeat,
 } from '../src/room.ts'
-import { viewFor } from '../src/room-view.ts'
+import { tally, viewFor } from '../src/room-view.ts'
 
 const WORDS: RoomWord[] = [
   { answer: 'zebra', no: 7001 },
@@ -38,7 +39,15 @@ function room(names: string[] = ['Ana', 'Ben']) {
     },
     send,
     join: (name: string) => send({ type: 'join', token: `token-${name}`, name }),
-    seat: (name: string) => tokenSeat(state, `token-${name}`) ?? -1,
+    seat: (name: string) => seatFor(state, { token: `token-${name}` }) ?? -1,
+    /** Someone with an account, whose id is the small name. */
+    signIn: (name: string, token = `token-${name}`) =>
+      send({
+        type: 'join',
+        token,
+        name,
+        account: { id: name.toLowerCase(), username: `${name}_1` },
+      }),
     view: (name: string) => viewFor(state, sim.seat(name), now),
     /** Move the clock and let every alarm fire at its own time, as the real room does. */
     wait(ms: number) {
@@ -194,11 +203,12 @@ describe('a round', () => {
 
   it('does not race through rounds when everyone is gone', () => {
     const sim = playing()
+    sim.wait(2.5 * MIN)
     sim.drop('Ana')
     sim.drop('Ben')
-    sim.wait(2 * MIN)
+    sim.wait(29 * SEC)
     expect(sim.state.phase).toMatchObject({ name: 'playing', round: 0 })
-    sim.wait(2 * MIN)
+    sim.wait(20 * SEC)
     expect(sim.state.phase).toMatchObject({ name: 'reveal', round: 0 })
     sim.join('Ana')
     expect(sim.state.phase).toEqual({ name: 'reveal', round: 0, until: sim.now + 10 * SEC })
@@ -265,22 +275,254 @@ describe('coming and going', () => {
     expect(sim.state.phase).toEqual({ name: 'results', cutShort: true })
   })
 
-  it('closes five minutes after the last person goes', () => {
+  it('closes a minute after the last connection drops', () => {
     const sim = playing()
     sim.drop('Ana')
     sim.wait(MIN)
     sim.drop('Ben')
-    sim.wait(5 * MIN - 1)
+    sim.wait(MIN - 1)
     expect(sim.state.phase.name).not.toBe('closed')
     sim.wait(1)
     expect(sim.state.phase.name).toBe('closed')
     expect(nextAlarm(sim.state, sim.now)).toBeNull()
   })
 
+  it('closes at once when everyone has pressed leave', () => {
+    for (const sim of [room(), playing()]) {
+      sim.send({ type: 'leave', seat: sim.seat('Ana') })
+      expect(sim.state.phase.name).not.toBe('closed')
+      sim.send({ type: 'leave', seat: sim.seat('Ben') })
+      expect(sim.state.phase.name).toBe('closed')
+    }
+  })
+
+  it('waits for someone whose connection dropped, when the others leave', () => {
+    const sim = playing()
+    sim.drop('Ana')
+    sim.send({ type: 'leave', seat: sim.seat('Ben') })
+    sim.join('Ana')
+    expect(sim.view('Ana').board).not.toBeNull()
+  })
+
+  it('gives the host three minutes in the lobby, for sending the link', () => {
+    const sim = room(['Ana'])
+    sim.drop('Ana')
+    sim.wait(3 * MIN - 1)
+    expect(sim.state.phase.name).toBe('lobby')
+    sim.wait(1)
+    expect(sim.state.phase.name).toBe('closed')
+  })
+
   it('closes a room nobody joined', () => {
     const sim = room([])
-    sim.wait(5 * MIN)
+    sim.wait(3 * MIN)
     expect(sim.state.phase.name).toBe('closed')
+  })
+})
+
+describe('the host in charge', () => {
+  const remove = (sim: ReturnType<typeof room>, by: string, who: string) =>
+    sim.send({ type: 'remove', seat: sim.seat(by), who: sim.seat(who) })
+  const lock = (sim: ReturnType<typeof room>, by: string, locked: boolean) =>
+    sim.send({ type: 'lock', seat: sim.seat(by), locked })
+
+  it('removes a player for good, in the lobby and during a game', () => {
+    for (const sim of [room(['Ana', 'Ben', 'Cleo']), playing(['Ana', 'Ben', 'Cleo'])]) {
+      expect(remove(sim, 'Ana', 'Ben')).toBeNull()
+      expect(sim.view('Ana').players.map((p) => p.name)).toEqual(['Ana', 'Cleo'])
+      expect(sim.view('Ana').table.map((row) => row.seat)).not.toContain(1)
+      expect(sim.join('Ben')).toEqual({ kind: 'removed' })
+      expect(sim.state.players).toHaveLength(2)
+    }
+  })
+
+  it('does not wait for a removed player', () => {
+    const sim = playing(['Ana', 'Ben', 'Cleo'])
+    sim.guess('Ana', 'zebra')
+    sim.guess('Cleo', 'zebra')
+    remove(sim, 'Ana', 'Ben')
+    expect(sim.state.phase.name).toBe('reveal')
+  })
+
+  it('ends the game when removing leaves one player', () => {
+    const sim = playing()
+    remove(sim, 'Ana', 'Ben')
+    sim.guess('Ana', 'zebra')
+    sim.wait(10 * SEC)
+    expect(sim.state.phase).toEqual({ name: 'results', cutShort: true })
+  })
+
+  it('knows a removed account in another browser', () => {
+    const sim = room(['Ana'])
+    sim.signIn('Ben')
+    remove(sim, 'Ana', 'Ben')
+    expect(sim.signIn('Ben', 'new-browser')).toEqual({ kind: 'removed' })
+    expect(sim.join('Ben')).toEqual({ kind: 'removed' })
+  })
+
+  it('is the only one who can, and not against themselves or a seat that is not there', () => {
+    const sim = room(['Ana', 'Ben', 'Cleo'])
+    const refused = { kind: 'not-now' }
+    expect(remove(sim, 'Ben', 'Cleo')).toEqual(refused)
+    expect(remove(sim, 'Ana', 'Ana')).toEqual(refused)
+    expect(remove(sim, 'Ana', 'Nobody')).toEqual(refused)
+    expect(lock(sim, 'Ben', true)).toEqual(refused)
+    expect(sim.state.players).toHaveLength(3)
+  })
+
+  it('stays with the one who removed the first host', () => {
+    const sim = playing(['Ana', 'Ben', 'Cleo'])
+    sim.drop('Ana')
+    sim.wait(30 * SEC)
+    expect(remove(sim, 'Ben', 'Ana')).toBeNull()
+    expect([sim.state.host, sim.state.owner]).toEqual([sim.seat('Ben'), sim.seat('Ben')])
+  })
+
+  it('locks the room against new people, not against those who have a seat', () => {
+    const sim = playing()
+    expect(lock(sim, 'Ana', true)).toBeNull()
+    expect(sim.view('Ben').locked).toBe(true)
+    expect(sim.join('Cleo')).toEqual({ kind: 'locked' })
+    sim.drop('Ben')
+    sim.wait(5 * SEC)
+    expect(sim.join('Ben')).toBeNull()
+    lock(sim, 'Ana', false)
+    expect(sim.join('Cleo')).toBeNull()
+  })
+
+  it('remembers only the latest removals, so that nobody can fill the memory', () => {
+    const sim = room(['Ana'])
+    for (let i = 0; i < 80; i++) {
+      sim.join(`Bot${i}`)
+      remove(sim, 'Ana', `Bot${i}`)
+    }
+    expect(sim.state.removed.length).toBeLessThanOrEqual(64)
+    expect(sim.join('Bot79')).toEqual({ kind: 'removed' })
+  })
+})
+
+describe('players with an account', () => {
+  it('keep their seat on another device', () => {
+    const sim = room(['Ana'])
+    sim.signIn('Ben')
+    sim.start()
+    sim.wait(3 * SEC)
+    sim.guess('Ben', 'crane')
+    sim.signIn('Ben', 'phone')
+    expect(sim.state.players).toHaveLength(2)
+    expect(viewFor(sim.state, 1, sim.now).board?.guesses).toEqual(['crane'])
+    expect(seatFor(sim.state, { token: 'phone' })).toBe(1)
+  })
+
+  it('get the account to their seat when they sign in later', () => {
+    const sim = room()
+    sim.signIn('Ben')
+    expect(sim.state.players[1]).toMatchObject({ seat: 1, account: { id: 'ben' } })
+    // Signed out since. The browser still has the seat.
+    sim.join('Ben')
+    expect(sim.state.players).toHaveLength(2)
+    expect(sim.state.players[1]?.account?.id).toBe('ben')
+  })
+
+  it('do not get the seat of someone else who used the same browser', () => {
+    const sim = room(['Ana'])
+    sim.signIn('Ben', 'shared')
+    sim.signIn('Cleo', 'shared')
+    expect(sim.state.players.map((p) => p.account?.id)).toEqual([undefined, 'ben', 'cleo'])
+    expect(seatFor(sim.state, { token: 'shared', account: { id: 'cleo' } })).toBe(2)
+  })
+
+  it('see the usernames of others with an account, and guests see none', () => {
+    const sim = room(['Ana'])
+    sim.signIn('Ben')
+    sim.signIn('Cleo')
+    expect(sim.view('Ben').players.map((p) => p.username)).toEqual([null, 'Ben_1', 'Cleo_1'])
+    expect(sim.view('Ana').players.map((p) => p.username)).toEqual([null, null, null])
+    expect(JSON.stringify(sim.view('Ben'))).not.toContain('"cleo"')
+  })
+})
+
+describe('what friends hear about a room', () => {
+  const signedIn = () => {
+    const sim = room([])
+    for (const name of ['Ana', 'Ben']) sim.signIn(name)
+    sim.join('Guest')
+    return sim
+  }
+  const now = (sim: ReturnType<typeof room>) => presence(sim.state, sim.now)
+
+  it('counts everyone and names the accounts', () => {
+    const sim = signedIn()
+    expect(now(sim)).toEqual({
+      accounts: ['ana', 'ben'],
+      players: 3,
+      locked: false,
+      playing: false,
+    })
+    sim.start('Ana')
+    expect(now(sim).playing).toBe(true)
+  })
+
+  it('does not change with every round', () => {
+    const sim = signedIn()
+    sim.start('Ana')
+    const before = now(sim)
+    sim.wait(5 * MIN)
+    expect(sim.state.boards.length).toBeGreaterThan(1)
+    expect(now(sim)).toEqual(before)
+  })
+
+  it('leaves out who has left at once, and who dropped after a while, with an alarm for it', () => {
+    const sim = signedIn()
+    sim.send({ type: 'leave', seat: sim.seat('Ben') })
+    expect(now(sim).accounts).toEqual(['ana'])
+    sim.drop('Ana')
+    sim.wait(2 * MIN)
+    expect(now(sim)).toMatchObject({ accounts: ['ana'], players: 2 })
+    expect(nextAlarm(sim.state, sim.now)).toBe(sim.now + MIN)
+    sim.wait(MIN)
+    expect(now(sim)).toMatchObject({ accounts: [], players: 1 })
+  })
+})
+
+describe('the tally of a game', () => {
+  const finished = (names: string[], guests: string[] = []) => {
+    const sim = room([])
+    for (const name of names) sim.signIn(name)
+    for (const name of guests) sim.join(name)
+    sim.start(names[0])
+    sim.wait(3 * SEC)
+    return sim
+  }
+
+  it('counts a game for every account, and a win for the first place', () => {
+    const sim = finished(['Ana', 'Ben'], ['Guest'])
+    for (let i = 0; i < 3; i++) {
+      sim.guess('Ben', sim.answer())
+      sim.wait(200 * SEC)
+    }
+    expect(sim.state.phase).toEqual({ name: 'results', cutShort: false })
+    expect(tally(sim.state)).toEqual([
+      { account: 'ana', won: false },
+      { account: 'ben', won: true },
+    ])
+  })
+
+  it('needs two accounts, a whole game and a solved word', () => {
+    const alone = finished(['Ana'], ['Tab', 'Tab2'])
+    alone.wait(20 * MIN)
+    expect(tally(alone.state)).toEqual([])
+
+    const early = finished(['Ana', 'Ben'])
+    early.send({ type: 'leave', seat: early.seat('Ben') })
+    early.guess('Ana', 'zebra')
+    early.wait(10 * SEC)
+    expect(early.state.phase).toEqual({ name: 'results', cutShort: true })
+    expect(tally(early.state)).toEqual([])
+
+    const nobody = finished(['Ana', 'Ben'])
+    nobody.wait(20 * MIN)
+    expect(tally(nobody.state).map((row) => row.won)).toEqual([false, false])
   })
 })
 
@@ -439,7 +681,8 @@ describe('many random rooms', () => {
         else sim.wait(Math.floor(next() * 40) * SEC)
 
         const alarm = nextAlarm(sim.state, sim.now)
-        if (sim.state.phase.name !== 'results')
+        // An empty room closes within a minute, and then nothing is due any more.
+        if (!['results', 'closed'].includes(sim.state.phase.name))
           expect(alarm, `seed ${seed}`).toBeGreaterThan(sim.now)
         for (const boards of sim.state.boards) {
           for (const board of Object.values(boards)) expect(board.guesses.length).toBeLessThan(7)

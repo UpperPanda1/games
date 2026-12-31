@@ -23,7 +23,7 @@ const offline = () => {
 }
 
 /** Opens the site as a new page load does: nothing in memory, only what the device kept. */
-function open(path = '/') {
+function open(path = '/archive') {
   const client = createQueryClient({ retryDelay: 0 })
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   return render(

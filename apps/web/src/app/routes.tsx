@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router'
 import { Archive } from '../archive/archive.tsx'
+import { Latest } from '../play/latest.tsx'
 import { Play } from '../play/play.tsx'
 import { CrashScreen, NotFound } from './problem.tsx'
 import { Shell } from './shell.tsx'
@@ -10,7 +11,8 @@ export const routes: RouteObject[] = [
     element: <Shell />,
     errorElement: <CrashScreen />,
     children: [
-      { index: true, element: <Archive /> },
+      { index: true, element: <Latest /> },
+      { path: 'archive', element: <Archive /> },
       { path: 'play/past/:no', element: <Play /> },
       {
         path: 'rooms',

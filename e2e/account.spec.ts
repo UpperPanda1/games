@@ -53,7 +53,7 @@ test('one account on two devices', async ({ page: phone, browser }, info) => {
   await checkScreen(phone, info, 'account-import')
 
   const laptop = await otherDevice(browser, username)
-  await laptop.goto('/?m=2024-05')
+  await laptop.goto('/archive?m=2024-05')
   await expect(laptop.getByRole('link', { name: /number 1062, not played/ })).toBeVisible()
   await phone.getByRole('button', { name: 'Add 1 game' }).click()
   await expect(phone.getByText('Added 1 game')).toBeVisible()
@@ -72,13 +72,13 @@ test('one account on two devices', async ({ page: phone, browser }, info) => {
   const sent = phone.waitForResponse((response) => response.url().endsWith('/api/sync/past'))
   await guess(phone, answer(1063))
   expect((await sent).status()).toBe(200)
-  await laptop.goto('/?m=2024-05')
+  await laptop.goto('/archive?m=2024-05')
   await expect(laptop.getByRole('link', { name: /number 1063, solved in 2/ })).toBeVisible()
 })
 
 test('playing without a network, then signing out', async ({ page, context }, info) => {
   const username = nameFor('off', info)
-  await page.goto('/')
+  await page.goto('/archive')
   await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
   const answers = await answersFrom(page)
   await page.evaluate(async () => {
@@ -181,7 +181,7 @@ test('wrong passwords, a name that is gone, and a new password', async ({
 })
 
 test('the privacy page', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/archive')
   await page.getByRole('link', { name: 'Privacy' }).click()
   await expect(page.getByRole('heading', { name: 'Privacy', exact: true })).toBeVisible()
   await checkScreen(page, info, 'privacy')

@@ -28,13 +28,16 @@ export function keyOf(password: string): string {
 /** One browser: it keeps cookies, and has an address of its own for the limits. */
 export class Browser {
   cookies = new Map<string, string>()
+  get cookie() {
+    return [...this.cookies].map((pair) => pair.join('=')).join('; ')
+  }
   private readonly address = `10.0.0.${Math.random()}`
 
   async send(method: string, path: string, body?: unknown, more: Record<string, string> = {}) {
     const headers = new Headers({
       origin: SITE,
       'cf-connecting-ip': this.address,
-      cookie: [...this.cookies].map((pair) => pair.join('=')).join('; '),
+      cookie: this.cookie,
       ...more,
     })
     const init: RequestInit = { method, headers, redirect: 'manual' }

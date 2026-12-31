@@ -1,0 +1,39 @@
+.open {
+  display: none;
+  place-items: center;
+  width: 40px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.open svg {
+  width: 24px;
+  height: 24px;
+}
+
+.links a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.links a:hover {
+  color: var(--right);
+}
+
+.links li:last-child a {
+  border-bottom: 0;
+}
+
+/* Wherever shell.module.css hides the bar of the site during a game. */
+@media (max-width: 639px), (max-height: 760px) {
+  .open {
+    display: grid;
+  }
+}

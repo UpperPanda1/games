@@ -1,6 +1,6 @@
 import { encodePack, isRoomCode, newRoomCode } from '@games/core'
 import { Hono } from 'hono'
-import { accounts, signedIn } from './accounts.ts'
+import { accountOf, accounts, signedIn } from './accounts.ts'
 import { addReport, admin } from './admin.ts'
 import { cleanUp } from './counts.ts'
 import type { AppEnv } from './env.ts'
@@ -10,7 +10,7 @@ import { report, roomConfig } from './messages.ts'
 import { readPack } from './packs.ts'
 import { page } from './pages.ts'
 import { randomBelow } from './random.ts'
-
+import { ACCOUNT_HEADER } from './room.ts'
 import { sync, syncBody } from './sync.ts'
 
 export { Room } from './room.ts'
@@ -69,19 +69,26 @@ app.post('/rooms', smallBody, async (c) => {
   for (let i = 0; i < 3; i++) {
     const code = newRoomCode(randomBelow)
     const room = c.env.ROOMS.get(c.env.ROOMS.idFromName(code))
-    if (await room.create(config.data)) return c.json({ code }, 201)
+    if (await room.create(config.data, code)) return c.json({ code }, 201)
   }
   throw new Error('No free room code')
 })
 
-app.get('/rooms/:code/socket', (c) => {
+app.get('/rooms/:code/socket', async (c) => {
   const code = c.req.param('code').toUpperCase()
   if (!isRoomCode(code)) return fail(c, 404, 'not_found', 'There is no such room')
   if (!fromThisSite(c)) return fail(c, 403, 'wrong_origin', 'Not allowed from another site')
   if (c.req.header('upgrade') !== 'websocket') {
     return fail(c, 426, 'socket_only', 'This address only takes live connections')
   }
-  return c.env.ROOMS.get(c.env.ROOMS.idFromName(code)).fetch(c.req.raw)
+  const headers = new Headers(c.req.raw.headers)
+  const account = await accountOf(c)
+  headers.set(
+    ACCOUNT_HEADER,
+    JSON.stringify(account && { id: account.id, username: account.username }),
+  )
+  const room = c.env.ROOMS.get(c.env.ROOMS.idFromName(code))
+  return room.fetch(new Request(c.req.raw, { headers }))
 })
 
 // Last, because its rules on origins and caches are for its own routes only.

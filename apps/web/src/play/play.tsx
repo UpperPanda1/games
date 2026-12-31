@@ -11,6 +11,7 @@ import {
 } from '@games/core'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { Menu } from '../app/menu.tsx'
 import { PackProblem, Problem } from '../app/problem.tsx'
 import { useAccount } from '../lib/account.ts'
 import { longDate } from '../lib/dates.ts'
@@ -119,10 +120,13 @@ function Puzzle({ no, answer, pack, words }: Props) {
     <main className={`${styles.page} ${controls.fit}`}>
       <title>{`#${no}, ${longDate(dayOf(no))}`}</title>
       <div className={styles.top}>
-        <Link className={controls.back} to={`/?m=${dayOf(no).slice(0, 7)}${filter}`}>
-          <Arrow to="left" />
-          Archive
-        </Link>
+        <div className={styles.ways}>
+          <Menu />
+          <Link className={controls.back} to={`/archive?m=${dayOf(no).slice(0, 7)}${filter}`}>
+            <Arrow to="left" />
+            Archive
+          </Link>
+        </div>
         <div className={styles.title}>
           <h1>#{no}</h1>
           <p>{longDate(dayOf(no))}</p>

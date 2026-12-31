@@ -1,0 +1,31 @@
+.dialog {
+  width: min(28rem, calc(100vw - var(--space-32)));
+  max-height: calc(100dvh - var(--space-48));
+  padding: 0;
+  border: 1px solid var(--control);
+  border-radius: var(--corner-panel);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+/* Fills the sheet, so that a click on its edge does not count as one beside it. */
+.body {
+  display: grid;
+  gap: var(--space-16);
+  padding: var(--space-16);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+}
+
+.top h2 {
+  font-size: var(--size-20);
+}

@@ -44,7 +44,7 @@ describe('the calendar filter', () => {
   beforeEach(() => saveGame(250, { guesses: ['zebra'], hard: false, finishedAt: 1 }))
 
   it('steps the other days back, stays in the address and switches off again', async () => {
-    const router = open('/?m=2022-02')
+    const router = open('/archive?m=2022-02')
     const solved = await screen.findByRole('link', { name: /number 250, solved/ })
     const other = screen.getByRole('link', { name: /number 251, not played/ })
     const before = other.className
@@ -62,7 +62,7 @@ describe('the calendar filter', () => {
   })
 
   it('is still there after opening a day and going back', async () => {
-    const router = open('/?m=2022-02&show=open')
+    const router = open('/archive?m=2022-02&show=open')
     fireEvent.click(await screen.findByRole('link', { name: /number 251, not played/ }))
     await screen.findByRole('group', { name: 'Keyboard' })
     fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Archive' }))
@@ -70,7 +70,7 @@ describe('the calendar filter', () => {
   })
 
   it('ignores a filter that does not exist', async () => {
-    open('/?m=2022-02&show=nonsense')
+    open('/archive?m=2022-02&show=nonsense')
     const day = await screen.findByRole('link', { name: /number 251, not played/ })
     expect(day.className).not.toMatch(/aside/)
   })
@@ -109,7 +109,7 @@ describe('the statistics page', () => {
 describe('a word that was corrected after the game', () => {
   it('counts a finished game as going on, everywhere', async () => {
     saveGame(7, { guesses: ['crane'], hard: false, finishedAt: 5 })
-    open('/?m=2021-06')
+    open('/archive?m=2021-06')
     await screen.findByRole('link', { name: /number 7, in progress/ })
     expect(screen.getByText(/300 to play/)).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Continue #7' })).toBeTruthy()
@@ -117,7 +117,7 @@ describe('a word that was corrected after the game', () => {
 
   it('counts an open game as finished, everywhere, and notes when', async () => {
     saveGame(7, { guesses: ['crane', 'zebra'], hard: false, finishedAt: null })
-    const router = open('/?m=2021-06')
+    const router = open('/archive?m=2021-06')
     await screen.findByRole('link', { name: /number 7, solved in 2/ })
     expect(screen.getByText(/1 of 300 finished/)).toBeTruthy()
     expect(screen.queryByRole('link', { name: /^Continue/ })).toBeNull()
@@ -204,10 +204,10 @@ describe('the way back from the settings', () => {
   const goBack = async () => fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
 
   it('leads to the screen before, with its address', async () => {
-    const router = await openInBrowser('/?m=2022-02&show=open')
+    const router = await openInBrowser('/archive?m=2022-02&show=open')
     fireEvent.click(await screen.findByRole('link', { name: 'Settings' }))
     await goBack()
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/archive'))
     expect(router.state.location.search).toBe('?m=2022-02&show=open')
     router.dispose()
   })
@@ -224,12 +224,12 @@ describe('the way back from the settings', () => {
     router.dispose()
   })
 
-  it('leads to the archive when the page was opened directly', async () => {
+  it('leads to the first page when it was opened directly', async () => {
     const router = await openInBrowser('/settings')
     // A second click on the same link replaces the entry and leaves nothing to go back to.
     fireEvent.click(await screen.findByRole('link', { name: 'Settings' }))
     await goBack()
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/play/past/299'))
     router.dispose()
   })
 })

@@ -12,16 +12,18 @@ import {
 import { LOSS_AS_GUESSES, roomPoints } from './score.ts'
 
 /** Raise this when an old tab could no longer understand the messages. */
-export const ROOM_PROTOCOL = 1
+export const ROOM_PROTOCOL = 2
 
 export type ClientMessage =
   | { type: 'hello'; v: number; token: string; name: string }
   | { type: 'start' }
   | { type: 'guess'; round: number; index: number; word: string }
   | { type: 'next' }
+  | { type: 'remove'; who: number }
+  | { type: 'lock'; locked: boolean }
   | { type: 'leave' }
 
-export type RoomEnd = 'gone' | 'full' | 'elsewhere' | 'old' | 'left'
+export type RoomEnd = 'gone' | 'full' | 'locked' | 'removed' | 'elsewhere' | 'old' | 'left'
 
 export type ServerMessage =
   | ({ type: 'view' } & RoomView)
@@ -53,6 +55,15 @@ export interface RoundView {
   solvedIn: Record<number, number>
 }
 
+export interface PlayerView {
+  seat: number
+  name: string
+  /** For adding a friend. Only players with an account see those of others. */
+  username: string | null
+  here: boolean
+  away: boolean
+}
+
 export interface RoomView {
   /** The server's clock, so that a browser with a wrong clock still counts down correctly. */
   now: number
@@ -60,7 +71,8 @@ export interface RoomView {
   host: number | null
   config: RoomConfig
   phase: RoomPhase
-  players: { seat: number; name: string; here: boolean; away: boolean }[]
+  locked: boolean
+  players: PlayerView[]
   /** Your board in this round, or null while you only watch. */
   board: BoardView | null
   others: BoardView[]
@@ -83,6 +95,7 @@ export function viewFor(state: RoomState, you: number, now: number): RoomView {
   const word = round === null ? undefined : state.words[round]
   const over = phase.name === 'reveal'
   const mine = boards[you]
+  const signedIn = state.players.some((player) => player.seat === you && player.account)
   // Someone still guessing sees only counts, because colors alone help narrow the word down.
   const seesColors = over || (mine !== undefined && mine.left !== null)
 
@@ -105,9 +118,11 @@ export function viewFor(state: RoomState, you: number, now: number): RoomView {
     host,
     config,
     phase,
+    locked: state.locked,
     players: state.players.map((player) => ({
       seat: player.seat,
       name: player.name,
+      username: signedIn ? (player.account?.username ?? null) : null,
       here: player.goneAt === null,
       away: isAway(player, now),
     })),
@@ -171,6 +186,21 @@ function standings(state: RoomState): TableRow[] {
     row.place = above && byRank(above, row) === 0 ? above.place : i + 1
   })
   return rows
+}
+
+/**
+ * What a finished game adds to the figures of the accounts in it. It counts if at least two
+ * accounts played it to the end, so that nobody wins against their own second tab.
+ */
+export function tally(state: RoomState): { account: string; won: boolean }[] {
+  const { phase } = state
+  if (phase.name !== 'results' || phase.cutShort) return []
+  const rows = standings(state).flatMap(({ seat, place, points }) => {
+    const player = state.players.find((p) => p.seat === seat)
+    if (!player?.account || player.goneAt === 0) return []
+    return [{ account: player.account.id, won: place === 1 && points > 0 }]
+  })
+  return rows.length < 2 ? [] : rows.toSorted((a, b) => (a.account < b.account ? -1 : 1))
 }
 
 function byRank(a: TableRow, b: TableRow): number {

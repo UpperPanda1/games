@@ -3,23 +3,34 @@ import {
   type ClientMessage,
   createRoom,
   nextAlarm,
+  type PlayerAccount,
+  type Presence,
   pickWords,
+  presence,
   ROOM_PROTOCOL,
   type RoomConfig,
   type RoomEnd,
   type RoomEvent,
+  type RoomProblem,
   type RoomState,
   type ServerMessage,
+  seatFor,
   step,
-  tokenSeat,
+  tally,
   viewFor,
 } from '@games/core'
 import type { AppEnv } from './env.ts'
 import { readMessage } from './messages.ts'
 import { randomBelow } from './random.ts'
+import { savePresence, saveTally } from './room-presence.ts'
 import { acceptedWords, wordPool } from './room-words.ts'
 
 const STATE = 'state'
+const CODE = 'code'
+/** What the database was told last about who is here. */
+const TOLD = 'told'
+/** Set by the Worker, which knows the session. It removes what a browser sends under this name. */
+export const ACCOUNT_HEADER = 'x-room-account'
 /** Eight players, plus tabs that are being replaced or have not said hello yet. */
 const MAX_SOCKETS = 32
 /** Fast typing sends one guess every few seconds, so this only stops a script. */
@@ -30,15 +41,19 @@ const SILENT_AFTER = 150_000
 /** What the runtime keeps with each connection while the room sleeps. */
 interface Attached {
   seat: number | null
+  account: PlayerAccount | null
   second: number
   count: number
 }
 
 /**
  * One live room. This class only stores, sends and wakes up. The rules are in `core/room.ts`.
- * Nothing is kept in memory, because the object may sleep between any two messages.
+ * Nothing is kept in memory, because the object may sleep between any two messages. The one
+ * exception is the queue for the database, which keeps the object awake until it is empty.
  */
 export class Room extends DurableObject<AppEnv> {
+  private queue: Promise<void> = Promise.resolve()
+
   constructor(ctx: DurableObjectState, env: AppEnv) {
     super(ctx, env)
     // Answered without waking the room, so an open but quiet tab costs nothing.
@@ -46,14 +61,15 @@ export class Room extends DurableObject<AppEnv> {
   }
 
   /** Returns false if the code is already taken. */
-  async create(config: RoomConfig): Promise<boolean> {
+  async create(config: RoomConfig, code: string): Promise<boolean> {
     if (this.read()) return false
+    this.ctx.storage.kv.put(CODE, code)
     const now = Date.now()
     await this.save(null, createRoom(config, now), now)
     return true
   }
 
-  override async fetch(): Promise<Response> {
+  override async fetch(request: Request): Promise<Response> {
     const open = this.ctx.getWebSockets()
     if (open.length >= MAX_SOCKETS) {
       // Someone with a seat must always get back in, so a connection without one makes way.
@@ -63,6 +79,8 @@ export class Room extends DurableObject<AppEnv> {
     }
     const { 0: client, 1: server } = new WebSocketPair()
     this.ctx.acceptWebSocket(server)
+    const account: PlayerAccount | null = JSON.parse(request.headers.get(ACCOUNT_HEADER) ?? 'null')
+    attach(server, { ...attached(server), account })
     return new Response(null, { status: 101, webSocket: client })
   }
 
@@ -82,6 +100,8 @@ export class Room extends DurableObject<AppEnv> {
         return this.apply({ type: 'leave', seat })
       case 'guess':
       case 'next':
+      case 'lock':
+      case 'remove':
         return this.apply({ ...message, seat }, socket)
       default:
         return message satisfies never
@@ -125,9 +145,11 @@ export class Room extends DurableObject<AppEnv> {
     if (!before) return end(socket, 'gone')
 
     const now = Date.now()
-    const { state, problem } = step(before, { type: 'join', token, name }, now, acceptedWords)
-    const seat = tokenSeat(state, token)
-    if (seat === null) end(socket, problem?.kind === 'full' ? 'full' : 'gone')
+    const { account } = attached(socket)
+    const join = { type: 'join', token, name, account } as const
+    const { state, problem } = step(before, join, now, acceptedWords)
+    const seat = problem ? null : seatFor(state, { token, account })
+    if (seat === null) end(socket, refusal(problem))
     else {
       for (const other of this.ctx.getWebSockets()) {
         if (other !== socket && seatOf(other) === seat) end(other, 'elsewhere')
@@ -164,7 +186,9 @@ export class Room extends DurableObject<AppEnv> {
   }
 
   private read(): RoomState | undefined {
-    return this.ctx.storage.kv.get<RoomState>(STATE)
+    const state = this.ctx.storage.kv.get<RoomState>(STATE)
+    // A room that was open during a release has a state without the newer parts.
+    return state && { ...state, locked: state.locked ?? false, removed: state.removed ?? [] }
   }
 
   /**
@@ -172,6 +196,7 @@ export class Room extends DurableObject<AppEnv> {
    * An event that changed nothing costs no write. Returns whether anything changed.
    */
   private async save(before: RoomState | null, state: RoomState, now: number): Promise<boolean> {
+    this.tell(before, state, now)
     if (state.phase.name === 'closed') {
       for (const socket of this.ctx.getWebSockets()) end(socket, 'gone')
       await this.ctx.storage.deleteAlarm()
@@ -191,14 +216,46 @@ export class Room extends DurableObject<AppEnv> {
     return changed
   }
 
+  /**
+   * Tells the database what friends may know, if that has changed. The players do not wait for it,
+   * and one write follows the other, so that the last one written is also the newest.
+   */
+  private tell(before: RoomState | null, state: RoomState, now: number): void {
+    const { kv } = this.ctx.storage
+    const code = kv.get<string>(CODE)
+    const news = presence(state, now)
+    // Null after a write that failed, when nobody knows what the database holds.
+    const told = kv.get<Presence | null>(TOLD)
+    // A room of guests is nobody's news.
+    const quiet = news.accounts.length === 0 && told !== null && !told?.accounts.length
+    if (code !== undefined && !quiet && JSON.stringify(told) !== JSON.stringify(news)) {
+      kv.put(TOLD, news)
+      this.later(() => savePresence(this.env.DB, code, news))
+    }
+    if (before?.phase.name === 'reveal' && state.phase.name === 'results') {
+      this.later(() => saveTally(this.env.DB, tally(state)))
+    }
+  }
+
+  private later(write: () => Promise<void>): void {
+    this.queue = this.queue.then(write).catch((error) => {
+      // The game goes on. The next change writes everything again.
+      console.error(error)
+      if (this.read()) this.ctx.storage.kv.put(TOLD, null)
+    })
+    this.ctx.waitUntil(this.queue)
+  }
+
   private show(socket: WebSocket, state: RoomState, now: number): void {
     const seat = seatOf(socket)
-    if (seat !== null) send(socket, { type: 'view', ...viewFor(state, seat, now) })
+    if (seat === null) return
+    if (!state.players.some((player) => player.seat === seat)) end(socket, 'removed')
+    else send(socket, { type: 'view', ...viewFor(state, seat, now) })
   }
 }
 
 function attached(socket: WebSocket): Attached {
-  return socket.deserializeAttachment() ?? { seat: null, second: 0, count: 0 }
+  return socket.deserializeAttachment() ?? { seat: null, account: null, second: 0, count: 0 }
 }
 
 function attach(socket: WebSocket, value: Attached): void {
@@ -212,6 +269,17 @@ function detach(socket: WebSocket): void {
 
 function seatOf(socket: WebSocket): number | null {
   return attached(socket).seat
+}
+
+function refusal(problem: RoomProblem | null): RoomEnd {
+  switch (problem?.kind) {
+    case 'full':
+    case 'locked':
+    case 'removed':
+      return problem.kind
+    default:
+      return 'gone'
+  }
 }
 
 function isFlood(socket: WebSocket): boolean {

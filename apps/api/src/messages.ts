@@ -80,6 +80,8 @@ const clientMessage = z.discriminatedUnion('type', [
     word: z.string().max(5),
   }),
   z.object({ type: z.literal('next') }),
+  z.object({ type: z.literal('remove'), who: z.int().min(0) }),
+  z.object({ type: z.literal('lock'), locked: z.boolean() }),
   z.object({ type: z.literal('leave') }),
 ]) satisfies z.ZodType<ClientMessage>
 

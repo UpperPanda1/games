@@ -39,6 +39,26 @@ async function readSession(c: Context<App>): Promise<App['Variables'] | null> {
   return { account, signedInAt: response.session.createdAt.getTime() }
 }
 
+/**
+ * Who opens a live connection, or null for a guest. A room must open even when the accounts have
+ * a problem. The answer to such a request cannot carry a cookie, so the session stays as it is.
+ */
+export async function accountOf(c: Context<App>): Promise<Account | null> {
+  if (!hasAccounts(c.env) || !c.req.header('cookie')) return null
+  try {
+    const session = await auth(c).api.getSession({
+      headers: c.req.raw.headers,
+      query: { disableRefresh: true },
+    })
+    if (!session) return null
+    const { id, name, email } = session.user
+    return { id, username: usernameOf(email), name }
+  } catch (error) {
+    console.error(error)
+    return null
+  }
+}
+
 function passCookies(c: Context, headers: Headers) {
   for (const cookie of headers.getSetCookie()) c.header('set-cookie', cookie, { append: true })
 }

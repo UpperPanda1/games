@@ -389,7 +389,7 @@ function Delete() {
           <>
             <button
               type="button"
-              className={styles.danger}
+              className={controls.danger}
               disabled={erase.isPending}
               onClick={() => erase.mutate()}
             >

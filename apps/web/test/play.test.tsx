@@ -243,7 +243,7 @@ describe('playing a puzzle', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Previous puzzle, #100' }))
     expect(await screen.findByRole('heading', { name: '#100' })).toBeTruthy()
     const archive = within(screen.getByRole('main')).getByRole('link', { name: 'Archive' })
-    expect(archive.getAttribute('href')).toBe('/?m=2021-09&show=open')
+    expect(archive.getAttribute('href')).toBe('/archive?m=2021-09&show=open')
   })
 
   it.each([
@@ -306,7 +306,7 @@ describe('playing a puzzle', () => {
 
 describe('the archive', () => {
   it('opens on the newest month and offers the next puzzle', async () => {
-    await open('/')
+    await open('/archive')
     expect(await screen.findByRole('link', { name: '2022', current: true })).toBeTruthy()
     // Number 299 is April 14, 2022.
     const april = screen.getByRole('region', { name: 'April 2022' })
@@ -317,7 +317,7 @@ describe('the archive', () => {
     saveGame(250, { guesses: ['zebra'], hard: false, finishedAt: 1 })
     saveGame(251, { guesses: Array(6).fill('crane'), hard: false, finishedAt: 2 })
     saveGame(252, { guesses: ['crane', 'slate'], hard: false, finishedAt: null })
-    await open('/')
+    await open('/archive')
     await screen.findByRole('link', { name: /24 February 2022, number 250, solved in 1 guess$/ })
     screen.getByRole('link', { name: /number 251, not solved$/ })
     screen.getByRole('link', { name: /number 252, in progress, 2 guesses$/ })
@@ -325,7 +325,7 @@ describe('the archive', () => {
   })
 
   it('moves by day and month with the keys, across years', async () => {
-    const { router } = await open('/?m=2022-01')
+    const { router } = await open('/archive?m=2022-01')
     const day = async (no: number) =>
       (await screen.findByRole('link', { name: new RegExp(`number ${no},`) })) as HTMLElement
     const first = await day(196) // January 1, 2022
@@ -341,7 +341,7 @@ describe('the archive', () => {
   })
 
   it('opens a puzzle by date, and asks when a date can mean two days', async () => {
-    const { router } = await open('/')
+    const { router } = await open('/archive')
     const box = await screen.findByRole('textbox', { name: 'Puzzle number or date' })
     const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Open' }))
     fireEvent.keyDown(window, { key: '/' })
@@ -359,17 +359,38 @@ describe('the archive', () => {
   })
 
   it.each(['?m=1999-01', '?m=2022-13', '?m=x', '?m=2031-01'])('ignores %s', async (search) => {
-    await open(`/${search}`)
+    await open(`/archive${search}`)
     expect(await screen.findByRole('link', { name: '2022', current: true })).toBeTruthy()
   })
 
   it('says what went wrong and can try again', async () => {
     respond = () =>
       Response.json({ error: { code: 'x', message: 'Down for a moment' } }, { status: 500 })
-    await open('/')
+    await open('/archive')
     expect(await screen.findByText('Down for a moment.')).toBeTruthy()
     respond = () => new Response(encodePack(PACK))
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('heading', { name: 'Archive' })).toBeTruthy()
+  })
+})
+
+describe('the first page', () => {
+  it('is the latest puzzle, with an address of its own', async () => {
+    const { router } = await open('/')
+    await ready()
+    expect(router.state.location.pathname).toBe(`/play/past/${PACK.length - 1}`)
+  })
+
+  it('still knows links to a month of the calendar', async () => {
+    const { router } = await open('/?m=2022-01&show=won')
+    expect(await screen.findByRole('heading', { name: 'Archive' })).toBeTruthy()
+    expect(router.state.location.search).toBe('?m=2022-01&show=won')
+  })
+
+  it('asks for today before it opens the copy of yesterday', async () => {
+    localStorage.setItem('pack:past', `1 ${encodePack(PACK.slice(0, -1))}`)
+    const { router } = await open('/')
+    await ready()
+    expect(router.state.location.pathname).toBe(`/play/past/${PACK.length - 1}`)
   })
 })

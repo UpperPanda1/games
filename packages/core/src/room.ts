@@ -16,7 +16,10 @@ const REVEAL = 10 * SECOND
 const AWAY_AFTER = MINUTE
 const NEW_HOST_AFTER = 30 * SECOND
 const LOBBY_SEAT_KEPT = 3 * MINUTE
-const CLOSE_AFTER = 5 * MINUTE
+/** For a reload or a tunnel. In the lobby it is as long as a seat is kept. */
+const CLOSE_AFTER = MINUTE
+/** Two for each removed player: their browser and their account. */
+const MAX_REMOVED = 64
 
 export interface RoomConfig {
   words: (typeof ROOM_WORDS)[number]
@@ -33,10 +36,18 @@ export type RoomPhase =
   | { name: 'results'; cutShort: boolean }
   | { name: 'closed' }
 
+/** Someone's account, as the server knows it from their session. Never from the browser. */
+export interface PlayerAccount {
+  id: string
+  username: string
+}
+
 export interface Player {
   seat: number
   token: string
   name: string
+  /** Null for a guest. */
+  account: PlayerAccount | null
   /** The first round this player takes part in. */
   from: number
   connectedAt: number
@@ -59,6 +70,10 @@ export interface RoomState {
   host: number | null
   /** Seat of the first host, who gets the role back on return. */
   owner: number | null
+  /** Nobody new gets in. */
+  locked: boolean
+  /** Tokens and account ids of players the host has removed. */
+  removed: string[]
   words: RoomWord[]
   used: string[]
   /** One record per round, keyed by seat. */
@@ -68,16 +83,24 @@ export interface RoomState {
 }
 
 export type RoomEvent =
-  | { type: 'join'; token: string; name: string }
+  | { type: 'join'; token: string; name: string; account?: PlayerAccount | null }
   | { type: 'drop'; seat: number }
   | { type: 'leave'; seat: number }
   | { type: 'start'; seat: number; words: RoomWord[] }
   | { type: 'guess'; seat: number; round: number; index: number; word: string }
   | { type: 'next'; seat: number }
+  | { type: 'remove'; seat: number; who: number }
+  | { type: 'lock'; seat: number; locked: boolean }
   | { type: 'tick' }
 
 export type RoomProblem =
-  GuessProblem | { kind: 'full' } | { kind: 'late' } | { kind: 'not-now' } | { kind: 'no-words' }
+  | GuessProblem
+  | { kind: 'full' }
+  | { kind: 'locked' }
+  | { kind: 'removed' }
+  | { kind: 'late' }
+  | { kind: 'not-now' }
+  | { kind: 'no-words' }
 
 export interface StepResult {
   state: RoomState
@@ -94,6 +117,8 @@ export function createRoom(config: RoomConfig, now: number): RoomState {
     nextSeat: 0,
     host: null,
     owner: null,
+    locked: false,
+    removed: [],
     words: [],
     used: [],
     boards: [],
@@ -117,8 +142,21 @@ export function step(before: RoomState, event: RoomEvent, now: number, words: Wo
 const NOT_NOW: RoomProblem = { kind: 'not-now' }
 const LATE: RoomProblem = { kind: 'late' }
 
-export function tokenSeat(state: RoomState, token: string): number | null {
-  return state.players.find((player) => player.token === token)?.seat ?? null
+interface Who {
+  token: string
+  account?: Pick<PlayerAccount, 'id'> | null
+}
+
+/** The account comes first, so that a player can go on with another device. */
+function findPlayer({ players }: RoomState, { token, account }: Who): Player | undefined {
+  const same = account && players.find((player) => player.account?.id === account.id)
+  if (same) return same
+  // Two people can share a browser. The seat of one account is not for another.
+  return players.find((p) => p.token === token && (!account || !p.account))
+}
+
+export function seatFor(state: RoomState, who: Who): number | null {
+  return findPlayer(state, who)?.seat ?? null
 }
 
 function apply(state: RoomState, event: RoomEvent, now: number, words: Words): RoomProblem | null {
@@ -137,6 +175,12 @@ function apply(state: RoomState, event: RoomEvent, now: number, words: Words): R
       if (state.phase.name !== 'reveal' || event.seat !== state.host) return NOT_NOW
       state.phase.until = now
       return null
+    case 'remove':
+      return remove(state, event)
+    case 'lock':
+      if (event.seat !== state.host) return NOT_NOW
+      state.locked = event.locked
+      return null
     case 'tick':
       return null
     default:
@@ -146,10 +190,14 @@ function apply(state: RoomState, event: RoomEvent, now: number, words: Words): R
 
 function join(
   state: RoomState,
-  { token, name }: { token: string; name: string },
+  { token, name, account = null }: Extract<RoomEvent, { type: 'join' }>,
   now: number,
 ): RoomProblem | null {
-  const known = state.players.find((player) => player.token === token)
+  if ([token, account?.id].some((id) => id !== undefined && state.removed.includes(id))) {
+    return { kind: 'removed' }
+  }
+  const known = findPlayer(state, { token, account })
+  if (!known && state.locked) return { kind: 'locked' }
   // During a game an away player keeps the seat. Before and after one it is free for others.
   const inGame = state.phase.name !== 'lobby' && state.phase.name !== 'results'
   const taken = state.players.filter((p) => p !== known && (inGame || !isAway(p, now)))
@@ -157,6 +205,8 @@ function join(
   if (known) {
     if (known.goneAt !== null) known.connectedAt = now
     known.goneAt = null
+    known.token = token
+    known.account ??= account
     if (known.seat === state.owner) state.host = known.seat
   } else {
     const seat = state.nextSeat++
@@ -164,6 +214,7 @@ function join(
       seat,
       token,
       name: freeName(state, name),
+      account,
       from: firstRound(state),
       connectedAt: now,
       goneAt: null,
@@ -201,6 +252,19 @@ function leave(state: RoomState, seat: number, now: number): null {
   drop(state, seat, now, 0)
   const player = state.players.find((p) => p.seat === seat)
   if (player) player.goneAt = 0
+  return null
+}
+
+function remove(
+  state: RoomState,
+  { seat, who }: { seat: number; who: number },
+): RoomProblem | null {
+  const player = state.players.find((p) => p.seat === who)
+  if (seat !== state.host || who === seat || !player) return NOT_NOW
+  state.players = state.players.filter((p) => p !== player)
+  const { token, account } = player
+  state.removed = [...state.removed, token, ...(account ? [account.id] : [])].slice(-MAX_REMOVED)
+  if (state.owner === who) state.owner = seat
   return null
 }
 
@@ -254,7 +318,8 @@ function settle(state: RoomState, now: number): void {
 function settleOne(state: RoomState, now: number): boolean {
   const { phase } = state
   if (phase.name === 'closed') return false
-  if (state.emptyAt !== null && now >= state.emptyAt + CLOSE_AFTER) {
+  const closing = closesAt(state)
+  if (closing !== null && now >= closing) {
     state.phase = { name: 'closed' }
     return true
   }
@@ -326,6 +391,14 @@ function hostKept({ phase }: RoomState): number {
   return phase.name === 'lobby' ? LOBBY_SEAT_KEPT : NEW_HOST_AFTER
 }
 
+/** When an empty room goes for good, or null while anyone is here. */
+function closesAt({ emptyAt, players, phase }: RoomState): number | null {
+  if (emptyAt === null) return null
+  // Nobody is coming back when all of them said goodbye.
+  if (players.length > 0 && players.every((player) => player.goneAt === 0)) return emptyAt
+  return emptyAt + (phase.name === 'lobby' ? LOBBY_SEAT_KEPT : CLOSE_AFTER)
+}
+
 export function isAway(player: Player, now: number): boolean {
   return player.goneAt !== null && now >= player.goneAt + AWAY_AFTER
 }
@@ -336,17 +409,43 @@ function connected(state: RoomState): Player[] {
 
 /** The next moment at which the clock alone changes something, or null if it never does. */
 export function nextAlarm(state: RoomState, now: number): number | null {
-  const { phase, emptyAt } = state
+  const { phase } = state
   if (phase.name === 'closed') return null
   const times: number[] = []
-  if (emptyAt !== null) times.push(emptyAt + CLOSE_AFTER)
+  const closing = closesAt(state)
+  if (closing !== null) times.push(closing)
   if ('until' in phase) times.push(phase.until)
   for (const { seat, goneAt } of state.players) {
     if (goneAt === null) continue
-    if (phase.name === 'lobby') times.push(goneAt + LOBBY_SEAT_KEPT)
-    if (phase.name === 'playing') times.push(goneAt + AWAY_AFTER)
+    times.push(goneAt + (phase.name === 'lobby' ? LOBBY_SEAT_KEPT : AWAY_AFTER))
     if (seat === state.host) times.push(goneAt + hostKept(state))
   }
   const future = times.filter((time) => time > now)
   return future.length > 0 ? Math.min(...future) : null
+}
+
+export interface Presence {
+  /** Ids of the accounts in the room. */
+  accounts: string[]
+  /** Everyone in it, guests too. */
+  players: number
+  locked: boolean
+  playing: boolean
+}
+
+/**
+ * What the friends of the people in a room may hear about it. Someone who dropped stays in it for
+ * as long as the seat is waited for, since a phone often drops while its owner sends the link.
+ */
+export function presence(state: RoomState, now: number): Presence {
+  const { phase, locked } = state
+  const kept = phase.name === 'lobby' ? LOBBY_SEAT_KEPT : AWAY_AFTER
+  const there = state.players.filter((p) => p.goneAt === null || now < p.goneAt + kept)
+  const gone = phase.name === 'closed'
+  return {
+    accounts: gone ? [] : there.flatMap(({ account }) => (account ? [account.id] : [])),
+    players: gone ? 0 : there.length,
+    locked,
+    playing: phase.name === 'countdown' || phase.name === 'playing' || phase.name === 'reveal',
+  }
 }

@@ -79,7 +79,7 @@ export function useGuessEntry({ count, open, lost = false, submit }: Options) {
     const held = event.ctrlKey || event.metaKey
     if (event.altKey || event.isComposing || (held && event.key !== 'Backspace')) return
     const target = event.target instanceof Element ? event.target : null
-    if (target?.closest('input, select, textarea')) return
+    if (target?.closest('input, select, textarea, dialog')) return
     if (event.key === 'Backspace') press(held ? 'clear' : 'delete')
     else if (/^[a-z]$/i.test(event.key)) press({ letter: event.key.toLowerCase() })
     // Enter on a focused button or link belongs to that button or link.

@@ -1,7 +1,9 @@
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { env, exports } from 'cloudflare:workers'
-import type { ClientMessage, RoomState, ServerMessage } from '@games/core'
+import { type ClientMessage, ROOM_PROTOCOL, type RoomState, type ServerMessage } from '@games/core'
 import { describe, expect, it, vi } from 'vitest'
+import { savePresence, saveTally } from '../src/room-presence.ts'
+import { Browser } from './browser.ts'
 import { WORDS } from './setup.ts'
 
 const ORIGIN = 'https://games.test'
@@ -33,8 +35,15 @@ const stateOf = (code: string) =>
   runInDurableObject(stubOf(code), (_, ctx) => ctx.storage.kv.get<RoomState>('state'))
 
 /** A browser tab: keeps every message, and can wait for the next one that fits. */
-async function tab(code: string, name: string, token: string = crypto.randomUUID()) {
-  const response = await request(`/api/rooms/${code}/socket`, { headers: { upgrade: 'websocket' } })
+async function tab(
+  code: string,
+  name: string,
+  token: string = crypto.randomUUID(),
+  browser?: Browser,
+  more: Record<string, string> = {},
+) {
+  const headers = { upgrade: 'websocket', ...(browser && { cookie: browser.cookie }), ...more }
+  const response = await request(`/api/rooms/${code}/socket`, { headers })
   const socket = response.webSocket
   if (!socket) throw new Error(`No socket: ${response.status}`)
   const got: ServerMessage[] = []
@@ -64,7 +73,7 @@ async function tab(code: string, name: string, token: string = crypto.randomUUID
     })
   const view = (phase: string, from = 0) =>
     until((m) => (m.type === 'view' && m.phase.name === phase ? m : undefined), from)
-  send({ type: 'hello', v: 1, token, name })
+  send({ type: 'hello', v: ROOM_PROTOCOL, token, name })
   return { token, got, send, until, view, close: () => socket.close(1000, 'bye') }
 }
 
@@ -158,7 +167,7 @@ describe('opening a room', () => {
     const code = await newRoom()
     const ana = await tab(code, 'Ana')
     await ana.view('lobby')
-    ana.send({ type: 'hello', v: 1, token: crypto.randomUUID(), name: 'Twin' })
+    ana.send({ type: 'hello', v: ROOM_PROTOCOL, token: crypto.randomUUID(), name: 'Twin' })
     ana.send({ type: 'start' })
     await ana.until((m) => (m.type === 'refused' ? true : undefined))
     expect((await stateOf(code))?.players.map((p) => p.name)).toEqual(['Ana'])
@@ -330,7 +339,7 @@ describe('a phone that vanished', () => {
 })
 
 describe('a room nobody is in', () => {
-  it('erases itself after five minutes', async () => {
+  it('erases itself after a while', async () => {
     const code = await newRoom()
     await runInDurableObject(stubOf(code), (_, ctx) => {
       const state = ctx.storage.kv.get<RoomState>('state')
@@ -341,5 +350,146 @@ describe('a room nobody is in', () => {
     expect(await stateOf(code)).toBeUndefined()
     const late = await tab(code, 'Ana')
     expect(await late.until((m) => (m.type === 'end' ? m.reason : undefined))).toBe('gone')
+  })
+})
+
+describe('host controls', () => {
+  const ended = (t: Awaited<ReturnType<typeof tab>>) =>
+    t.until((m) => (m.type === 'end' ? m.reason : undefined))
+
+  it('removes a player, who cannot come back', async () => {
+    const { code, ana, ben } = await startedRoom()
+    ana.send({ type: 'remove', who: 1 })
+    expect(await ended(ben)).toBe('removed')
+    const alone = await ana.until((m) => (m.type === 'view' && !m.players[1] ? m : undefined))
+    expect(alone.players.map((p) => p.name)).toEqual(['Ana'])
+    expect(await ended(await tab(code, 'Ben', ben.token))).toBe('removed')
+  })
+
+  it('does nothing for anyone but the host', async () => {
+    const { code, ben } = await startedRoom()
+    ben.send({ type: 'remove', who: 0 })
+    ben.send({ type: 'lock', locked: true })
+    await ben.until((m) => (m.type === 'refused' ? m : undefined))
+    expect(await stateOf(code)).toMatchObject({ locked: false, removed: [], players: [{}, {}] })
+  })
+
+  it('locks out new people, and lets a player return', async () => {
+    const { code, ana, ben } = await startedRoom()
+    ana.send({ type: 'lock', locked: true })
+    await ben.until((m) => (m.type === 'view' && m.locked ? true : undefined))
+    expect(await ended(await tab(code, 'Cleo'))).toBe('locked')
+    ben.close()
+    expect((await (await tab(code, 'Ben', ben.token)).view('playing')).players).toHaveLength(2)
+  })
+
+  it('still reads a room that was open during the release', async () => {
+    const code = await newRoom()
+    const ana = await tab(code, 'Ana')
+    await ana.view('lobby')
+    await runInDurableObject(stubOf(code), (_, ctx) => {
+      const { locked, removed, ...old } = ctx.storage.kv.get<RoomState>('state') ?? {}
+      ctx.storage.kv.put('state', old)
+    })
+    const ben = await tab(code, 'Ben')
+    expect((await ben.view('lobby')).locked).toBe(false)
+  })
+})
+
+describe('players with an account', () => {
+  let n = 0
+  async function person(name: string) {
+    const browser = new Browser()
+    const username = `${name.toLowerCase()}_${n++}`
+    expect((await browser.signUp(username)).status).toBe(201)
+    return { browser, username, id: (await browser.me()).account?.id ?? '' }
+  }
+  const row = (code: string) =>
+    env.DB.prepare(
+      `SELECT players, locked, playing, (SELECT count(*) FROM room_players p WHERE p.code = r.code)
+         AS accounts FROM rooms r WHERE code = ?`,
+    )
+      .bind(code)
+      .first()
+
+  it('keep their seat on another device, by their session alone', async () => {
+    const ana = await person('Ana')
+    const code = await newRoom()
+    const laptop = await tab(code, 'Ana', undefined, ana.browser)
+    await laptop.view('lobby')
+    const phone = await tab(code, 'Ana', undefined, ana.browser)
+    expect((await phone.view('lobby')).players).toHaveLength(1)
+    expect(await laptop.until((m) => (m.type === 'end' ? m.reason : undefined))).toBe('elsewhere')
+  })
+
+  it('cannot be played by someone who only claims the account', async () => {
+    const ana = await person('Ana')
+    const code = await newRoom()
+    await (await tab(code, 'Ana', undefined, ana.browser)).view('lobby')
+    const claim = { 'x-room-account': JSON.stringify({ id: ana.id, username: ana.username }) }
+    const thief = await tab(code, 'Thief', undefined, undefined, claim)
+    expect((await thief.view('lobby')).players).toHaveLength(2)
+    expect((await stateOf(code))?.players[1]?.account).toBeNull()
+  })
+
+  it('show in the database for as long as they are in the room', async () => {
+    const [ana, ben] = [await person('Ana'), await person('Ben')]
+    const code = await newRoom()
+    const one = await tab(code, 'Ana', undefined, ana.browser)
+    const two = await tab(code, 'Ben', undefined, ben.browser)
+    const guest = await tab(code, 'Guest')
+    await guest.view('lobby')
+    const lobby = { players: 3, locked: 0, playing: 0, accounts: 2 }
+    await vi.waitFor(async () => expect(await row(code)).toEqual(lobby))
+    one.send({ type: 'lock', locked: true })
+    one.send({ type: 'start' })
+    await vi.waitFor(async () =>
+      expect(await row(code)).toEqual({ ...lobby, locked: 1, playing: 1 }),
+    )
+    two.send({ type: 'leave' })
+    await vi.waitFor(async () => expect(await row(code)).toMatchObject({ players: 2, accounts: 1 }))
+    one.send({ type: 'leave' })
+    await vi.waitFor(async () => expect(await row(code)).toBeNull())
+    guest.send({ type: 'leave' })
+    await vi.waitFor(async () => expect(await stateOf(code)).toBeUndefined())
+  })
+
+  it('leave no trace of a room that only guests are in', async () => {
+    const { code } = await startedRoom()
+    expect(await row(code)).toBeNull()
+  })
+
+  it('write again after the database had a bad moment', async () => {
+    const ana = await person('Ana')
+    const code = await newRoom()
+    const batch = vi.spyOn(env.DB, 'batch').mockRejectedValueOnce(new Error('busy'))
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+    const one = await tab(code, 'Ana', undefined, ana.browser)
+    await one.view('lobby')
+    await vi.waitFor(() => expect(batch).toHaveBeenCalled())
+    batch.mockRestore()
+    one.send({ type: 'lock', locked: true })
+    await vi.waitFor(async () => expect(await row(code)).toMatchObject({ locked: 1, accounts: 1 }))
+  })
+
+  it('get their finished games counted, but no guest does and no deleted account', async () => {
+    const [ana, ben] = [await person('Ana'), await person('Ben')]
+    const rows = [
+      { account: ana.id, won: true },
+      { account: ben.id, won: false },
+      { account: 'gone', won: true },
+    ]
+    await saveTally(env.DB, rows)
+    await saveTally(env.DB, rows)
+    const { results } = await env.DB.prepare(
+      'SELECT rooms_played, rooms_won FROM players ORDER BY rooms_won',
+    ).all()
+    expect(results).toEqual([
+      { rooms_played: 2, rooms_won: 0 },
+      { rooms_played: 2, rooms_won: 2 },
+    ])
+    const news = { accounts: ['gone', ana.id], players: 2, locked: false, playing: false }
+    await savePresence(env.DB, 'ZZZZZY', news)
+    expect(await row('ZZZZZY')).toMatchObject({ accounts: 1 })
   })
 })

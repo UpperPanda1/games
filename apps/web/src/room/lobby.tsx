@@ -30,23 +30,28 @@ export function Lobby({ code, view, send }: Props) {
 
   return (
     <div className={styles.lobby}>
-      <section aria-labelledby="invite">
+      <section aria-labelledby="invite" className={controls.panel} data-accent="right">
         <h2 id="invite">Invite people</h2>
         <div className={styles.share}>
-          <span className={styles.code}>{code}</span>
+          <span className="sr-only">{code}</span>
+          <span className={styles.code} aria-hidden="true">
+            {[...code].map((letter, i) => (
+              <span key={i}>{letter}</span>
+            ))}
+          </span>
           <button type="button" className={controls.button} onClick={copy}>
             Copy link
           </button>
           <span role="status">{copied}</span>
         </div>
       </section>
-      <section aria-labelledby="players">
+      <section aria-labelledby="players" className={controls.panel}>
         <h2 id="players">
           Players, {players.length} of {MAX_PLAYERS}
         </h2>
-        <People view={view} />
+        <People view={view} send={send} />
       </section>
-      <section aria-labelledby="settings">
+      <section aria-labelledby="settings" className={controls.panel}>
         <h2 id="settings">Game</h2>
         <p>
           {WORD_CHOICES.find((choice) => choice.value === config.words)?.label}, {config.rounds}{' '}

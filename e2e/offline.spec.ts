@@ -13,7 +13,7 @@ const stored = (page: Page) =>
   })
 
 test('the whole archive works without a network', async ({ page, context }, info) => {
-  await page.goto('/?m=2024-05')
+  await page.goto('/archive?m=2024-05')
   await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
   const answers = await answersFrom(page)
   await stored(page)

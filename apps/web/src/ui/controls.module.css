@@ -32,6 +32,13 @@
   color: var(--on-right);
 }
 
+/* Something that cannot be taken back. */
+.danger {
+  composes: button;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
 .primary:hover {
   background: color-mix(in srgb, var(--right) 88%, white);
 }
@@ -95,6 +102,23 @@
 
 .back:hover {
   color: var(--text);
+}
+
+/* A part of a page that belongs together. */
+.panel {
+  padding: var(--space-16);
+  border: 1px solid var(--line);
+  border-radius: var(--corner-panel);
+  background: var(--surface);
+}
+
+/* The one that matters most right now has a colored edge. */
+.panel[data-accent="right"] {
+  border-left: 4px solid var(--right);
+}
+
+.panel[data-accent="near"] {
+  border-left: 4px solid var(--near);
 }
 
 .input {

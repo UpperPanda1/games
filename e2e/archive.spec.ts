@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { answersFrom, checkFit, checkScreen, guess, openPuzzle } from './helpers.ts'
 
 test('find a day, solve it and see it in the calendar', async ({ page }, info) => {
-  await page.goto('/?m=2024-05')
+  await page.goto('/archive?m=2024-05')
   await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
   await checkScreen(page, info, 'archive-new')
 
@@ -146,7 +146,34 @@ test('the settings lead back to the puzzle they were opened from', async ({ page
 
   await page.goto('/settings')
   await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('group', { name: 'Keyboard' })).toBeVisible()
+})
+
+test('the site opens on the latest puzzle, with every part one step away', async ({
+  page,
+}, info) => {
+  await page.goto('/')
+  const latest = (await answersFrom(page)).length - 1
+  await expect(page.getByRole('heading', { name: `#${latest}` })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled()
+  await checkFit(page)
+  await checkScreen(page, info, 'latest')
+  if (info.project.name === 'phone') {
+    await page.getByRole('button', { name: 'Menu' }).click()
+    await checkScreen(page, info, 'menu')
+    // The board does not take what is typed over it.
+    await page.keyboard.type('crane')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('img', { name: 'Empty row' })).toHaveCount(6)
+    await page.getByRole('button', { name: 'Menu' }).click()
+    await page.getByRole('link', { name: 'Rooms' }).click()
+    await expect(page.getByRole('heading', { name: 'Rooms' })).toBeVisible()
+    await page.goBack()
+  }
+  await page.getByRole('link', { name: 'Archive' }).first().click()
   await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
+  await page.getByRole('link', { name: 'Play', exact: true }).click()
+  await expect(page.getByRole('heading', { name: `#${latest}` })).toBeVisible()
 })
 
 test('a guess turns over slowly, and the keys follow the last tile', async ({ page }) => {
@@ -175,7 +202,7 @@ test('the calendar with many games, dark and light', async ({ page }, info) => {
       if (no % 5 !== 0) localStorage.setItem(`game:past:${no}`, JSON.stringify(saved))
     }
   }, answers)
-  await page.goto('/?m=2026-03')
+  await page.goto('/archive?m=2026-03')
   await expect(page.getByRole('link', { name: /Continue #/ })).toBeVisible()
   await checkScreen(page, info, 'archive-played')
 
@@ -189,7 +216,7 @@ test('the calendar with many games, dark and light', async ({ page }, info) => {
   await page.goto('/settings')
   await page.getByText('Light', { exact: true }).click()
   await checkScreen(page, info, 'settings-light')
-  await page.goto('/?m=2026-03')
+  await page.goto('/archive?m=2026-03')
   await checkScreen(page, info, 'archive-light')
   await page.goto('/play/past/1674')
   await checkScreen(page, info, 'game-light')
@@ -230,7 +257,7 @@ test('both color schemes read well, dark and light', async ({ page }, info) => {
       await page.goto('/settings')
       await page.getByText(scheme, { exact: true }).click()
       await page.getByText(theme, { exact: true }).click()
-      await page.goto('/?m=2024-05')
+      await page.goto('/archive?m=2024-05')
       await checkScreen(page, info, `archive-${name}`)
       await page.goto('/play/past/1062')
       const row = page.getByRole('img', { name: /^Guess 1/ })
@@ -264,7 +291,7 @@ test('report a problem from a finished game', async ({ page }, info) => {
 })
 
 test('works by keyboard alone', async ({ page }) => {
-  await page.goto('/?m=2023-01')
+  await page.goto('/archive?m=2023-01')
   await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
   await page.keyboard.press('/')
   await page.keyboard.type('yesterday 12')

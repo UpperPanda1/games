@@ -4,8 +4,8 @@ import {
   type RoomEvent,
   type RoomState,
   type ServerMessage,
+  seatFor,
   step,
-  tokenSeat,
   viewFor,
 } from '@games/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -34,7 +34,7 @@ class LocalRoom {
   hear(message: ClientMessage) {
     if (message.type === 'hello') {
       this.run({ type: 'join', token: message.token, name: message.name })
-      this.seat = tokenSeat(this.state, message.token) ?? -1
+      this.seat = seatFor(this.state, message) ?? -1
     } else {
       const event = message.type === 'start' ? { ...message, words: WORDS } : message
       const problem = this.run({ ...event, seat: this.seat })
@@ -133,6 +133,8 @@ describe('joining by link', () => {
     ['full', 'Room is full'],
     ['elsewhere', 'Open in another tab'],
     ['old', 'There is a newer version'],
+    ['locked', 'This room is locked'],
+    ['removed', 'You are not in this room any more'],
   ] as const)('explains the ending "%s"', async (reason, title) => {
     localStorage.setItem('player-name', 'Ana')
     await open('/r/K7MPQ2')
@@ -248,6 +250,57 @@ describe('a game', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Leave' }))
     expect(await screen.findByRole('heading', { name: 'Rooms' })).toBeTruthy()
     expect(room.state.players[0]?.goneAt).toBe(0)
+  })
+})
+
+describe('the host in charge', () => {
+  async function lobby() {
+    localStorage.setItem('player-name', 'Ana')
+    await open('/r/K7MPQ2')
+    await screen.findByText('K7MPQ2')
+    room.other({ type: 'join', token: 'b', name: 'Ben' })
+  }
+
+  it('removes someone after a second look', async () => {
+    await lobby()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ben' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(screen.getByText('Ben')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ben' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove for good' }))
+    expect(screen.queryByText('Ben')).toBeNull()
+    expect(room.state.removed).toEqual(['b'])
+    expect(screen.queryByRole('button', { name: 'Remove Ana' })).toBeNull()
+  })
+
+  it('locks and unlocks the room', async () => {
+    await lobby()
+    fireEvent.click(screen.getByRole('button', { name: 'Lock room' }))
+    expect(room.state.locked).toBe(true)
+    expect(screen.getByText('Locked. Nobody new can join.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock room' }))
+    expect(room.state.locked).toBe(false)
+  })
+
+  it('has the same list during a game, and typing there does not reach the board', async () => {
+    await lobby()
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+    room.due()
+    fireEvent.click(await screen.findByRole('button', { name: 'Players' }))
+    const sheet = screen.getByRole('dialog', { name: 'Players in room K7MPQ2' })
+    fireEvent.keyDown(within(sheet).getByRole('button', { name: 'Close' }), { key: 'x' })
+    expect(screen.queryByRole('img', { name: 'Typed: X' })).toBeNull()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Remove Ben' }))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Remove for good' }))
+    expect(within(sheet).queryByText('Ben')).toBeNull()
+  })
+
+  it('is out of reach for the others, who see that the room is locked', async () => {
+    room.run({ type: 'join', token: 'b', name: 'Ben' })
+    await lobby()
+    expect(screen.queryByRole('button', { name: /^Remove|^Lock/ })).toBeNull()
+    room.other({ type: 'lock', seat: 0, locked: true })
+    expect(screen.getByText('The host has locked the room.')).toBeTruthy()
   })
 })
 
