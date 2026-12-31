@@ -50,7 +50,7 @@ export function Reveal({ view, until, offset, send }: Props) {
       <ul className={styles.boards}>
         {boards.map((shown) => (
           <li key={shown.seat}>
-            <h3>{nameOf(shown.seat)}</h3>
+            <h2>{nameOf(shown.seat)}</h2>
             <p>{outcome(shown)}</p>
             <Board small guesses={shown.guesses ?? []} marks={shown.marks ?? []} />
           </li>

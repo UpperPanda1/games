@@ -31,7 +31,7 @@ export function Round({ view, phase, offset, lost, send, notice }: Props) {
     <div className={styles.round}>
       <div className={styles.status}>
         <Clock className={styles.clock} until={phase.until} offset={offset} />
-        <span className={styles.muted}>{view.config.hard && 'Hard mode'}</span>
+        {view.config.hard && <p className={styles.muted}>Hard mode</p>}
       </div>
       <ul className={styles.others} aria-label="Other players">
         {view.others.map((board) => (
@@ -52,7 +52,7 @@ export function Round({ view, phase, offset, lost, send, notice }: Props) {
           notice={notice}
         />
       ) : (
-        <div className={styles.wait}>
+        <div className={`${styles.wait} ${styles.watch}`}>
           <p>A round is under way. You play from the next one.</p>
         </div>
       )}

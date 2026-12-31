@@ -15,3 +15,7 @@
 .note {
   color: var(--muted);
 }
+
+fieldset + .note {
+  margin-top: var(--space-8);
+}
