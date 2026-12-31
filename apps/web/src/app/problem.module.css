@@ -1,0 +1,8 @@
+.problem {
+  display: grid;
+  gap: var(--space-16);
+  justify-items: start;
+  max-width: 30rem;
+  margin: var(--space-48) auto;
+  padding: 0 var(--space-16);
+}

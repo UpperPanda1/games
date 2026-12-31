@@ -1,0 +1,123 @@
+/* The tokens from docs/design.md. The first color is light, the second dark. */
+:root {
+  color-scheme: dark;
+  --bg: light-dark(#fafaf8, #0f1113);
+  --surface: light-dark(#ffffff, #171a1d);
+  --raised: light-dark(#f1f1ee, #1f2327);
+  --line: light-dark(#dcddd9, #2b3036);
+  --control: light-dark(#7d838a, #69727d);
+  --text: light-dark(#15181b, #eceef0);
+  --muted: light-dark(#565d66, #a3abb5);
+  --right: light-dark(#1767b0, #5aa9f0);
+  --on-right: light-dark(#ffffff, #0f1113);
+  --near: light-dark(#8f4c00, #f0a24a);
+  --absent: light-dark(#d9dbdd, #2a2f35);
+  --on-absent: light-dark(#454b53, #aeb6bf);
+  --danger: light-dark(#b3261e, #f07a72);
+
+  --font: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, monospace;
+  --size-12: 0.75rem;
+  --size-14: 0.875rem;
+  --size-16: 1rem;
+  --size-20: 1.25rem;
+  --size-28: 1.75rem;
+
+  --space-4: 0.25rem;
+  --space-8: 0.5rem;
+  --space-12: 0.75rem;
+  --space-16: 1rem;
+  --space-24: 1.5rem;
+  --space-32: 2rem;
+  --space-48: 3rem;
+
+  --corner-tile: 4px;
+  --corner-button: 6px;
+  --corner-panel: 8px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="auto"] {
+  color-scheme: light dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 var(--size-16) / 1.5 var(--font);
+  -webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+p,
+ol,
+ul,
+dl,
+dd,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
+h1 {
+  font-size: var(--size-28);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: var(--size-16);
+  font-weight: 600;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: this has to win over every component */
+    animation: none !important;
+  }
+}

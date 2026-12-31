@@ -1,0 +1,72 @@
+.keyboard {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.row {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+
+.key {
+  flex: 1 1 0;
+  max-width: 48px;
+  height: 52px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--corner-tile);
+  background: var(--raised);
+  font-size: var(--size-16);
+  font-weight: 600;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.key:active {
+  background: var(--line);
+}
+
+.wide {
+  composes: key;
+  flex-grow: 1.6;
+  max-width: 76px;
+  font-size: var(--size-14);
+  text-transform: none;
+}
+
+.right {
+  background: var(--right);
+  color: var(--on-right);
+}
+
+.near {
+  border-color: var(--near);
+  background: transparent;
+  color: var(--near);
+}
+
+.absent {
+  background: transparent;
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.wide svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: auto;
+}
+
+@media (max-height: 560px) {
+  .key {
+    height: 40px;
+  }
+}

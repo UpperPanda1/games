@@ -1,0 +1,239 @@
+import {
+  type ClientMessage,
+  createRoom,
+  type RoomEvent,
+  type RoomState,
+  type ServerMessage,
+  step,
+  tokenSeat,
+  viewFor,
+} from '@games/core'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { createMemoryRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { routes } from '../src/app/routes.tsx'
+
+const WORDS = ['zebra', 'mango', 'tulip'].map((answer, i) => ({ answer, no: 100 + i }))
+const accepted = { has: (word: string) => word !== 'aahed' }
+
+/** The room's real rules, with the network and the storage left out. */
+class LocalRoom {
+  state: RoomState = createRoom({ words: 'past', rounds: 3, seconds: 180, hard: false }, Date.now())
+  socket: FakeSocket | null = null
+  seat = -1
+
+  run(event: RoomEvent) {
+    const { state, problem } = step(this.state, event, Date.now(), accepted)
+    this.state = state
+    return problem
+  }
+  hear(message: ClientMessage) {
+    if (message.type === 'hello') {
+      this.run({ type: 'join', token: message.token, name: message.name })
+      this.seat = tokenSeat(this.state, message.token) ?? -1
+    } else {
+      const event = message.type === 'start' ? { ...message, words: WORDS } : message
+      const problem = this.run({ ...event, seat: this.seat })
+      if (problem) return this.tell({ type: 'refused', problem })
+    }
+    this.show()
+  }
+  tell(message: ServerMessage) {
+    this.socket?.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) }))
+  }
+  show() {
+    this.tell({ type: 'view', ...viewFor(this.state, this.seat, Date.now()) })
+  }
+  /** Something another player or the clock did. */
+  other(event: RoomEvent) {
+    act(() => {
+      this.run(event)
+      this.show()
+    })
+  }
+  /** Lets the current phase end now. */
+  due() {
+    act(() => {
+      if ('until' in this.state.phase) this.state.phase.until = Date.now()
+      this.run({ type: 'tick' })
+      this.show()
+    })
+  }
+}
+
+let room: LocalRoom
+class FakeSocket extends EventTarget {
+  static OPEN = 1
+  readyState = 1
+  constructor() {
+    super()
+    room.socket = this
+    queueMicrotask(() => act(() => void this.dispatchEvent(new Event('open'))))
+  }
+  send(text: string) {
+    if (text !== 'ping') room.hear(JSON.parse(text))
+  }
+  close() {
+    this.readyState = 3
+  }
+}
+
+beforeEach(() => {
+  room = new LocalRoom()
+  vi.stubGlobal('WebSocket', FakeSocket)
+})
+afterEach(() => vi.unstubAllGlobals())
+
+async function open(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+  return router
+}
+const guess = (word: string) => {
+  for (const key of [...word, 'Enter']) fireEvent.keyDown(window, { key })
+}
+
+describe('joining by link', () => {
+  it('asks for a name once, then opens the lobby', async () => {
+    await open('/r/k7mpq2')
+    fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: ' Ana ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Join' }))
+    expect(await screen.findByText('K7MPQ2')).toBeTruthy()
+    expect(screen.getByText('Ana')).toBeTruthy()
+    expect(screen.getByText('you, host')).toBeTruthy()
+    expect(localStorage.getItem('player-name')).toBe('Ana')
+  })
+
+  it('cannot start alone', async () => {
+    localStorage.setItem('player-name', 'Ana')
+    await open('/r/K7MPQ2')
+    expect(await screen.findByRole('button', { name: 'Start' })).toHaveProperty('disabled', true)
+    room.other({ type: 'join', token: 'b', name: 'Ben' })
+    expect(screen.getByRole('button', { name: 'Start' })).toHaveProperty('disabled', false)
+  })
+
+  it.each([
+    ['gone', 'This room is closed'],
+    ['full', 'Room is full'],
+    ['elsewhere', 'Open in another tab'],
+    ['old', 'There is a newer version'],
+  ] as const)('explains the ending "%s"', async (reason, title) => {
+    localStorage.setItem('player-name', 'Ana')
+    await open('/r/K7MPQ2')
+    await screen.findByText('K7MPQ2')
+    act(() => room.tell({ type: 'end', reason }))
+    expect(screen.getByRole('heading', { name: title })).toBeTruthy()
+  })
+})
+
+describe('a game', () => {
+  async function started() {
+    localStorage.setItem('player-name', 'Ana')
+    await open('/r/K7MPQ2')
+    await screen.findByText('K7MPQ2')
+    room.other({ type: 'join', token: 'b', name: 'Ben' })
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+    expect(screen.getByText('First word in')).toBeTruthy()
+    room.due()
+    await screen.findByRole('group', { name: 'Keyboard' })
+  }
+  const ben = (word: string, index: number) =>
+    room.other({ type: 'guess', seat: 1, round: 0, index, word })
+
+  it('runs from the countdown to the results and again', async () => {
+    await started()
+    const others = screen.getByRole('list', { name: 'Other players' })
+    ben('crane', 0)
+    expect(within(others).getByText('1 of 6 guesses')).toBeTruthy()
+
+    guess('zebra')
+    expect(await screen.findByRole('heading', { name: 'Solved in 1' })).toBeTruthy()
+    expect(screen.queryByText(/The word was/)).toBeNull()
+
+    ben('zebra', 1)
+    expect(screen.getByText('ZEBRA')).toBeTruthy()
+    expect(screen.getByText('#100, 27 September 2021')).toBeTruthy()
+    expect(screen.getByRole('img', { name: /^Guess 1: C not in word/ })).toBeTruthy()
+
+    for (let i = 0; i < 5; i++) room.due()
+    expect(screen.getByRole('heading', { name: 'Ana wins' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Play again' }))
+    expect(screen.getByText('First word in')).toBeTruthy()
+  })
+
+  it('shows a refusal from the room and keeps the letters', async () => {
+    await started()
+    guess('aahed')
+    expect(await screen.findByText('Not in the word list')).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Typed: A A H E D' })).toBeTruthy()
+  })
+
+  it('starts each round with empty tiles', async () => {
+    await started()
+    for (const key of 'cra') fireEvent.keyDown(window, { key })
+    room.due()
+    room.due()
+    expect(screen.getAllByRole('img', { name: 'Empty row' })).toHaveLength(6)
+  })
+
+  it('keeps the board and says so when the connection drops', async () => {
+    await started()
+    guess('crane')
+    act(() => void room.socket?.dispatchEvent(new Event('close')))
+    expect(screen.getByRole('alert').textContent).toMatch(/^Connection lost/)
+    expect(screen.getByRole('img', { name: /^Guess 1/ })).toBeTruthy()
+  })
+
+  it('leaves for good with the button', async () => {
+    await started()
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }))
+    expect(await screen.findByRole('heading', { name: 'Rooms' })).toBeTruthy()
+    expect(room.state.players[0]?.goneAt).toBe(0)
+  })
+})
+
+describe('the rooms page', () => {
+  it('creates a room with the chosen settings and opens it', async () => {
+    const fetch = vi.fn(async (_path: string, _init: RequestInit) =>
+      Response.json({ code: 'K7MPQ2' }, { status: 201 }),
+    )
+    vi.stubGlobal('fetch', fetch)
+    const router = await open('/rooms')
+    fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Ana' } })
+    fireEvent.click(screen.getByLabelText('Harder words'))
+    fireEvent.click(screen.getByLabelText('7'))
+    fireEvent.click(screen.getByRole('button', { name: 'Create room' }))
+    expect(await screen.findByText('K7MPQ2')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/r/K7MPQ2')
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1].body))).toEqual({
+      words: 'spicy',
+      rounds: 7,
+      seconds: 180,
+      hard: false,
+    })
+  })
+
+  it('shows why a room could not be made', async () => {
+    const body = { error: { code: 'slow_down', message: 'Too many new rooms' } }
+    vi.stubGlobal('fetch', async () => Response.json(body, { status: 429 }))
+    localStorage.setItem('player-name', 'Ana')
+    await open('/rooms')
+    fireEvent.click(await screen.findByRole('button', { name: 'Create room' }))
+    expect(await screen.findByText('Too many new rooms')).toBeTruthy()
+  })
+
+  it('joins from a code or a whole link', async () => {
+    localStorage.setItem('player-name', 'Ana')
+    const router = await open('/rooms')
+    const box = await screen.findByLabelText('Have a code or a link?')
+    fireEvent.change(box, { target: { value: 'https://games.test/r/k7mpq2/' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Join' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/r/K7MPQ2'))
+  })
+})

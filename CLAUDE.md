@@ -17,11 +17,11 @@ Update this section in the same change that finishes a phase or moves the next s
 
 ## Where to look
 
-| You need                                                       | Read                      |
-| -------------------------------------------------------------- | ------------------------- |
-| Why something was decided, features, room rules, costs, phases | `docs/plan.md`            |
-| Screens, flows, colors, type, spacing, accessibility           | `docs/design.md`          |
-| Tables, queries, API routes, room messages, deploy steps       | `docs/build-reference.md` |
+| You need | Read |
+| --- | --- |
+| Why something was decided, features, room rules, costs, phases | `docs/plan.md` |
+| Screens, flows, colors, type, spacing, accessibility | `docs/design.md` |
+| Tables, queries, API routes, room messages, deploy steps | `docs/build-reference.md` |
 
 Read only the section you need. If code and docs disagree, find out which is right, then fix both in one change.
 
@@ -49,18 +49,18 @@ For smaller choices, pick the option that fits this file, say which one, and car
 
 ## Decisions already made
 
-| Topic         | Decision                                                                                                 |
-| ------------- | -------------------------------------------------------------------------------------------------------- |
-| Hosting       | Cloudflare only: Workers, static assets, D1, Durable Objects                                             |
-| Front end     | React single-page app with Vite. No server rendering                                                     |
-| API           | Hono on one Worker. Only `/api/*` reaches the Worker, so page loads stay free                            |
-| Rooms         | One Durable Object per room, sleeping WebSockets, alarms for every deadline                              |
-| Database      | D1 through Drizzle. Plain SQL is fine where it is clearer                                                |
-| Sign-in       | Better Auth: guest, Google, six-digit email code. No passwords                                           |
-| Solo guesses  | Checked in the browser for speed and offline play, then checked again by the server on save              |
+| Topic | Decision |
+| --- | --- |
+| Hosting | Cloudflare only: Workers, static assets, D1, Durable Objects |
+| Front end | React single-page app with Vite. No server rendering |
+| API | Hono on one Worker. Only `/api/*` reaches the Worker, so page loads stay free |
+| Rooms | One Durable Object per room, sleeping WebSockets, alarms for every deadline |
+| Database | D1 through Drizzle. Plain SQL is fine where it is clearer |
+| Sign-in | Better Auth: guest, Google, six-digit email code. No passwords |
+| Solo guesses | Checked in the browser for speed and offline play, then checked again by the server on save |
 | Puzzle source | The database, after the first load. Handed out by `GET /api/packs/:pack`, which checks the on/off switch |
-| Order of work | Archive, accounts, rooms, friends, analytics, launch                                                     |
-| Left out      | Chat, ads, badges, coins, native apps, an answer list page                                               |
+| Order of work | Archive, accounts, rooms, friends, analytics, launch |
+| Left out | Chat, ads, badges, coins, native apps, an answer list page |
 
 ## Layout to build
 
@@ -82,14 +82,14 @@ docs             Plan, design, build reference
 
 None of these exist yet. Create them in phase 0 with exactly these names, then delete this sentence.
 
-| Command                               | Does                                                        |
-| ------------------------------------- | ----------------------------------------------------------- |
-| `pnpm dev`                            | Web app and Worker with local D1 and Durable Objects        |
-| `pnpm check`                          | Biome, then `tsc` across the workspace                      |
-| `pnpm test`                           | Unit and Worker tests. `pnpm test <path>` runs one file     |
-| `pnpm e2e`                            | Playwright on phone and desktop sizes                       |
-| `pnpm db:generate`, `pnpm db:migrate` | Create a migration, apply it locally                        |
-| `pnpm data:check`                     | Checks word lists, and the private puzzle file when present |
+| Command | Does |
+| --- | --- |
+| `pnpm dev` | Web app and Worker with local D1 and Durable Objects |
+| `pnpm check` | Biome, then `tsc` across the workspace |
+| `pnpm test` | Unit and Worker tests. `pnpm test <path>` runs one file |
+| `pnpm e2e` | Playwright on phone and desktop sizes |
+| `pnpm db:generate`, `pnpm db:migrate` | Create a migration, apply it locally |
+| `pnpm data:check` | Checks word lists, and the private puzzle file when present |
 
 Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen or flow changed.
 

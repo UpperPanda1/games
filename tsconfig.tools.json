@@ -15,5 +15,5 @@
     "apps/*/vitest.config.ts",
     "packages/*/vitest.config.ts"
   ],
-  "references": [{ "path": "packages/core" }]
+  "references": [{ "path": "packages/core" }, { "path": "apps/api" }]
 }

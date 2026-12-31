@@ -4,17 +4,17 @@ This file holds what a developer needs open while building. The tables and queri
 
 ## Stack
 
-| Part            | Choice                                                | Why                                                                                      |
-| --------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Language        | TypeScript everywhere                                 | One set of rules shared by browser, API and rooms                                        |
-| Interface       | React, Vite, React Router, TanStack Query             | Well known, quick to build, no server rendering needed                                   |
-| Styling         | CSS modules with the design tokens as CSS variables   | Themes switch by changing variables, no component kit to fight                           |
-| Checks          | Biome for formatting and linting, `tsc` for types     | One fast tool, one config                                                                |
-| Offline         | Service worker by Workbox, IndexedDB by `idb`         | Saves games and the word files on the device                                             |
-| API             | Hono on Workers, Zod for input checks                 | Small, typed, runs natively on Workers                                                   |
-| Database access | Drizzle with D1 migrations                            | Typed queries, plain SQL when needed                                                     |
-| Sign-in         | Better Auth with Google, email code and guest plugins | Guests can be [linked to a real account](https://better-auth.com/docs/plugins/anonymous) |
-| Tests           | Vitest 4 with the Workers pool, Playwright            | Tests run against real local D1 and room objects                                         |
+| Part | Choice | Why |
+| --- | --- | --- |
+| Language | TypeScript everywhere | One set of rules shared by browser, API and rooms |
+| Interface | React, Vite, React Router, TanStack Query | Well known, quick to build, no server rendering needed |
+| Styling | CSS modules with the design tokens as CSS variables | Themes switch by changing variables, no component kit to fight |
+| Checks | Biome for formatting and linting, `tsc` for types | One fast tool, one config |
+| Offline | Service worker by Workbox, IndexedDB by `idb` | Saves games and the word files on the device |
+| API | Hono on Workers, Zod for input checks | Small, typed, runs natively on Workers |
+| Database access | Drizzle with D1 migrations | Typed queries, plain SQL when needed |
+| Sign-in | Better Auth with Google, email code and guest plugins | Guests can be [linked to a real account](https://better-auth.com/docs/plugins/anonymous) |
+| Tests | Vitest 4 with the Workers pool, Playwright | Tests run against real local D1 and room objects |
 
 Email codes and Google avoid password hashing, which is likely to exceed the free plan's 10 ms of processor time per request.
 
@@ -62,13 +62,13 @@ export function mark(guess: string, answer: string): Mark[] {
 
 Test cases, worked out with the same method (R right, N near, dash absent):
 
-| Guess | Answer | Result  |
-| ----- | ------ | ------- |
-| geese | elude  | `-N--R` |
-| allow | llama  | `NRN--` |
-| eerie | there  | `N-N-R` |
-| sassy | glass  | `NN-R-` |
-| crane | crane  | `RRRRR` |
+| Guess | Answer | Result |
+| --- | --- | --- |
+| geese | elude | `-N--R` |
+| allow | llama | `NRN--` |
+| eerie | there | `N-N-R` |
+| sassy | glass | `NN-R-` |
+| crane | crane | `RRRRR` |
 
 **Hard mode:** every letter marked right must stay in place, and every letter marked near must appear again, as many times as it was revealed. It can only be switched on before the first guess.
 
@@ -247,41 +247,41 @@ ON CONFLICT DO UPDATE SET finished = finished + 1 RETURNING finished;
 
 All routes start with `/api`. Every write needs a signed-in session or a guest session, and an origin check.
 
-| Route                                                  | Does                                                | Who                         |
-| ------------------------------------------------------ | --------------------------------------------------- | --------------------------- |
-| `GET /packs/:pack`                                     | The encoded puzzles, or "switched off"              | Everyone                    |
-| `GET /me`, `PATCH /me`                                 | Name, time zone, visibility, settings, stats totals | Self                        |
-| `GET /results?since=`                                  | Results changed since a time                        | Self                        |
-| `PUT /results/:pack/:no`                               | Save one game: guesses, hard, local day             | Signed in                   |
-| `POST /results/import`                                 | Up to 200 saved games per call                      | Signed in                   |
-| `GET /puzzles/:pack/:no/stats`                         | Site average, after 20 finishes                     | Everyone                    |
-| `POST /invites`, `POST /invites/:token/accept`         | Make and accept a one-use friend link               | Signed in                   |
-| `GET /friends`, `DELETE /friends/:id`                  | List, remove                                        | Signed in                   |
-| `GET /friends/:id/compare`                             | Shared-puzzle comparison                            | Accepted friend             |
-| `GET /boards/week`, `/boards/average`, `/boards/rooms` | Friends boards                                      | Signed in                   |
-| `POST /rooms`                                          | Create a room, returns a code                       | Guest or signed in, limited |
-| `GET /rooms/:code/socket`                              | Open the live connection                            | Guest or signed in          |
-| `GET /rooms/history`                                   | Past rooms                                          | Self                        |
-| `POST /reports`                                        | Report a name or a puzzle                           | Guest or signed in, limited |
-| `GET /export`, `DELETE /me`                            | Data export, account deletion                       | Self, recent sign-in        |
-| `POST /admin/puzzles`                                  | Add a day (typed twice, with its source)            | Admin only                  |
-| `POST /admin/switches`                                 | Turn a pack or feature on or off                    | Admin only                  |
-| `PATCH /admin/users/:id`                               | Rename or suspend                                   | Admin only                  |
+| Route | Does | Who |
+| --- | --- | --- |
+| `GET /packs/:pack` | The encoded puzzles, or "switched off" | Everyone |
+| `GET /me`, `PATCH /me` | Name, time zone, visibility, settings, stats totals | Self |
+| `GET /results?since=` | Results changed since a time | Self |
+| `PUT /results/:pack/:no` | Save one game: guesses, hard, local day | Signed in |
+| `POST /results/import` | Up to 200 saved games per call | Signed in |
+| `GET /puzzles/:pack/:no/stats` | Site average, after 20 finishes | Everyone |
+| `POST /invites`, `POST /invites/:token/accept` | Make and accept a one-use friend link | Signed in |
+| `GET /friends`, `DELETE /friends/:id` | List, remove | Signed in |
+| `GET /friends/:id/compare` | Shared-puzzle comparison | Accepted friend |
+| `GET /boards/week`, `/boards/average`, `/boards/rooms` | Friends boards | Signed in |
+| `POST /rooms` | Create a room, returns a code | Guest or signed in, limited |
+| `GET /rooms/:code/socket` | Open the live connection | Guest or signed in |
+| `GET /rooms/history` | Past rooms | Self |
+| `POST /reports` | Report a name or a puzzle | Guest or signed in, limited |
+| `GET /export`, `DELETE /me` | Data export, account deletion | Self, recent sign-in |
+| `POST /admin/puzzles` | Add a day (typed twice, with its source) | Admin only |
+| `POST /admin/switches` | Turn a pack or feature on or off | Admin only |
+| `PATCH /admin/users/:id` | Rename or suspend | Admin only |
 
 `PUT /results/:pack/:no` uses the same merge rules as the import, and the reply returns the winning copy.
 
 ## Live room messages
 
-| Browser sends                | Server sends                                                                     |
-| ---------------------------- | -------------------------------------------------------------------------------- |
-| `hello` with seat token      | `snapshot`: the full state this player may see                                   |
-| `configure` (host)           | `lobby`: settings and players changed                                            |
-| `start` (host)               | `countdown`: start time                                                          |
-| `guess`: round, index, word  | `marked`: colors for that guess, or `rejected` with a reason                     |
+| Browser sends | Server sends |
+| --- | --- |
+| `hello` with seat token | `snapshot`: the full state this player may see |
+| `configure` (host) | `lobby`: settings and players changed |
+| `start` (host) | `countdown`: start time |
+| `guess`: round, index, word | `marked`: colors for that guess, or `rejected` with a reason |
 | `next` (host, during reveal) | `progress`: another player's guess count, plus their colors if you have finished |
-| `remove`, `lock` (host)      | `round`: round number, deadline, server time                                     |
-| `leave`                      | `reveal`: answer, puzzle number, all boards, points                              |
-|                              | `results`, `closed`, `presence`, `error`                                         |
+| `remove`, `lock` (host) | `round`: round number, deadline, server time |
+| `leave` | `reveal`: answer, puzzle number, all boards, points |
+|  | `results`, `closed`, `presence`, `error` |
 
 - **Sending twice is safe.** A guess is identified by round and index, so a repeat returns the first reply.
 - **The clock:** the server sends the deadline and its own time. The browser shows the difference and never decides.
@@ -313,14 +313,14 @@ All routes start with `/api`. Every write needs a signed-in session or a guest s
 
 ## Adding a feature later
 
-| Later feature                  | What changes                                                                        | What stays            |
-| ------------------------------ | ----------------------------------------------------------------------------------- | --------------------- |
-| New word pack or custom puzzle | One new source file and a new pack name                                             | Marking, rooms, stats |
-| Six-letter words               | Word length becomes a setting in `core`, and the length check on answers is relaxed | Room flow, accounts   |
-| New room mode                  | One new rule set inside the pure room function                                      | Connections, storage  |
-| New statistic                  | One function over a player's results                                                | Tables                |
-| New theme                      | One set of color values                                                             | Every component       |
-| Android or iPhone app          | A wrapper, or a native screen over the same API                                     | API, rules, database  |
+| Later feature | What changes | What stays |
+| --- | --- | --- |
+| New word pack or custom puzzle | One new source file and a new pack name | Marking, rooms, stats |
+| Six-letter words | Word length becomes a setting in `core`, and the length check on answers is relaxed | Room flow, accounts |
+| New room mode | One new rule set inside the pure room function | Connections, storage |
+| New statistic | One function over a player's results | Tables |
+| New theme | One set of color values | Every component |
+| Android or iPhone app | A wrapper, or a native screen over the same API | API, rules, database |
 
 Each unfinished feature sits behind a row in `switches`, so it can be merged early and shown to a few people first.
 

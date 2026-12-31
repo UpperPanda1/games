@@ -1,0 +1,121 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  max-width: 520px;
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: 0 var(--space-8) var(--space-8);
+}
+
+.top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 56px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  justify-self: start;
+  min-height: 44px;
+  padding-right: var(--space-8);
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--text);
+}
+
+.back svg {
+  width: 20px;
+  height: 20px;
+}
+
+.title {
+  text-align: center;
+}
+
+.title h1 {
+  font-size: var(--size-16);
+}
+
+.title p {
+  color: var(--muted);
+  font-size: var(--size-14);
+  line-height: 1.2;
+}
+
+.side {
+  justify-self: end;
+}
+
+.hard {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--size-14);
+  cursor: pointer;
+}
+
+.hard[aria-pressed="true"] {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.hard:disabled {
+  cursor: default;
+}
+
+.middle {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Keeps its height, so the board does not jump when a message appears. */
+.notice {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.result {
+  display: grid;
+  gap: var(--space-16);
+  justify-items: center;
+  align-content: start;
+  min-height: 168px;
+  padding-top: var(--space-8);
+  text-align: center;
+}
+
+.result h2 {
+  font-size: var(--size-20);
+}
+
+.result p {
+  color: var(--muted);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-8);
+}
+
+@media (min-width: 640px) and (min-height: 761px) {
+  .page {
+    min-height: calc(100dvh - 56px);
+    padding-bottom: var(--space-32);
+  }
+}

@@ -1,0 +1,91 @@
+import { expect, test } from '@playwright/test'
+import { answersFrom, checkScreen, guess } from './helpers.ts'
+
+test('find a day, solve it and see it in the calendar', async ({ page }, info) => {
+  await page.goto('/?m=2024-05')
+  await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
+  await checkScreen(page, info, 'archive-new')
+
+  await page.getByRole('link', { name: /16 May 2024, number 1062, not played/ }).click()
+  await expect(page.getByRole('heading', { name: '#1062' })).toBeVisible()
+  await checkScreen(page, info, 'game-start')
+
+  const keyboard = page.getByRole('group', { name: 'Keyboard' })
+  await expect(keyboard).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('group', { name: 'Board' })).toBeInViewport({ ratio: 1 })
+
+  await guess(page, 'stare')
+  await guess(page, 'zzzzz')
+  await expect(page.getByText('Not in the word list')).toBeVisible()
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace')
+  for (const letter of 'could') {
+    await keyboard.getByRole('button', { name: new RegExp(`^${letter}(,|$)`) }).click()
+  }
+  await keyboard.getByRole('button', { name: 'Enter' }).click()
+  await expect(page.getByRole('img', { name: /^Guess 2/ })).toBeVisible()
+  await checkScreen(page, info, 'game-middle')
+
+  await page.reload()
+  await expect(page.getByRole('img', { name: /^Guess 2/ })).toBeVisible()
+
+  await guess(page, (await answersFrom(page))[1062] ?? '')
+  await expect(page.getByRole('heading', { name: 'Solved in 3' })).toBeVisible()
+  await checkScreen(page, info, 'game-solved')
+
+  // A click leaves the focus on the page, so typing must not reach the finished board.
+  await guess(page, 'crane')
+  await expect(page.getByRole('heading', { name: 'Solved in 3' })).toBeVisible()
+
+  if (info.project.name === 'phone') await page.getByRole('link', { name: 'Archive' }).click()
+  else await page.goBack()
+  await expect(page.getByRole('link', { name: /number 1062, solved in 3 guesses/ })).toBeVisible()
+  await expect(page).toHaveURL(/m=2024-05/)
+})
+
+test('the calendar with many games, dark and light', async ({ page }, info) => {
+  await page.goto('/')
+  const answers = await answersFrom(page)
+  await page.evaluate((words) => {
+    for (let no = 1500; no < 1900; no++) {
+      const lost = no % 11 === 0
+      const started = no % 31 === 0
+      const row = started ? ['fuzzy'] : lost ? Array(6).fill('fuzzy') : ['fuzzy', words[no]]
+      const saved = { g: row.join(','), h: 0, at: started ? null : no }
+      if (no % 5 !== 0) localStorage.setItem(`game:past:${no}`, JSON.stringify(saved))
+    }
+  }, answers)
+  await page.goto('/?m=2026-03')
+  await expect(page.getByRole('link', { name: /Continue #/ })).toBeVisible()
+  await checkScreen(page, info, 'archive-played')
+
+  await page.goto('/settings')
+  await page.getByText('Light', { exact: true }).click()
+  await checkScreen(page, info, 'settings-light')
+  await page.goto('/?m=2026-03')
+  await checkScreen(page, info, 'archive-light')
+  await page.goto('/play/past/1674')
+  await checkScreen(page, info, 'game-light')
+})
+
+test('works by keyboard alone', async ({ page }) => {
+  await page.goto('/?m=2023-01')
+  await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
+  await page.keyboard.press('/')
+  await page.keyboard.type('yesterday 12')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText(/^No puzzle matches that/)).toBeVisible()
+
+  await page.getByRole('link', { name: /1 January 2023/ }).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page).toHaveURL(/m=2022-12/)
+  await expect(page.getByRole('link', { name: /31 December 2022/ })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: '#560' })).toBeVisible()
+})
+
+test('addresses that lead nowhere say so', async ({ page }) => {
+  await page.goto('/play/past/99999')
+  await expect(page.getByRole('heading', { name: 'There is no puzzle here' })).toBeVisible()
+  await page.goto('/nowhere')
+  await expect(page.getByRole('heading', { name: 'There is no such page' })).toBeVisible()
+})

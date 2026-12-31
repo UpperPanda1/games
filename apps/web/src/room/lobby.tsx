@@ -1,0 +1,73 @@
+import { MAX_PLAYERS, MIN_PLAYERS, type RoomView } from '@games/core'
+import { useState } from 'react'
+import controls from '../ui/controls.module.css'
+import { People } from './people.tsx'
+import styles from './room.module.css'
+import { WORD_CHOICES } from './rooms.tsx'
+import type { LiveRoom } from './use-room.ts'
+
+interface Props {
+  code: string
+  view: RoomView
+  send: LiveRoom['send']
+}
+
+export function Lobby({ code, view, send }: Props) {
+  const [copied, setCopied] = useState('')
+  const { config, players, host, you } = view
+  const here = players.filter((player) => player.here).length
+  const hostName = players.find((player) => player.seat === host)?.name ?? 'the host'
+  const link = `${window.location.origin}/r/${code}`
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied('Copied')
+    } catch {
+      setCopied(link)
+    }
+  }
+
+  return (
+    <div className={styles.lobby}>
+      <section aria-labelledby="invite">
+        <h2 id="invite">Invite people</h2>
+        <div className={styles.share}>
+          <span className={styles.code}>{code}</span>
+          <button type="button" className={controls.button} onClick={copy}>
+            Copy link
+          </button>
+          <span role="status">{copied}</span>
+        </div>
+      </section>
+      <section aria-labelledby="players">
+        <h2 id="players">
+          Players, {players.length} of {MAX_PLAYERS}
+        </h2>
+        <People view={view} />
+      </section>
+      <section aria-labelledby="settings">
+        <h2 id="settings">Game</h2>
+        <p>
+          {WORD_CHOICES.find((choice) => choice.value === config.words)?.label}, {config.rounds}{' '}
+          rounds of {config.seconds / 60} min{config.hard && ', hard mode'}
+        </p>
+      </section>
+      {host === you ? (
+        <div className={styles.share}>
+          <button
+            type="button"
+            className={controls.primary}
+            disabled={here < MIN_PLAYERS}
+            onClick={() => send({ type: 'start' })}
+          >
+            Start
+          </button>
+          {here < MIN_PLAYERS && <span className={styles.muted}>Waiting for one more person</span>}
+        </div>
+      ) : (
+        <p className={styles.muted}>Waiting for {hostName} to start</p>
+      )}
+    </div>
+  )
+}

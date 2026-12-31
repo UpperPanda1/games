@@ -1,0 +1,239 @@
+.page {
+  max-width: 1152px;
+  margin-inline: auto;
+  padding: var(--space-16);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-16) var(--space-32);
+}
+
+.lead {
+  margin-top: var(--space-4);
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12) var(--space-24);
+  margin-block: var(--space-24) var(--space-16);
+  padding-top: var(--space-16);
+  border-top: 1px solid var(--line);
+}
+
+.years {
+  display: flex;
+  margin-inline: calc(-1 * var(--space-8));
+}
+
+.year {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-8);
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.year:hover {
+  color: var(--text);
+}
+
+.year[aria-current] {
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: inset 0 -2px var(--right);
+}
+
+.jump {
+  position: relative;
+  display: flex;
+  gap: var(--space-8);
+}
+
+.jump input {
+  width: 13.5rem;
+}
+
+.found {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 1.5rem;
+  margin-bottom: var(--space-8);
+  color: var(--muted);
+}
+
+.found:empty {
+  display: none;
+}
+
+.stepper {
+  display: none;
+}
+
+.months {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+  gap: var(--space-24) var(--space-32);
+}
+
+.month h2 {
+  margin-bottom: var(--space-8);
+}
+
+.week,
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.week {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: var(--size-12);
+  text-align: center;
+}
+
+.day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 2px solid transparent;
+  border-radius: var(--corner-tile);
+  background: var(--raised);
+  font-size: var(--size-14);
+  text-decoration: none;
+}
+
+a.day:hover {
+  border-color: var(--control);
+}
+
+.closed {
+  background: transparent;
+  color: var(--muted);
+}
+
+.won {
+  border-color: var(--right);
+  background: var(--right);
+  color: var(--on-right);
+  font-weight: 700;
+}
+
+a.won:hover {
+  border-color: var(--text);
+}
+
+.lost {
+  border-color: var(--near);
+  background: transparent;
+  color: var(--near);
+  font-weight: 700;
+}
+
+.started::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  border: 5px solid var(--right);
+  border-bottom-color: transparent;
+  border-left-color: transparent;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-16);
+  margin-top: var(--space-24);
+  color: var(--muted);
+  font-size: var(--size-14);
+}
+
+.key li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.key .day {
+  width: 20px;
+}
+
+/* Phones show one month at a time. The others are in the page but hidden, so changing
+   the month needs no new layout. */
+@media (max-width: 639px) {
+  .actions,
+  .jump,
+  .jump input {
+    width: 100%;
+  }
+  .actions > * {
+    flex: 1;
+  }
+  .years {
+    justify-content: space-between;
+    width: calc(100% + 2 * var(--space-8));
+  }
+  .stepper {
+    display: grid;
+    grid-template-columns: 44px 1fr 44px;
+    align-items: center;
+    margin-bottom: var(--space-8);
+  }
+  .stepper select {
+    justify-self: center;
+    min-height: 44px;
+    padding: 0 var(--space-12);
+    border: 0;
+    border-radius: var(--corner-button);
+    background: transparent;
+    font-size: var(--size-20);
+    font-weight: 600;
+    text-align: center;
+  }
+  .stepper a,
+  .stepper span {
+    display: grid;
+    place-items: center;
+    height: 44px;
+  }
+  .stepper svg {
+    width: 24px;
+    height: 24px;
+  }
+  .months {
+    display: block;
+  }
+  .month {
+    display: none;
+  }
+  .month[data-current] {
+    display: block;
+  }
+  .month h2 {
+    display: none;
+  }
+  .day {
+    font-size: var(--size-16);
+  }
+}

@@ -1,0 +1,204 @@
+import {
+  answerAt,
+  checkGuess,
+  dayOf,
+  keyMarks,
+  mark,
+  type Pack,
+  statusOf,
+  type WordList,
+} from '@games/core'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { Problem } from '../app/problem.tsx'
+import { longDate } from '../lib/dates.ts'
+import { nextUnplayed, saveGame, useGames } from '../lib/games.ts'
+import { problemText } from '../lib/problem-text.ts'
+import { usePack, useWords } from '../lib/queries.ts'
+import { changeSettings, useSettings } from '../lib/settings.ts'
+import { Board, spokenGuess } from '../ui/board.tsx'
+import controls from '../ui/controls.module.css'
+import { Keyboard } from '../ui/keyboard.tsx'
+import { useGuessEntry } from '../ui/use-guess-entry.ts'
+import styles from './play.module.css'
+import { shareText } from './share-text.ts'
+
+export function Play() {
+  const text = useParams().no ?? ''
+  const pack = usePack()
+  const words = useWords()
+
+  if (pack.isError || words.isError) {
+    const retry = () => {
+      pack.refetch()
+      words.refetch()
+    }
+    return (
+      <Problem title="The puzzle did not load" retry={retry}>
+        {pack.error?.message ?? 'Check your connection'}.
+      </Problem>
+    )
+  }
+  if (pack.isPending) return <main className={styles.page} aria-busy="true" />
+
+  const no = /^\d{1,5}$/.test(text) ? Number(text) : -1
+  const answer = answerAt(pack.data, no)
+  if (answer === null) {
+    return (
+      <Problem title="There is no puzzle here">
+        The archive goes from #0 to #{pack.data.count - 1}. A new one opens a day after it was live.
+      </Problem>
+    )
+  }
+  // The key gives every puzzle its own typed letters and messages.
+  return <Puzzle key={no} no={no} answer={answer} pack={pack.data} words={words.data} />
+}
+
+interface Props {
+  no: number
+  answer: string
+  pack: Pack
+  words: WordList | undefined
+}
+
+const NO_GUESSES: readonly string[] = []
+
+function Puzzle({ no, answer, pack, words }: Props) {
+  const games = useGames()
+  const settings = useSettings()
+  const [unsaved, setUnsaved] = useState(false)
+
+  const saved = games.get(no)
+  const guesses = saved?.guesses ?? NO_GUESSES
+  const hard = saved?.hard ?? settings.hard
+  const status = statusOf(guesses, answer)
+  const marks = guesses.map((guess) => mark(guess, answer))
+
+  const submit = (word: string) => {
+    if (!words) return 'The word list is still loading'
+    const problem = checkGuess(word, { answer, guesses, hard }, words)
+    if (problem) return problemText(problem)
+    const next = [...guesses, word]
+    const over = statusOf(next, answer) !== 'playing'
+    setUnsaved(!saveGame(no, { guesses: next, hard, finishedAt: over ? Date.now() : null }))
+    return null
+  }
+
+  const entry = useGuessEntry({ count: guesses.length, open: status === 'playing', submit })
+  const settled = entry.shown === guesses.length
+  const finished = status !== 'playing' && settled
+  const last = guesses.at(-1)
+  const lastMarks = marks.at(-1)
+
+  return (
+    <main className={styles.page}>
+      <title>{`#${no}, ${longDate(dayOf(no))}`}</title>
+      <div className={styles.top}>
+        <Link className={styles.back} to={`/?m=${dayOf(no).slice(0, 7)}`}>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+          Archive
+        </Link>
+        <div className={styles.title}>
+          <h1>#{no}</h1>
+          <p>{longDate(dayOf(no))}</p>
+        </div>
+        <div className={styles.side}>
+          <button
+            type="button"
+            className={styles.hard}
+            aria-pressed={hard}
+            disabled={guesses.length > 0}
+            title={guesses.length > 0 ? 'This can only change before the first guess' : undefined}
+            onClick={() => changeSettings({ hard: !hard })}
+          >
+            Hard mode {hard ? 'on' : 'off'}
+          </button>
+        </div>
+      </div>
+      <div className={styles.middle}>
+        <Board
+          guesses={guesses}
+          marks={marks}
+          typed={entry.typed}
+          revealing={entry.revealing}
+          refusals={entry.refusals}
+        />
+        <p className={styles.notice} role="status">
+          {entry.notice || (unsaved && 'This browser is not saving your games')}
+        </p>
+        <p className="sr-only" aria-live="polite">
+          {settled &&
+            last &&
+            lastMarks &&
+            `Guess ${guesses.length}: ${spokenGuess(last, lastMarks)}.`}
+          {finished && ` ${resultText(guesses, answer)}`}
+        </p>
+      </div>
+      {finished ? (
+        <Result
+          no={no}
+          answer={answer}
+          guesses={guesses}
+          hard={hard}
+          next={nextUnplayed(games, pack.count, no)}
+        />
+      ) : (
+        <Keyboard marks={keyMarks(guesses, marks.slice(0, entry.shown))} onKey={entry.press} />
+      )}
+    </main>
+  )
+}
+
+function resultText(guesses: readonly string[], answer: string): string {
+  return statusOf(guesses, answer) === 'won'
+    ? `Solved in ${guesses.length}`
+    : `The word was ${answer.toUpperCase()}`
+}
+
+interface ResultProps {
+  no: number
+  answer: string
+  guesses: readonly string[]
+  hard: boolean
+  next: number | null
+}
+
+function Result({ no, answer, guesses, hard, next }: ResultProps) {
+  const [shared, setShared] = useState('')
+
+  const share = async () => {
+    const link = `${window.location.origin}/play/past/${no}`
+    const text = shareText({ no, guesses, answer, hard, link })
+    try {
+      await navigator.clipboard.writeText(text)
+      setShared('Copied')
+    } catch {
+      setShared('This browser does not allow copying')
+    }
+  }
+
+  return (
+    <section className={styles.result} aria-label="Result">
+      <h2>{resultText(guesses, answer)}</h2>
+      <div className={styles.buttons}>
+        <button type="button" className={controls.button} onClick={share}>
+          Copy result
+        </button>
+        {next !== null && (
+          <Link className={controls.primary} to={`/play/past/${next}`}>
+            Next: #{next}
+          </Link>
+        )}
+      </div>
+      <p role="status">{shared}</p>
+    </section>
+  )
+}
