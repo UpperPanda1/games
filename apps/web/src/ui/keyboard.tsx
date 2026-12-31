@@ -8,7 +8,7 @@ export type Key = { letter: string } | 'enter' | 'delete'
 const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].map((row) => row.split(''))
 
 /** Keeps the focus where it was. Otherwise the next real Enter would press this key again. */
-const keepFocus = (event: PointerEvent) => event.preventDefault()
+export const keepFocus = (event: PointerEvent) => event.preventDefault()
 
 interface Props {
   marks: ReadonlyMap<string, Mark>

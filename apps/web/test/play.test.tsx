@@ -24,6 +24,8 @@ const PACK = Array.from({ length: 300 }, (_, i) => ANSWERS[i % ANSWERS.length] ?
 
 let respond: () => Response
 beforeEach(() => {
+  // Makes the site forget the games of the test before, as another tab would.
+  window.dispatchEvent(new StorageEvent('storage', { key: null }))
   respond = () => new Response(encodePack(PACK))
   vi.stubGlobal(
     'fetch',
@@ -199,6 +201,60 @@ describe('playing a puzzle', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Next: #71' }))
     expect(router.state.location.pathname).toBe('/play/past/71')
     expect(await screen.findAllByRole('img', { name: 'Empty row' })).toHaveLength(6)
+  })
+
+  it('walks through the days, played or not, and keeps the filter of the calendar', async () => {
+    saveGame(101, { guesses: ['mango'], hard: false, finishedAt: 1 })
+    const { router } = await open('/play/past/100')
+    await act(() => router.navigate('/play/past/100', { state: { show: 'open' } }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Next puzzle, #101' }))
+    expect(await screen.findByRole('heading', { name: '#101' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('link', { name: 'Previous puzzle, #100' }))
+    expect(await screen.findByRole('heading', { name: '#100' })).toBeTruthy()
+    const archive = within(screen.getByRole('main')).getByRole('link', { name: 'Archive' })
+    expect(archive.getAttribute('href')).toBe('/?m=2021-09&show=open')
+  })
+
+  it.each([
+    [0, 'Previous', 'Next puzzle, #1'],
+    [299, 'Next', 'Previous puzzle, #298'],
+  ])('has one way to go from #%i', async (no, closed, way) => {
+    await open(`/play/past/${no}`)
+    expect(await screen.findByRole('link', { name: way })).toBeTruthy()
+    expect(screen.getByRole('button', { name: closed })).toHaveProperty('disabled', true)
+  })
+
+  it('jumps to an unfinished puzzle, never to the one on screen', async () => {
+    for (let no = 0; no < 300; no++) {
+      if (no !== 120 && no !== 200) {
+        saveGame(no, { guesses: [PACK[no] ?? ''], hard: false, finishedAt: 1 })
+      }
+    }
+    saveGame(200, { guesses: ['crane'], hard: false, finishedAt: null })
+    // Points at #120 itself, the first unfinished one from there.
+    vi.spyOn(Math, 'random').mockReturnValue(119.5 / 300)
+    const { router } = await open('/play/past/120')
+    fireEvent.click(await screen.findByRole('button', { name: 'Random' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/play/past/200'))
+
+    // Nothing is left to finish, but the button still leads somewhere else.
+    saveGame(120, { guesses: ['zebra'], hard: false, finishedAt: 1 })
+    saveGame(200, { guesses: ['zebra'], hard: false, finishedAt: 1 })
+    vi.spyOn(Math, 'random').mockReturnValue(200.5 / 300)
+    fireEvent.click(await screen.findByRole('button', { name: 'Random' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/play/past/201'))
+  })
+
+  it('does not give the focus to a button beside the game when it is clicked', async () => {
+    await open('/play/past/61')
+    await ready()
+    for (const button of [
+      screen.getByRole('link', { name: /^Previous/ }),
+      screen.getByRole('button', { name: 'Random' }),
+      screen.getByRole('link', { name: /^Next/ }),
+    ]) {
+      expect(fireEvent.pointerDown(button)).toBe(false)
+    }
   })
 
   it('copies a result without letters', async () => {

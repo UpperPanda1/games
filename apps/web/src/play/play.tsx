@@ -9,12 +9,12 @@ import {
   statusOf,
   type WordList,
 } from '@games/core'
-import { useEffect, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { type ReactNode, useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { PackProblem, Problem } from '../app/problem.tsx'
 import { useAccount } from '../lib/account.ts'
 import { longDate } from '../lib/dates.ts'
-import { finishedGames, nextUnplayed } from '../lib/finished-games.ts'
+import { finishedGames, nextUnplayed, randomPuzzle } from '../lib/finished-games.ts'
 import { saveGame, useGames } from '../lib/games.ts'
 import { problemText } from '../lib/problem-text.ts'
 import { usePack, useWords } from '../lib/queries.ts'
@@ -22,7 +22,7 @@ import { changeSettings, useSettings } from '../lib/settings.ts'
 import { Arrow } from '../ui/arrow.tsx'
 import { Board, spokenGuess } from '../ui/board.tsx'
 import controls from '../ui/controls.module.css'
-import { Keyboard } from '../ui/keyboard.tsx'
+import { Keyboard, keepFocus } from '../ui/keyboard.tsx'
 import { useGuessEntry } from '../ui/use-guess-entry.ts'
 import styles from './play.module.css'
 import { shareText } from './share-text.ts'
@@ -68,6 +68,7 @@ const NO_GUESSES: readonly string[] = []
 function Puzzle({ no, answer, pack, words }: Props) {
   const games = useGames()
   const settings = useSettings()
+  const navigate = useNavigate()
   const [unsaved, setUnsaved] = useState(false)
 
   const { state } = useLocation()
@@ -103,6 +104,11 @@ function Puzzle({ no, answer, pack, words }: Props) {
     }
   }, [no, saved, status])
 
+  const random = () => {
+    const to = randomPuzzle(finishedGames(games, pack), pack.count, no)
+    navigate(`/play/past/${to}`, { state })
+  }
+
   const entry = useGuessEntry({ count: guesses.length, open: status === 'playing', submit })
   const settled = entry.shown === guesses.length
   const finished = status !== 'playing' && settled
@@ -136,6 +142,24 @@ function Puzzle({ no, answer, pack, words }: Props) {
           </button>
         </div>
       </div>
+      <nav className={styles.steps} aria-label="Other puzzles">
+        <Step no={no - 1} last={pack.count - 1} state={state}>
+          <Arrow to="left" />
+          Previous
+        </Step>
+        <button
+          type="button"
+          className={controls.button}
+          onPointerDown={keepFocus}
+          onClick={random}
+        >
+          Random
+        </button>
+        <Step no={no + 1} last={pack.count - 1} state={state}>
+          Next
+          <Arrow to="right" />
+        </Step>
+      </nav>
       <div className={styles.middle}>
         <Board
           guesses={guesses}
@@ -171,6 +195,36 @@ function Puzzle({ no, answer, pack, words }: Props) {
         <Keyboard marks={keyMarks(guesses, marks.slice(0, entry.shown))} onKey={entry.press} />
       )}
     </main>
+  )
+}
+
+interface StepProps {
+  /** Where it leads. Outside the archive, the button stays in its place but is off. */
+  no: number
+  last: number
+  /** The filter of the calendar, for the way back. */
+  state: unknown
+  children: ReactNode
+}
+
+function Step({ no, last, state, children }: StepProps) {
+  if (no < 0 || no > last) {
+    return (
+      <button type="button" className={controls.button} disabled>
+        {children}
+      </button>
+    )
+  }
+  return (
+    <Link
+      className={controls.button}
+      to={`/play/past/${no}`}
+      state={state}
+      onPointerDown={keepFocus}
+    >
+      {children}
+      <span className="sr-only"> puzzle, #{no}</span>
+    </Link>
   )
 }
 

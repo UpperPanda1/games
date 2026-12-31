@@ -2,7 +2,7 @@ import { dayOf, type FinishedGame, numberOf } from '@games/core'
 import { type KeyboardEvent, type ReactNode, useMemo, useRef } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { PackProblem } from '../app/problem.tsx'
-import { finishedGames, nextUnplayed } from '../lib/finished-games.ts'
+import { finishedGames, nextUnplayed, randomPuzzle } from '../lib/finished-games.ts'
 import { type Games, useGames } from '../lib/games.ts'
 import { usePack } from '../lib/queries.ts'
 import { SITE_NAME } from '../site.ts'
@@ -205,10 +205,7 @@ function Actions(props: { games: Games; finished: readonly FinishedGame[]; count
   const next = started ?? nextUnplayed(finished, count, finished[0]?.no ?? null)
   if (next === null) return null
 
-  const random = () => {
-    const from = Math.floor(Math.random() * count)
-    navigate(`/play/past/${nextUnplayed(finished, count, from) ?? from}`)
-  }
+  const random = () => navigate(`/play/past/${randomPuzzle(finished, count)}`)
   return (
     <div className={styles.actions}>
       <button type="button" className={controls.button} onClick={random}>

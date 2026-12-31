@@ -31,3 +31,14 @@ export function nextUnplayed(
   }
   return null
 }
+
+/** An unfinished puzzle by chance, or any when all are done. Not `current`, the one on screen. */
+export function randomPuzzle(
+  finished: readonly { no: number }[],
+  count: number,
+  current: number | null = null,
+): number {
+  const from = Math.floor(Math.random() * count)
+  const others = current === null ? finished : [...finished, { no: current }]
+  return nextUnplayed(others, count, from) ?? (from === current ? (from + 1) % count : from)
+}
