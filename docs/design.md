@@ -36,7 +36,7 @@ Four items carry all navigation: Archive, Rooms, Stats, and Friends from phase 4
 
 ![Phone screens for the archive, a solo game and a room, sample data](images/phone-screens.png)
 
-- **Archive:** one month at a time, whole on a 360 by 640 px screen. The years stay in a row above it and the month name opens the phone's own list, so any date is three taps away. The jump box sits below the calendar. An unfinished game shows as "Continue" in place of the blue button's text.
+- **Archive:** one month at a time, whole on a 360 by 640 px screen. The years stay in a row above it and the month name opens the phone's own list, so any date is three taps away. The jump box sits below the calendar. An unfinished game shows as "Continue" in place of the main button's text.
 - **Game:** the arrow returns to the calendar at the same place. Hard mode is a button at the top right that locks with the first guess. Previous, Random and Next sit under the puzzle number. Previous and Next lead to the day before and after, played or not. Random opens an unfinished puzzle.
 - **Room:** friends shrink to a strip above your board. With more than three opponents the strip scrolls sideways.
 
@@ -72,7 +72,9 @@ Every screen also needs its empty, loading, offline and error state. For example
 
 ## Color
 
-Dark is the default. Settings offers dark, light and match device. Text reaches at least 4.5 to 1 on `bg`, `surface` and `raised` in both themes. Do not put blue or orange text on `absent`.
+Dark is the default. Settings offers dark, light and match device. Text reaches at least 4.5 to 1 on `bg`, `surface` and `raised` in both themes. Do not put text in `right` or `near` on `absent`.
+
+The settings offer two color schemes. `right`, `near` and `absent` belong to the scheme, everything else is shared.
 
 | Token | Dark | Light | Use |
 | --- | --- | --- | --- |
@@ -83,24 +85,35 @@ Dark is the default. Settings offers dark, light and match device. Text reaches 
 | `control` | #69727D | #7D838A | Borders of inputs and buttons (3 to 1 or better) |
 | `text` | #ECEEF0 | #15181B | Main text (16.3 to 1 on dark) |
 | `muted` | #A3ABB5 | #565D66 | Secondary text (8.2 to 1 on dark) |
-| `right` | #5AA9F0 | #1767B0 | Right place, main button, solved |
-| `on-right` | #0F1113 | #FFFFFF | Letters and words on `right` |
-| `near` | #F0A24A | #8F4C00 | Wrong place, missed |
-| `absent` | #2A2F35 | #D9DBDD | Letter not in the word |
-| `on-absent` | #AEB6BF | #454B53 | Letters on `absent` |
+| `right` | #538D4E | #538D4E | Right place, main button, solved |
+| `on-right` | #0F1113 | #0F1113 | Letters and words on `right` (4.8 to 1). White would reach only 4.0, and 2.6 on the yellow |
+| `near-fill` | #B59F3B | #B59F3B | A tile in the wrong place, with dark letters |
+| `near` | #B59F3B | #75661C | Missed days and outlines. As text on a light page, the yellow of the tiles would be too faint |
+| `absent` | #3A3A3C | #3A3A3C | Letter not in the word |
+| `on-absent` | #C8CDD3 | #C8CDD3 | Letters on `absent` |
 | `danger` | #F07A72 | #B3261E | Delete, errors |
 
-**Right and wrong place differ by color.** The owner chose solid tiles as the default on December 31, 2026. Blue and orange stay apart for color-blind players, but in grayscale they look almost the same (1.2 to 1). For anyone who needs a shape, the settings offer the outline, and screen readers say every state:
+The other scheme, for `data-palette="blue"`:
+
+| Token | Dark | Light |
+| --- | --- | --- |
+| `right` | #5AA9F0 | #1767B0 |
+| `on-right`, letters on a `near` tile | #0F1113 | #FFFFFF |
+| `near` | #F0A24A | #8F4C00 |
+| `absent` | #2A2F35 | #D9DBDD |
+| `on-absent` | #AEB6BF | #454B53 |
+
+**Right and wrong place differ by color.** The owner chose solid tiles, and green and yellow, as the default on December 31, 2026. Players who cannot tell green from yellow have blue and orange, and for anyone who needs a shape there is the outline. Both are in the settings, and screen readers say every state:
 
 | State | Look | Spoken as |
 | --- | --- | --- |
-| Right place | Solid blue, `on-right` letter | "A, right place" |
-| Wrong place | Solid orange, dark letter (white in the light theme). An orange outline if the player chooses it | "C, wrong place" |
+| Right place | Solid green, dark letter | "A, right place" |
+| Wrong place | Solid yellow, dark letter. A yellow outline if the player chooses it | "C, wrong place" |
 | Not in the word | Dim gray fill, gray letter | "S, not in word" |
 | Typed, not sent | Gray outline, main text color | "R" |
 | Empty | Faint outline | "empty" |
 
-The calendar uses shapes: solid blue for solved, orange outline for missed, a blue corner for in progress, gray outline for played in a room, and plain for unplayed.
+The calendar uses shapes: solid green for solved, yellow outline for missed, a green corner for in progress, gray outline for played in a room, and plain for unplayed.
 
 ## Type, spacing and motion
 
@@ -110,7 +123,7 @@ The calendar uses shapes: solid blue for solved, orange outline for missed, a bl
 - **Tiles:** up to 72 px, or what the window leaves beside the keys, down to 36 px. Below that, in landscape or with enlarged text, the page scrolls instead of shrinking further.
 - **Keys:** 8% of the window's height, 8.6% on phones, between 54 and 72 px. 44 px in windows below 560 px. At a 360 px width they are 30 px wide, with 4 px gaps. The large keyboard adds 8 px to the height.
 - **Board and keyboard** stay 8 px apart, 12 px on large windows. Spare height goes above and below them. Messages lie over this gap.
-- **Touch size:** buttons 44 px high. Above the board they are 40 px in windows up to 720 px high, where every pixel goes to the board and the keys.
+- **Touch size:** buttons 44 px high. The three above the board are quieter: 36 px, or 32 px in windows up to 720 px high, with 5 px more above and below that also take a tap. Together they are as wide as the board.
 - **Widths:** the archive stops at 1,120 px and the game at 600 px. Layout changes at 640 and 1,024 px.
 - **Motion:** a tile takes 400 ms to show its result, each one 200 ms after the last, 1.2 seconds in all. Typing goes on meanwhile. Sheets take 160 ms. A rejected word shakes once, by 4 px. Nothing else moves. With reduced motion on, results appear at once.
 

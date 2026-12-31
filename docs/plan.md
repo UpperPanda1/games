@@ -7,7 +7,7 @@ The product is one dark, keyboard-first web app where anyone can play every past
 | Decision | Choice | Main reason |
 | --- | --- | --- |
 | Launch shape | Public, with every past puzzle, no account needed to play | The archive is the product. Each puzzle set is a pack that the server can switch on or off |
-| Name and look | Original name, blue and orange tiles | The site has its own identity, and the colors are easier for color-blind players |
+| Name and look | Original name. Green and yellow tiles by default, blue and orange in the settings | The owner chose the default on December 31, 2026. Blue and orange are easier for color-blind players |
 | Home screen | The calendar archive itself | Any day since June 19, 2021 is at most three taps away |
 | Front end | React, TypeScript, Vite, installable and offline-capable | Play needs instant feedback, not server-rendered pages |
 | API and rooms | Cloudflare Workers with Hono, Durable Objects for rooms | Every player in a room reaches the same object, which owns the clock and the answers |

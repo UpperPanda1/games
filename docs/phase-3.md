@@ -12,6 +12,11 @@ What the owner asked for:
 4. A way back in the settings, to the screen you came from.
 5. Solid tiles for letters in the wrong place, by default.
 
+And after seeing it:
+
+6. A choice of color schemes in the settings, with green `#538d4e`, yellow `#b59f3b` and gray `#3a3a3c` as the default.
+7. Smaller buttons for previous, random and next, no wider than the board, with a little space above. Board and keyboard stay as they are.
+
 ### Choices
 
 | Need | Choice | Reason |
@@ -23,7 +28,10 @@ What the owner asked for:
 | Random | An unfinished puzzle, never the one on screen. The archive uses the same function | The button must always do something |
 | Reveal | 400 ms a tile, 200 ms apart: 1.2 seconds in place of 0.6. Typing goes on meanwhile | Slow enough to follow each letter |
 | Back in the settings | One step back in the browser's history. The archive, if the page was opened directly | It keeps the scroll position, the filter and the room |
-| Buttons above the board | 40 px high in windows up to 720 px, 44 px elsewhere | The new row has to come from somewhere. This way board and keys still grow on small phones |
+| Buttons above the board | 32 px high in windows up to 720 px, 36 px elsewhere, as wide as the board together. The space above comes out of their row, and 5 px above and below also take a tap | Board and keys keep their size, and a finger still has 42 px |
+| Color schemes | "Green and yellow" and "Blue and orange". The scheme colors everything that means solved or missed: tiles, keys, calendar, main button, statistics, the squares of a copied result and the text on the About page | One meaning, one color, on every screen |
+| Letters on green and yellow | Dark, not white | White reaches 4.0 to 1 on this green and 2.6 on this yellow, too faint for the site's own rule of 4.5 |
+| Colors in the light theme | The same three. Only text and lines in yellow are darker | The owner gave one set |
 | Large keyboard | Adds 8 px to a key, before 12 | The normal keys have grown by up to 20 px. With 12 more, the board would shrink on a laptop |
 | Solid by default | The choice is saved under a new name, `near` | Browsers save every setting at once, so `tiles: outline` is stored for people who never chose it. They would not have seen the new default |
 
@@ -36,6 +44,8 @@ Live rooms use the same board and keyboard, so they get the same sizes and timin
 - [x] Back in the settings: unit tests with a real browser history, and a browser test from a puzzle
 - [x] Previous, random, next: unit tests at both ends, with a finished archive and with the calendar's filter
 - [x] Sizes: a browser test at nine window sizes. The whole game in view, no scrolling, bigger than before, board and keyboard close together
+- [x] Color schemes: unit tests for the default, the choice, the About page and a copied result. A browser test reads the three colors from the tiles, and checks both schemes in dark and light for contrast
+- [x] Smaller buttons: the browser test for sizes also compares their edges with the board, and the space above
 - [x] Look at the screens at 360 and 1280 px, dark and light
 - [x] Review by a second reader, fixes, then the documents
 

@@ -33,7 +33,7 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 | Accounts | Emailed code or Google, name, download, deletion, sign-out on all devices | `apps/web/src/account`, `apps/api/src/accounts.ts`, `auth.ts` |
 | Sync | Games of an account on every device, also after playing offline | `packages/core/src/sync.ts`, `apps/api/src/sync.ts`, `apps/web/src/lib/sync.ts`, `games.ts` |
 | About, Privacy | Unofficial statement, how it works, data, credits, report form | `apps/web/src/about`, `apps/web/src/privacy` |
-| Settings | Dark, light, high contrast, outlined tiles, large keyboard, hard mode, and a way back to the screen before | `apps/web/src/settings` |
+| Settings | Dark, light, two color schemes, high contrast, outlined tiles, large keyboard, hard mode, and a way back to the screen before | `apps/web/src/settings` |
 
 ## How the pieces fit
 
@@ -70,8 +70,8 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 | Check | Result on December 31, 2026 |
 | --- | --- |
 | `pnpm check` | Clean |
-| `pnpm test` | 425 tests pass |
-| `pnpm e2e` | 37 pass in Chromium on GitHub. Four run on desktop only, so phone skips them |
+| `pnpm test` | 427 tests pass |
+| `pnpm e2e` | 39 pass in Chromium on GitHub. Four run on desktop only, so phone skips them |
 | `wrangler deploy --dry-run` | Passed at the end of phase 2 |
 
 A fresh reader reviewed each phase and found 14, 13 and 17 flaws, and 8 more when checking the fixes of phase 2. All are fixed, each with a test where one was possible. The new puzzle screen had nine more, see [docs/phase-3.md](docs/phase-3.md). The others are in [docs/phase-0.md](docs/phase-0.md), [docs/phase-1.md](docs/phase-1.md) and [docs/phase-2.md](docs/phase-2.md).

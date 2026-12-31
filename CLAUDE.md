@@ -36,7 +36,7 @@ Read only the section you need. If code and docs disagree, find out which is rig
 
 1. **Never commit secrets.** Everything else may be committed, the past answers in `data/puzzles.csv` included. Use `wrangler secret put` for deployed values and `.dev.vars` locally. Both `.dev.vars*` and `.env*` stay out of git.
 2. **Never collect data from nytimes.com by script,** and never add code that calls its private endpoints. New days are typed in by a person on the admin page.
-3. **Never put "Wordle" or a near spelling in the site name, domain, package names or logo.** Use it only to describe the archive. Never copy the Times' code, artwork, colors, wording or accepted-word list.
+3. **Never put "Wordle" or a near spelling in the site name, domain, package names or logo.** Use it only to describe the archive. Never copy the Times' code, artwork, wording or accepted-word list. The tile colors are an exception that the owner chose on December 31, 2026, see "Decisions already made".
 4. **Never send a room's answer, puzzle number or date to a browser before the reveal.** This includes logs, errors and analytics.
 5. **Never trust a score, a status or a time from the browser.** The server works them out from the guesses and its own clock.
 6. **Never decide what a player may see anywhere but in `viewFor`** (`packages/core/src/room-view.ts`). Everything a room sends goes through it.
@@ -74,6 +74,7 @@ For smaller choices, pick the option that fits this file, say which one, and car
 | Solo guesses | Checked in the browser for speed and offline play, then checked again by the server on save |
 | Puzzle source | The database, after the first load. Handed out by `GET /api/packs/:pack`, which checks the on/off switch |
 | Order of work | Archive, accounts, rooms, friends, analytics, launch |
+| Tile colors | Green `#538d4e`, yellow `#b59f3b` and gray `#3a3a3c` by default, blue and orange as a choice. The owner gave these values. They are close to Wordle's own, so to go back, put `blue` first under `palette` in `settings.ts` |
 | Left out | Chat, ads, badges, coins, native apps, an answer list page |
 
 ## Layout
@@ -186,7 +187,7 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 
 - CSS modules with the tokens in `docs/design.md`. No raw hex values, font sizes or spacing in components.
 - No gradients, glow, blurred glass, confetti, emoji or decorative icons. Separate things with space and one thin line.
-- Color is never the only signal, with one exception that the owner chose: right and near are both solid by default. The outline in the settings is the way to tell them apart without color, so keep it working.
+- Color is never the only signal, with one exception that the owner chose: right and near are both solid by default, in green and yellow. The outline in the settings is the way to tell them apart without color, so keep it working.
 - The game fills the window exactly. `--key` in `theme.css` sets the keys, and `--around` in `play.module.css` and `room.module.css` lists every pixel that is not board. Change a height there and `--around` has to follow, or the page scrolls. `checkFit` in `e2e/helpers.ts` catches it.
 
 **API and database**
