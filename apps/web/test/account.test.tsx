@@ -119,27 +119,26 @@ describe('signing in', () => {
     expect(await screen.findByText(/^The check for robots did not load/)).toBeTruthy()
 
     let pass = (_: string) => {}
-    vi.stubGlobal('turnstile', {
+    window.turnstile = {
       render: (_: unknown, options: { callback(token: string): void }) => {
         pass = options.callback
         return 'id'
       },
       remove: () => {},
+    }
+    // The test browser loads no scripts, so this one says that it did.
+    vi.spyOn(document.head, 'append').mockImplementation((script) => {
+      queueMicrotask(() => (script as HTMLScriptElement).onload?.(new Event('load')))
     })
-    // This browser loads no scripts. The setting decides whether it calls that a failure.
-    const { settings } = (window as unknown as { happyDOM: { settings: Record<string, boolean> } })
-      .happyDOM
-    settings.handleDisabledFileLoadingAsSuccess = true
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
-    settings.handleDisabledFileLoadingAsSuccess = false
     act(() => pass('a-token'))
     await askForCode()
     expect(called('/api/sign-in/code')[0]?.body).toEqual({
       email: 'ana@example.test',
       human: 'a-token',
     })
-    vi.unstubAllGlobals()
+    delete window.turnstile
   })
 
   it('shows only the ways that are set up', async () => {

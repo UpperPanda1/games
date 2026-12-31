@@ -27,18 +27,20 @@ declare global {
 let loading: Promise<Turnstile> | null = null
 
 function load(): Promise<Turnstile> {
-  loading ??= new Promise((resolve, reject) => {
+  if (loading) return loading
+  const started = new Promise<Turnstile>((resolve, reject) => {
     const script = document.createElement('script')
     script.src = SCRIPT
-    const fail = () => {
-      loading = null
-      reject()
-    }
-    script.onload = () => (window.turnstile ? resolve(window.turnstile) : fail())
-    script.onerror = fail
+    script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject())
+    script.onerror = reject
     document.head.append(script)
   })
-  return loading
+  // The next try starts over.
+  started.catch(() => {
+    loading = null
+  })
+  loading = started
+  return started
 }
 
 interface Props {
