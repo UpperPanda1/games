@@ -61,21 +61,41 @@
   cursor: default;
 }
 
-/* As wide as the largest board. */
+/* As wide as the board. Quieter than the game, with the space above taken from the row. */
 .steps {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-8);
-  width: 100%;
-  max-width: 380px;
-  margin: 0 auto var(--gap);
+  gap: 5px;
+  width: calc(5 * var(--tile) + 20px);
+  margin: var(--space-8) auto var(--gap);
 }
 
 .steps :is(a, button) {
-  flex: 1 1 90px;
-  gap: var(--space-4);
-  min-height: var(--row);
+  position: relative;
+  flex: 1 1 0;
+  gap: 2px;
+  min-height: calc(var(--row) - var(--space-8));
   padding: 0;
+  font-size: var(--size-14);
+}
+
+/* A finger may land a little above or below. */
+.steps :is(a, button)::after {
+  position: absolute;
+  inset: -5px 0;
+  content: "";
+}
+
+.steps svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* The board has its smallest size here. */
+@media (max-height: 480px) {
+  .steps svg {
+    display: none;
+  }
 }
 
 .result {

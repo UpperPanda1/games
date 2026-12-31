@@ -3,12 +3,15 @@ import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { useMe } from '../lib/me.ts'
 import { request } from '../lib/queries.ts'
+import { useSettings } from '../lib/settings.ts'
 import { SITE_NAME } from '../site.ts'
 import controls from '../ui/controls.module.css'
 import { HumanCheck } from '../ui/human-check.tsx'
+import { PALETTES } from '../ui/palettes.ts'
 import styles from './about.module.css'
 
 export function About() {
+  const { right, near } = PALETTES[useSettings().palette]
   return (
     <main className={styles.page}>
       <title>About</title>
@@ -26,9 +29,9 @@ export function About() {
       <section>
         <h2>How it works</h2>
         <p>
-          Find the word in six guesses. After each guess, a blue tile means the letter is in the
-          right place, an orange one means it belongs somewhere else, and a gray one means it is not
-          in the word.
+          Find the word in six guesses. After each guess, {right.name} tile means the letter is in
+          the right place, {near.name} one means it belongs somewhere else, and a gray one means it
+          is not in the word.
         </p>
         <p>
           Hard mode makes you use every hint you have been shown. Averages count a missed word as

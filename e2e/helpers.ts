@@ -27,7 +27,7 @@ export async function guess(page: Page, word: string, refused = false) {
 export async function checkFit(page: Page): Promise<{ tile: number; key: number }> {
   const box = async (locator: Locator) => {
     await expect(locator).toBeInViewport({ ratio: 1 })
-    return (await locator.boundingBox()) ?? { y: 0, width: 0, height: 0 }
+    return (await locator.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
   }
   const board = await box(page.getByRole('group', { name: 'Board', exact: true }))
   const keyboard = await box(page.getByRole('group', { name: 'Keyboard' }))
@@ -38,6 +38,24 @@ export async function checkFit(page: Page): Promise<{ tile: number; key: number 
     () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
   )
   expect(extra, 'scrolling down').toBe(0)
+  // Only a game of one's own has these buttons, not a room.
+  const steps = page.getByRole('navigation', { name: 'Other puzzles' })
+  if (await steps.isVisible()) {
+    const edges = await steps.locator(':scope > *').evaluateAll((buttons) => {
+      const boxes = buttons.map((button) => button.getBoundingClientRect())
+      return {
+        left: Math.min(...boxes.map((b) => b.left)),
+        right: Math.max(...boxes.map((b) => b.right)),
+        top: Math.min(...boxes.map((b) => b.top)),
+        bottom: Math.max(...boxes.map((b) => b.bottom)),
+      }
+    })
+    expect(edges.left, 'left side of the board').toBeCloseTo(board.x, 0)
+    expect(edges.right, 'right side of the board').toBeCloseTo(board.x + board.width, 0)
+    expect(edges.bottom - edges.top, 'one row of buttons').toBeLessThanOrEqual(36)
+    const date = await box(page.getByText(/^\d+ \w+ \d{4}$/))
+    expect(edges.top - (date.y + date.height), 'space above').toBeGreaterThanOrEqual(8)
+  }
   const key = await box(page.getByRole('button', { name: /^q(,|$)/ }))
   return { tile: (board.height - 25) / 6, key: key.height }
 }

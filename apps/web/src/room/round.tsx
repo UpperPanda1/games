@@ -132,7 +132,7 @@ function OwnBoard({ view, board, round, lost, send, notice }: OwnProps) {
   const solved = lastMarks?.every((mark) => mark === 'right') ?? false
 
   return (
-    <div className={styles.play}>
+    <div className={`${styles.play} ${controls.fit}`}>
       <div className={controls.game}>
         <Board
           guesses={guesses}

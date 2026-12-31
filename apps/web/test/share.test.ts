@@ -9,10 +9,11 @@ describe('shareText', () => {
       answer: 'crane',
       hard: true,
       link: 'https://games.test/play/past/1062',
+      palette: 'green',
     })
     expect(text.split('\n').slice(1)).toEqual([
-      '⬛⬛🟦⬛🟦',
-      '🟦🟦🟦🟦🟦',
+      '⬛⬛🟩⬛🟩',
+      '🟩🟩🟩🟩🟩',
       'https://games.test/play/past/1062',
     ])
     expect(text.split('\n')[0]).toMatch(/#1062 2\/6, hard mode$/)
@@ -20,8 +21,14 @@ describe('shareText', () => {
 
   it('marks a loss with an X', () => {
     const guesses = Array<string>(6).fill('slate')
-    expect(shareText({ no: 1, guesses, answer: 'crane', hard: false, link: '' })).toMatch(
-      /#1 X\/6\n/,
-    )
+    expect(
+      shareText({ no: 1, guesses, answer: 'crane', hard: false, link: '', palette: 'green' }),
+    ).toMatch(/#1 X\/6\n/)
+  })
+
+  it('uses the colors that the player sees', () => {
+    const game = { no: 1, guesses: ['caret'], answer: 'crane', hard: false, link: '' }
+    expect(shareText({ ...game, palette: 'green' })).toContain('\n🟩🟨🟨🟨⬛\n')
+    expect(shareText({ ...game, palette: 'blue' })).toContain('\n🟦🟧🟧🟧⬛\n')
   })
 })

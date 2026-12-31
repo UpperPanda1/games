@@ -162,6 +162,22 @@ describe('settings', () => {
     expect(JSON.parse(localStorage.getItem('settings') ?? '')).toMatchObject({ near: 'outline' })
   })
 
+  it('is green and yellow until another color scheme is chosen, in words too', async () => {
+    const router = open('/settings')
+    expect(await screen.findByRole('radio', { name: 'Green and yellow' })).toHaveProperty(
+      'checked',
+      true,
+    )
+    await router.navigate('/about')
+    expect(await screen.findByText(/a green tile means .* a yellow one/)).toBeTruthy()
+
+    await router.navigate('/settings')
+    fireEvent.click(await screen.findByRole('radio', { name: 'Blue and orange' }))
+    expect(document.documentElement.dataset.palette).toBe('blue')
+    await router.navigate('/about')
+    expect(await screen.findByText(/a blue tile means .* an orange one/)).toBeTruthy()
+  })
+
   it('shows solid tiles, also where the old outline was saved without being chosen', async () => {
     // What a browser holds after changing only the colors, before solid became the default.
     localStorage.setItem('settings', '{"theme":"light","tiles":"outline","hard":"on"}')

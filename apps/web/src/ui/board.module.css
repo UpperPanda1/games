@@ -1,6 +1,4 @@
 .board {
-  /* The largest tile that fits the width, the height left over, and the design's limit. */
-  --tile: max(36px, min(72px, (100vw - 36px) / 5, (100dvh - var(--around)) / 6 - 5px));
   display: grid;
   gap: 5px;
   justify-content: center;
@@ -35,7 +33,7 @@
 }
 
 .near {
-  border-color: var(--near);
+  border-color: var(--near-edge);
   background: var(--near-fill);
   color: var(--on-near);
 }

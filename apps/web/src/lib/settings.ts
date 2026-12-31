@@ -3,6 +3,8 @@ import { useSyncExternalStore } from 'react'
 /** Every choice with its values. The first value is the default. */
 export const OPTIONS = {
   theme: ['dark', 'light', 'auto'],
+  /** The colors of right and wrong place, and of everything that is solved. */
+  palette: ['green', 'blue'],
   /** A letter in the wrong place. Was `tiles`, saved as an outline for people who never chose it. */
   near: ['solid', 'outline'],
   contrast: ['normal', 'high'],
@@ -29,6 +31,7 @@ function load(): Settings {
   }
   return {
     theme: pick('theme'),
+    palette: pick('palette'),
     near: pick('near'),
     contrast: pick('contrast'),
     keyboard: pick('keyboard'),
@@ -41,8 +44,8 @@ const listeners = new Set<() => void>()
 
 /** Puts the choices about looks on the page, where theme.css reads them. */
 export function applySettings() {
-  const { theme, near, contrast, keyboard } = settings
-  Object.assign(document.documentElement.dataset, { theme, near, contrast, keyboard })
+  const { theme, palette, near, contrast, keyboard } = settings
+  Object.assign(document.documentElement.dataset, { theme, palette, near, contrast, keyboard })
 }
 
 export function changeSettings(change: Partial<Settings>) {

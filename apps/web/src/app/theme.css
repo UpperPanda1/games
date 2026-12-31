@@ -8,11 +8,12 @@
   --control: light-dark(#7d838a, #69727d);
   --text: light-dark(#15181b, #eceef0);
   --muted: light-dark(#565d66, #a3abb5);
-  --right: light-dark(#1767b0, #5aa9f0);
-  --on-right: light-dark(#ffffff, #0f1113);
-  --near: light-dark(#8f4c00, #f0a24a);
-  --absent: light-dark(#d9dbdd, #2a2f35);
-  --on-absent: light-dark(#454b53, #aeb6bf);
+  --right: #538d4e;
+  --on-right: #0f1113;
+  /* On the page itself, as text or a line, the yellow of the tiles would be too faint in light. */
+  --near: light-dark(#75661c, #b59f3b);
+  --absent: #3a3a3c;
+  --on-absent: #c8cdd3;
   --danger: light-dark(#b3261e, #f07a72);
 
   --font: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
@@ -38,8 +39,9 @@
 
 :root {
   /* A letter in the wrong place: a solid tile, or an outline if the player prefers. */
-  --near-fill: var(--near);
-  --on-near: light-dark(#ffffff, #0f1113);
+  --near-fill: #b59f3b;
+  --near-edge: #b59f3b;
+  --on-near: #0f1113;
   /* What the large keyboard adds to every key. */
   --key-extra: 0px;
   /* The height of a key. The board takes what the keys leave, see --around where it is used. */
@@ -59,8 +61,21 @@
   }
 }
 
+:root[data-palette="blue"] {
+  --right: light-dark(#1767b0, #5aa9f0);
+  --on-right: light-dark(#ffffff, #0f1113);
+  --near: light-dark(#8f4c00, #f0a24a);
+  --near-fill: var(--near);
+  --near-edge: var(--near);
+  --on-near: light-dark(#ffffff, #0f1113);
+  --absent: light-dark(#d9dbdd, #2a2f35);
+  --on-absent: light-dark(#454b53, #aeb6bf);
+}
+
+/* After the color schemes, because it changes how each of them fills a tile. */
 :root[data-near="outline"] {
   --near-fill: transparent;
+  --near-edge: var(--near);
   --on-near: var(--near);
 }
 

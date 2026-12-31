@@ -214,6 +214,39 @@ test('every display setting at once still fits and reads well', async ({ page },
   }
 })
 
+test('both color schemes read well, dark and light', async ({ page }, info) => {
+  await page.goto('/')
+  const answers = await answersFrom(page)
+  await page.evaluate((words) => {
+    const lost = Array(6).fill('fuzzy').join()
+    localStorage.setItem('game:past:1060', JSON.stringify({ g: words[1060], h: 0, at: 1 }))
+    localStorage.setItem('game:past:1061', JSON.stringify({ g: lost, h: 0, at: 2 }))
+    // Every kind of tile at once: STALL has an L, an A in this place, an S and a T, but no E.
+    localStorage.setItem('game:past:1062', JSON.stringify({ g: 'least', h: 0, at: null }))
+  }, answers)
+  for (const scheme of ['Green and yellow', 'Blue and orange']) {
+    for (const theme of ['Dark', 'Light']) {
+      const name = `${scheme.split(' ')[0]}-${theme}`.toLowerCase()
+      await page.goto('/settings')
+      await page.getByText(scheme, { exact: true }).click()
+      await page.getByText(theme, { exact: true }).click()
+      await page.goto('/?m=2024-05')
+      await checkScreen(page, info, `archive-${name}`)
+      await page.goto('/play/past/1062')
+      const row = page.getByRole('img', { name: /^Guess 1/ })
+      if (name.startsWith('green')) {
+        const colors = await row
+          .locator('span')
+          .evaluateAll((tiles) => tiles.map((tile) => getComputedStyle(tile).backgroundColor))
+        const [near, absent, right] = ['rgb(181, 159, 59)', 'rgb(58, 58, 60)', 'rgb(83, 141, 78)']
+        expect(colors).toEqual([near, absent, right, near, near])
+      }
+      await checkFit(page)
+      await checkScreen(page, info, `game-${name}`)
+    }
+  }
+})
+
 test('report a problem from a finished game', async ({ page }, info) => {
   await page.goto('/')
   const answers = await answersFrom(page)

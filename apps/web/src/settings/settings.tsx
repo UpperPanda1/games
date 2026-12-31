@@ -39,6 +39,21 @@ export function SettingsPage() {
         ]}
         onChange={(theme) => changeSettings({ theme })}
       />
+      <div>
+        <Choices
+          legend="Color scheme"
+          name="palette"
+          value={settings.palette}
+          options={[
+            { value: 'green', label: 'Green and yellow' },
+            { value: 'blue', label: 'Blue and orange' },
+          ]}
+          onChange={(palette) => changeSettings({ palette })}
+        />
+        <p className={styles.note}>
+          Blue and orange are easier to tell apart if you are color-blind.
+        </p>
+      </div>
       <Choices
         legend="Contrast"
         name="contrast"

@@ -116,7 +116,7 @@ function Puzzle({ no, answer, pack, words }: Props) {
   const lastMarks = marks[entry.shown - 1]
 
   return (
-    <main className={styles.page}>
+    <main className={`${styles.page} ${controls.fit}`}>
       <title>{`#${no}, ${longDate(dayOf(no))}`}</title>
       <div className={styles.top}>
         <Link className={controls.back} to={`/?m=${dayOf(no).slice(0, 7)}${filter}`}>
@@ -246,10 +246,11 @@ function Result({ state, finishedCount, no, answer, guesses, hard, next }: Resul
   const [shared, setShared] = useState('')
   const older = OLDER_ANSWERS.get(no)
   const account = useAccount()
+  const { palette } = useSettings()
 
   const share = async () => {
     const link = `${window.location.origin}/play/past/${no}`
-    const text = shareText({ no, guesses, answer, hard, link })
+    const text = shareText({ no, guesses, answer, hard, link, palette })
     try {
       await navigator.clipboard.writeText(text)
       setShared('Copied')

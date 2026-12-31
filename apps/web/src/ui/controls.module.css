@@ -33,7 +33,13 @@
 }
 
 .primary:hover {
-  background: color-mix(in srgb, var(--right) 88%, var(--text));
+  background: color-mix(in srgb, var(--right) 88%, white);
+}
+
+/* A screen with a game that fills the window. The largest tile that fits the width, the height
+   left over by --around, and the design's limit. */
+.fit {
+  --tile: max(36px, min(72px, (100vw - 36px) / 5, (100dvh - var(--around)) / 6 - 5px));
 }
 
 /* Holds the board and the message of a game, close above the keyboard. Spare height goes above

@@ -174,7 +174,7 @@
 }
 
 .colors .near {
-  border-color: var(--near);
+  border-color: var(--near-edge);
   background: var(--near-fill);
 }
 
