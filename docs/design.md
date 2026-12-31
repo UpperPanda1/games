@@ -139,6 +139,7 @@ The calendar uses shapes: solid green for solved, yellow outline for missed, a g
 ## Accessibility
 
 - Everything works by keyboard with a visible 2 px focus ring.
+- In a game, Backspace takes away one letter, and Ctrl+Backspace (or Cmd) the whole row that is being typed.
 - The board is announced row by row after each guess, for example "Guess 2: B not in word, R right place, A right place, C wrong place, E right place".
 - Every row of the board and every day of the calendar has a spoken label. Finished, missed and unplayed days are spoken, not just colored.
 - Text can grow to 200% without losing controls.

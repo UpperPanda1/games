@@ -57,7 +57,7 @@ export function useGuessEntry({ count, open, lost = false, submit }: Options) {
     setRefusals((n) => n + 1)
   }
 
-  const press = (key: Key) => {
+  const press = (key: Key | 'clear') => {
     if (!open) return
     if (key === 'enter') {
       if (sent !== null) return
@@ -69,16 +69,18 @@ export function useGuessEntry({ count, open, lost = false, submit }: Options) {
     }
     if (sent !== null && count + 1 >= MAX_GUESSES) return
     setNotice('')
-    setTyped((now) =>
-      key === 'delete' ? now.slice(0, -1) : (now + key.letter).slice(0, WORD_LENGTH),
-    )
+    setTyped((now) => {
+      if (key === 'clear') return ''
+      return key === 'delete' ? now.slice(0, -1) : (now + key.letter).slice(0, WORD_LENGTH)
+    })
   }
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
+    const held = event.ctrlKey || event.metaKey
+    if (event.altKey || event.isComposing || (held && event.key !== 'Backspace')) return
     const target = event.target instanceof Element ? event.target : null
     if (target?.closest('input, select, textarea')) return
-    if (event.key === 'Backspace') press('delete')
+    if (event.key === 'Backspace') press(held ? 'clear' : 'delete')
     else if (/^[a-z]$/i.test(event.key)) press({ letter: event.key.toLowerCase() })
     // Enter on a focused button or link belongs to that button or link.
     else if (event.key === 'Enter' && !event.repeat && !target?.closest('button, a')) press('enter')

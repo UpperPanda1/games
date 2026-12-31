@@ -126,6 +126,22 @@ describe('playing a puzzle', () => {
     expect(screen.getByRole('img', { name: 'Typed: C R A Q' })).toBeTruthy()
   })
 
+  it.each(['ctrlKey', 'metaKey'])(
+    'clears only the row being typed with %s and Backspace',
+    async (held) => {
+      await open('/play/past/30')
+      await ready()
+      guess('slate')
+      for (const key of 'cran') fireEvent.keyDown(window, { key })
+      expect(screen.getByRole('img', { name: 'Typed: C R A N' })).toBeTruthy()
+      fireEvent.keyDown(window, { key: 'Backspace', [held]: true })
+      expect(screen.queryByRole('img', { name: /^Typed: / })).toBeNull()
+      expect(screen.getByRole('img', { name: /^Guess 1: S/ })).toBeTruthy()
+      guess('crane')
+      expect(screen.getByRole('img', { name: /^Guess 2: C/ })).toBeTruthy()
+    },
+  )
+
   it('shows the word after six wrong guesses', async () => {
     await open('/play/past/40')
     await ready()
