@@ -10,10 +10,10 @@ It is independent and unofficial. The New York Times owns the Wordle trademark.
 
 ## Current state
 
-- **Phase:** 0, 1 and 2 are built and tested. Phase 3 in part: a fuller puzzle screen, accounts with a username and a password, host controls, and friends with leaderboards (once phase 4) are done. What is left for rooms is in the checklist below.
-- **Works now:** the site opens on the latest puzzle. The calendar with filters, the solo game, statistics, offline play, settings, live rooms from lobby to rematch, accounts with sync, export and deletion, friends with requests, live rooms, comparison and six leaderboards, the About and privacy pages, and the owner's page at `/admin`. All of it runs locally with `pnpm dev`. The owner put the site online on December 31, 2026, at https://rafgames.rafeedaboy.workers.dev.
-- **Not there yet:** all of phase 3 waits for the owner's release. That needs `pnpm live:migrate` first (migrations 0004 and 0005), and accounts and friends need `AUTH_SECRET` on the live site. Turnstile has only been tested with a stand-in.
-- **Next:** the owner migrates and releases, then "Phase 3 checklist" below.
+- **Phase:** 0, 1, 2 and 5 are built and tested, and phase 3 in part: a fuller puzzle screen, accounts with a username and a password, host controls, and friends with a leaderboard (once phase 4). What is left for rooms is in the checklist below.
+- **Works now:** the site opens on the latest puzzle, which shows as soon as the site has it. The calendar with filters, the solo game with a zoom for desktops, statistics with trend, first words and repeated letters, offline play, settings, live rooms from lobby to rematch, accounts with sync, export and deletion, friends with requests, live rooms and one leaderboard with six figures, the About and privacy pages, and the owner's page at `/admin`. A job on GitHub adds new days every hour. All of it runs locally with `pnpm dev`. The site is online at https://rgames.rsource.workers.dev.
+- **Not there yet:** everything in `docs/phase-5.md` waits for the owner's `pnpm live:release`. It needs no migration. Turnstile has only been tested with a stand-in.
+- **Next:** the owner releases, then phase 6 (launch) or what is left for rooms, as the owner chooses.
 
 Update this section in the same change that finishes a phase or moves the next step.
 
@@ -27,7 +27,7 @@ Update this section in the same change that finishes a phase or moves the next s
 | Where things stand, known gaps, what waits for the owner | `HANDOFF.md` |
 | A ready prompt that starts a new session | `PROMPT.md` |
 | Putting the site online, releases, backups, the off switch | `DEPLOYMENT.md` |
-| What a finished phase decided, measured and left open | `docs/phase-0.md`, `docs/phase-1.md`, `docs/phase-2.md`. `docs/phase-3.md` is under way |
+| What a finished phase decided, measured and left open | `docs/phase-0.md`, `docs/phase-1.md`, `docs/phase-2.md`, `docs/phase-5.md`. `docs/phase-3.md` is under way |
 | How the screens look now | the `screens` branch, renewed by every push to `main` |
 
 Read only the section you need. If code and docs disagree, find out which is right, then fix both in one change. When a phase ends, bring `HANDOFF.md` and `PROMPT.md` up to date.
@@ -35,7 +35,7 @@ Read only the section you need. If code and docs disagree, find out which is rig
 ## Rules that must not be broken
 
 1. **Never commit secrets.** Everything else may be committed, the past answers in `data/puzzles.csv` included. Use `wrangler secret put` for deployed values and `.dev.vars` locally. Both `.dev.vars*` and `.env*` stay out of git.
-2. **Never collect data from nytimes.com by script,** and never add code that calls its private endpoints. New days are typed in by a person on the admin page.
+2. **Never collect data from nytimes.com by script,** and never add code that calls its private endpoints. New days come from two public lists on GitHub (`data/scripts/public-lists.ts`), or are typed in on the admin page. Add no other source without asking.
 3. **Never put "Wordle" or a near spelling in the site name, domain, package names or logo.** Use it only to describe the archive. Never copy the Times' code, artwork, wording or accepted-word list. The tile colors are an exception that the owner chose on December 31, 2026, see "Decisions already made".
 4. **Never send a room's answer, puzzle number or date to a browser before the reveal.** This includes logs, errors and analytics.
 5. **Never trust a score, a status or a time from the browser.** The server works them out from the guesses and its own clock.
@@ -63,7 +63,7 @@ For smaller choices, pick the option that fits this file, say which one, and car
 | API | Hono on one Worker. `/api/*` reaches the Worker, and so does the first visit to an address like `/play/past/5` (`pages.ts`). Later page loads come from the service worker |
 | Rooms | One Durable Object per room, sleeping WebSockets, alarms for every deadline. After each change every player gets one full view, never a small update |
 | Database | D1 with hand-written SQL migrations, because the tables use `WITHOUT ROWID` and checks that Drizzle cannot generate |
-| Packs | Every answer of a pack sits in one `packs` row, rebuilt from `puzzles` by `REBUILD_PACK` after each change. The server cuts it by date |
+| Packs | Every answer of a pack sits in one `packs` row, rebuilt from `puzzles` by `REBUILD_PACK` after each change. Only rooms cut it by date |
 | Solo games | Local storage, one key per puzzle (`game:past:1062`), read once and kept in memory. The guesses decide whether a game is finished, not the saved time |
 | Offline | A hand-written service worker keeps the files of one build. The app itself keeps the pack, so the off switch can erase it. An update waits until the player taps Reload |
 | Owner's page | One secret, `ADMIN_KEY`, sent with each request. Without the secret the routes answer 404. An owner account could replace it later |
@@ -89,27 +89,27 @@ apps/web              React app, and the build for everything
   src/app             Frame, routes, theme.css with every design token
   src/archive         Calendar and jump box
   src/play            Solo game
-  src/stats           Track record of this device
+  src/stats           Track record of this device, and its trend
   src/about           About page and report form
   src/account         Sign-in and account page
   src/privacy         Privacy page
   src/admin           The owner's page
-  src/friends         Friends, leaderboard, one friend
+  src/friends         Friends, rooms, leaderboard
   src/room            Room screens, and room-socket.ts for reconnecting
-  src/ui              Board, keyboard, typing, buttons, dialog
+  src/ui              Board, keyboard, zoom, typing, buttons, dialog
   src/lib             Saved games and pack, settings, requests, updates
   sw, precache.ts     Service worker, and the build step that lists its files
 apps/api              Worker: routes and live rooms
   src/admin.ts        The owner's routes and reports
   src/accounts.ts     Sign-in, account, export, deletion. auth.ts sets up the library
   src/sync.ts         Saves and returns games
-  src/friends.ts      Friends, leaderboards, comparison
+  src/friends.ts      Friends and their figures
   src/room-presence.ts  What a room tells the database
   src/room.ts         Durable Object shell: storage, sockets, alarm. No rules here
   migrations          SQL, applied in order
   wrangler.jsonc      Every Cloudflare setting
-packages/core         Pure rules: mark, game, score, dates, stats, sync, pack, friends, room, room-view
-data                  puzzles.csv, word lists, ATTRIBUTION.md, scripts, checks
+packages/core         Pure rules: mark, game, score, dates, stats, analysis, sync, pack, friends, room, room-view
+data                  puzzles.csv, word lists, ATTRIBUTION.md, checks, scripts (add-days.ts runs on GitHub)
 e2e                   Playwright tests
 scripts               Local keys
 docs                  Plan, design, build reference
@@ -141,8 +141,10 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - A puzzle is identified by `(pack, no)`, never by its word. Words repeat: the first repeat is #1689.
 - For the `past` pack, day = June 19, 2021 + `no` days. So #0 is 2021-06-19 and #1689 is 2026-02-02. Use calendar dates, not local timestamps.
 - On #241, #284, #324 and #325 some players saw an older word. It is in `older_answer` and does not count as a win.
-- A new day opens at 12:00 UTC on the following day, when that date has ended everywhere. `openCount` in `dates.ts` decides, so no job has to run.
-- `data/puzzles.csv` ends at #2019 (December 29, 2026). Later days still have to be added, with a second source for each. After launch they are added on `/admin`, and corrections go into the file too, because `db:seed` and `live:seed` write the file's words back.
+- A day can be added once it has begun somewhere on Earth, 10:00 UTC the day before (`begunCount` in `dates.ts`). From then on everyone gets it, by the owner's choice of January 1, 2027. Nothing waits for a clock.
+- Two things still go by days that have ended everywhere, 12:00 UTC the next day (`endedCount`): rooms draw no newer puzzle, because a player may have it still to play, and `/admin` calls a day due only then.
+- `.github/workflows/add-days.yml` adds days every hour from whichever public list has the next one. The lists know a day's word only after that day, so the job is a day behind. To show today's puzzle today, add it on `/admin`.
+- `data/puzzles.csv` ends at #2020 (December 30, 2026). Later days are only in the live database. Corrections go into the file too, because `db:seed` and `live:seed` write the file's words back.
 - An answer is always an accepted guess, even when it is missing from the word list. In a room only the server can judge that, so the browser checks nothing but the length.
 
 **Marking a guess:** two passes. First mark letters in the right place, then give out the remaining letters from left to right. One pass gets repeated letters wrong. See `packages/core/src/mark.ts`.
@@ -162,7 +164,7 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - `settle` works out the state of a sent game from its guesses. It corrects and never refuses, or the browser would send the same game forever.
 - Games of a guest are `game:past:N` in local storage, those of an account `game@ID:past:N`. They move only when the player asks.
 
-**Statistics** come from `packages/core/src/stats.ts`. A day streak counts the player's own calendar days and survives until the end of the next day. A win streak follows the order of finishing.
+**Statistics** come from `packages/core/src/stats.ts`, and the average over time, first words, repeated letters and words left from `analysis.ts`. Both run in the browser only. A day streak counts the player's own calendar days and survives until the end of the next day. A win streak follows the order of finishing.
 
 **Rooms**
 
@@ -200,7 +202,7 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - CSS modules with the tokens in `docs/design.md`. No raw hex values, font sizes or spacing in components.
 - No gradients, glow, blurred glass, confetti, emoji or decorative icons. Use `controls.panel` for parts that belong together, with `data-accent` on the one that matters now. Tiles are the ornament of this site. See "Keeping it plain" in `docs/design.md`.
 - Color is never the only signal, with one exception that the owner chose: right and near are both solid by default, in green and yellow. The outline in the settings is the way to tell them apart without color, so keep it working.
-- The game fills the window exactly. `--key` in `theme.css` sets the keys, and `--around` in `play.module.css` and `room.module.css` lists every pixel that is not board. Change a height there and `--around` has to follow, or the page scrolls. `checkFit` in `e2e/helpers.ts` catches it.
+- The game fills the window exactly. `--key` in `theme.css` sets the keys, and `--around` in `play.module.css` and `room.module.css` lists every pixel that is not board. Change a height there and `--around` has to follow, or the page scrolls. `--zoom` multiplies only the largest size of tiles, keys and keyboard, so they never outgrow the window. `checkFit` in `e2e/helpers.ts` catches it.
 
 **API and database**
 
@@ -287,12 +289,15 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - **Word lists:** never edit `easy`, `normal`, `spicy` or `accepted` by hand. Change `blocked.txt` or `allow.txt`, run `data/scripts/build_words.py`, and read the difference.
 - **Openers:** common openers such as "salet" and "soare" are missing from the open lists. `openers.txt` adds them, and a test fails if one is refused.
 
+- **The hourly job:** it needs the repository variable `SITE_URL` and the secret `ADMIN_KEY`. Runs can be late or dropped, which the next one makes up for. GitHub switches schedules off after 60 days without activity in the repository.
+- **Saved lists of days:** a browser asks for a newer pack when its copy is over 5 minutes old, and every 15 minutes while a page stays open. The first page always asks. A link to a newer day asks the server once more before it says that there is no such puzzle (`play.tsx`), and a change on `/admin` renews it (`refreshPack`).
+
 ## Phase 3 checklist
 
 - [x] Part 2: accounts with a username and a password
 - [x] Part 1: a bigger board and keyboard, previous, random and next, a slower reveal, a way back from the settings (`docs/phase-3.md`)
 - [x] Part 3: host controls, a seat for the account, friends, leaderboards, the latest puzzle first (`docs/phase-3.md`)
-- [ ] The other room rules of the plan, listed in `HANDOFF.md` under "Start phase 3 here"
+- [ ] The other room rules of the plan, listed in `HANDOFF.md` under "What is left for rooms"
 - [ ] Limits and Turnstile for making rooms
 - [ ] 50 rooms of 8 simulated players with drops, checked for correct scores
 - [ ] On a real deploy: processor time of sign-in, sync and room messages

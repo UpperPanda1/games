@@ -16,7 +16,11 @@
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
+  /* Stays in place when the game below grows, and with it the buttons of the zoom. */
+  width: 100%;
+  max-width: calc(600px - 2 * var(--space-8));
   min-height: var(--row);
+  margin-inline: auto;
 }
 
 .ways > :is(a, button) {
@@ -173,6 +177,19 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-8);
+}
+
+/* The keys are as low as they get here, and so is the place of the result. */
+@media (max-height: 560px) {
+  .result {
+    gap: var(--space-4);
+  }
+  .quiet {
+    line-height: 1;
+  }
+  .quiet:has(+ .quiet) {
+    display: none;
+  }
 }
 
 @media (max-height: 720px) {

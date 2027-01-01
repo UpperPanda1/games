@@ -7,6 +7,7 @@ import { problemText } from '../lib/problem-text.ts'
 import { updates } from '../lib/updates.ts'
 import controls from '../ui/controls.module.css'
 import { Dialog } from '../ui/dialog.tsx'
+import { Zoom } from '../ui/zoom.tsx'
 import { Seconds } from './clock.tsx'
 import { Lobby } from './lobby.tsx'
 import { NameField } from './name-field.tsx'
@@ -129,6 +130,7 @@ function LiveRoomPage({ code, name }: { code: string; name: string }) {
           <span className={styles.muted}>{round}</span>
         </h1>
         <div className={styles.ways}>
+          {phase.name === 'playing' && <Zoom />}
           {/* In the lobby the same list is on the page. */}
           {phase.name !== 'lobby' && (
             <Dialog button="Players" className={styles.quiet} title={`Players in room ${code}`}>

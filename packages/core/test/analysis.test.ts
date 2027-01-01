@@ -78,6 +78,10 @@ describe('wordsLeft', () => {
     expect(wordsLeft(['slate', 'grate', 'crate'], 'crate', words)).toEqual([3, 2, 1])
   })
 
+  it('counts an answer that the list does not have', () => {
+    expect(wordsLeft(['slate', 'brace'], 'brace', words)).toEqual([2, 1])
+  })
+
   it('does not count the same hint twice', () => {
     expect(wordsLeft(['slate', 'slate'], 'crate', words)).toEqual([3, 3])
     expect(wordsLeft([], 'crate', words)).toEqual([])

@@ -11,6 +11,7 @@ import {
   type WordList,
   wordsLeft,
 } from '@games/core'
+import { useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Menu } from '../app/menu.tsx'
@@ -20,7 +21,7 @@ import { longDate } from '../lib/dates.ts'
 import { finishedGames, nextUnplayed, randomPuzzle } from '../lib/finished-games.ts'
 import { saveGame, useGames } from '../lib/games.ts'
 import { problemText } from '../lib/problem-text.ts'
-import { usePack, useWords } from '../lib/queries.ts'
+import { refreshPack, usePack, useWords } from '../lib/queries.ts'
 import { changeSettings, useSettings } from '../lib/settings.ts'
 import { updates, useUpdateReady } from '../lib/updates.ts'
 import { Arrow } from '../ui/arrow.tsx'
@@ -41,10 +42,10 @@ export function Play() {
   // Someone sent a link to a day that came after the copy on this device.
   const unknown = pack.data && no >= pack.data.count && no < begunCount(Date.now())
   const [asked, setAsked] = useState(false)
-  const { retry } = pack
+  const client = useQueryClient()
   useEffect(() => {
-    if (unknown && !asked) retry().finally(() => setAsked(true))
-  }, [unknown, asked, retry])
+    if (unknown && !asked) refreshPack(client).then(() => setAsked(true))
+  }, [unknown, asked, client])
 
   if (pack.problem) return <PackProblem pack={pack} />
   if (words.isError) {

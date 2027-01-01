@@ -45,7 +45,7 @@ Phase 0 then compared the full history across three other public lists. All 2,02
 
 **Where it lives.** The first load comes from a checked file, `data/puzzles.csv`. After that the database is the only source of truth, and a nightly job writes a CSV copy to private storage as a backup. The browser downloads the pack through the API, which checks the on/off switch first. All 2,021 answers come to about 10 KB before compression, and the app then keeps them for offline play. If the server says the pack is off, the app deletes its copy.
 
-**Adding a new day.** Someone who has played types the word twice on an admin page and notes where it came from. The database gives it a release time: 12:00 UTC on the next day, when that date has ended everywhere. This avoids spoiling a puzzle that people are still playing. No deploy is needed. A missed day shows as "not added yet", and a reminder goes to the admin after 48 hours.
+**Adding a new day.** Every hour, a job on GitHub asks the site which day comes next and adds it from either of two public lists. It stops where they differ. Someone who has played can also type the word twice on the admin page, from the moment that day has begun anywhere. Everyone gets the day at once, by the owner's choice of January 1, 2027. Only rooms wait until the date has ended everywhere, 12:00 UTC the next day, so that they spoil nothing. No deploy is needed. See [phase-5.md](phase-5.md).
 
 ## 3. Dictionary words for rooms
 
@@ -74,9 +74,9 @@ Typical words are "cabin", "bread" and "fruit" in Easy, "elbow", "stern" and "li
 | Play | Hard mode, color settings, optional timer, share text, resume | Other word lengths, custom puzzles by link |
 | Accounts | Guest play, username and password, merge, export, delete | Passkeys |
 | Track record | Win rate, guess spread, streaks, months completed, full history | Yearly summary |
-| Analytics | Trends, opening words, repeated-letter results, information gained per guess | Compare against a solver |
-| Friends | Requests by username or link, live rooms of friends, side-by-side comparison, results on a puzzle, friends boards | Groups |
-| Leaderboards | Friends: weekly, average, solved, success, streak, rooms | Opt-in public board |
+| Analytics | Average over time, first words, repeated letters, words left after each guess | Compare against a solver |
+| Friends | Requests by username or link, live rooms of friends, results on a puzzle, one leaderboard | Groups |
+| Leaderboards | Friends, in one table: weekly, average, solved, success, streak, rooms | Opt-in public board |
 | Rooms | 2 to 8 players, past puzzles or dictionary, 3, 5, 7 or 10 rounds, rematch, remove a player, lock the room | Own-pace mode, teams, spectators |
 
 **Left out on purpose:** free-text chat (it needs moderation), ads, badges and coins, native mobile apps, and an answer list page. The installable web app covers phones.
@@ -109,7 +109,7 @@ Stats totals are rebuilt from the results after a merge, never added together. T
 
 ## 6. Track record, leaderboards and comparison
 
-Friends, boards and comparison are built, see part 3 of [phase-3.md](phase-3.md). Where that part differs from this section, it is right: averages count from 10 games without an adjustment, and three more boards came along.
+Friends and the leaderboard are built, see part 3 of [phase-3.md](phase-3.md) and [phase-5.md](phase-5.md). Where that part differs from this section, it is right: averages count from 10 games without an adjustment, and three more boards came along.
 
 **Score.** A win in g guesses earns 7 − g points, from 6 down to 1. A loss earns 0. For averages, a loss counts as 7.
 
@@ -124,9 +124,9 @@ Friends, boards and comparison are built, see part 3 of [phase-3.md](phase-3.md)
 
 Past answers are public, so no archive leaderboard can be cheat-proof. Friends boards rely on trust. If you add a public board, make it opt-in and say so on the page.
 
-**Comparing with a friend** uses only puzzles that both have finished: wins, losses and draws, average difference, overlaid guess spreads, and a list of the biggest gaps. If you have not finished a puzzle, a friend's result shows as colors without letters.
+**Comparing with friends** happens in one table with every figure of everyone, not with one friend at a time. The owner chose so on January 1, 2027. If you have not finished a puzzle, a friend's result shows as colors without letters.
 
-**Analytics worth having:** guess spread, 30-game moving average, results by year, best and worst opening words (after five uses), results on answers with repeated letters, and how much each guess narrowed the remaining words. The last one runs in the browser, so it costs the server nothing. A puzzle's site average appears only after 20 people have finished it.
+**Analytics worth having:** guess spread, 30-game moving average, results by year, first words (after five uses), results on answers with repeated letters, and how many words each guess left. All of it is built and runs in the browser, so it costs the server nothing. A puzzle's site average would need 20 people who have finished it, and is not built.
 
 ## 7. Rooms
 
@@ -292,8 +292,8 @@ Sizes are relative to each other, not dates.
 | 1. Archive (done, not deployed) | L | Calendar, play, local stats, offline, dark theme, admin page for new days, pack switch, About page and contact address, error alerts | A guest finds and finishes any date by keyboard, on a phone, and offline. The switch-off test passes |
 | 2. Accounts and sync (done, not deployed) | M | Sign-in, merge, sign-out, export, delete, sign-in limits | Every merge rule passes in both orders, and deletion leaves no name or email |
 | 3. Rooms (owner's wishes and friends came first) | L | Lobby, rounds, scoring, reconnect, rematch, limits on guests and rooms, report button | 50 simulated rooms finish with correct scores despite forced drops |
-| 4. Friends and boards (done with phase 3) | M | Requests, comparison, weekly, average and room boards | A stranger cannot read anything private through any route |
-| 5. Analytics | M | Trends, opening words, information per guess | Totals match a recount from raw results |
+| 4. Friends and boards (done with phase 3) | M | Requests, weekly, average and room boards | A stranger cannot read anything private through any route |
+| 5. Analytics (done, with the daily job, the leaderboard and the zoom) | M | Average over time, first words, repeated letters, words left | Totals match a recount from raw results |
 | 6. Launch | M | Domain, load test, accessibility audit, privacy page and terms, light theme polish, optional public board | A stranger can play, sign up, export and delete without help, and the switch-off drill works |
 
 Rooms come before friends because they work for guests. They also set the site apart: the Times already has [friend leaderboards](https://www.today.com/popculture/nyt-multi-game-leaderboard-rcna202155), and no live Wordle rooms were found there. The small room test sits in phase 0 because rooms are the hardest part to get right.
@@ -308,7 +308,7 @@ Rooms come before friends because they work for guests. They also set the site a
 | Room bugs under bad networks | Reconnect success below 98% | Keep the pure room function and replay recorded rooms as tests |
 | Scope growth | Phase 1 keeps gaining features | Ship phase 1 to five friends before starting phase 2 |
 | Free limits reached | Alert at 70% | Move to the $5 plan |
-| Daily updates forgotten | A "not added yet" day | Reminder after 48 hours, weekly batch entry |
+| Daily updates stop | A red "Add puzzle days" run, or a day due on `/admin` | Add the days by hand, then look at both lists |
 
 ## 13. Open choices for the owner
 

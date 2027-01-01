@@ -14,8 +14,7 @@ The site opens on the latest puzzle, by the owner's choice of December 31, 2026,
 | `/rooms` | Create or join a room, rooms of friends | Everyone |
 | `/r/K7MPQ2` | Lobby, rounds and results of one room | Anyone with the link |
 | `/stats` | Track record and analytics | You (guests see this device's games) |
-| `/friends`, `/friends?add=ana_b` | Requests, rooms, leaderboard, list of friends. The second one offers to add that player | Signed in. Guests see what it does and a sign-in button |
-| `/friends/ana_b` | Side-by-side comparison | Accepted friends |
+| `/friends`, `/friends?add=ana_b` | Rooms, leaderboard, list of friends, requests. The second one offers to add that player | Signed in. Guests see what it does and a sign-in button |
 | `/settings` | Display and play, for this browser | Everyone |
 | `/account` | Sign-in, or the account: saved or not, old games, name, sign-out, download, deletion | Everyone |
 | `/about`, `/privacy` | Sources, unofficial status, contact, policies | Everyone |
@@ -61,13 +60,12 @@ The keyboard sits below the board and is left out of this drawing. The clock and
 
 | Screen | Desktop | Phone |
 | --- | --- | --- |
-| Game result | Under the board: your guesses, site average, friends' results, "Next unplayed", "Share" | Same, in place of the keyboard |
+| Game result | Under the board: the result, "Copy result", the next unplayed puzzle, words left after each guess, friends' results | Same, in place of the keyboard |
 | Room lobby | One column: code and link, players with the host's controls, settings, "Start" | Same |
 | Room reveal | The answer, everyone's full boards side by side, points gained | The answer, then boards stacked, yours first |
 | Room results | Final table, then a grid of rounds by players | Final table, then one row per round that expands |
-| Stats | Six figures, guess spread, a table by year, latest games. Trend and opening words come in phase 5 | Same order in one column |
-| Friends | Requests and live rooms on top, then the board on the left and the list on the right | The same order in one column |
-| Comparison | Two columns under one shared scale, biggest gaps below | Paired bars in one column. With nothing shared yet, it suggests a puzzle for both to play |
+| Stats | Six figures, guess spread, average over time, first words, repeated letters, a table by year, latest games. The middle three show once there are enough games | Same order in one column |
+| Friends | Requests and live rooms on top, then the leaderboard over the full width, then the list of friends beside adding someone. A press on a heading of the board ranks by that figure, and each figure keeps its own best first | The same order in one column. The board moves sideways, with places and names standing still |
 | Settings | One 560 px column of plain rows. "Back" leads to the screen before | Same, full width |
 
 Every screen also needs its empty, loading, offline and error state. For example: "No friends yet. Add someone by username, or send them your link."
@@ -122,11 +120,12 @@ The calendar uses shapes: solid green for solved, yellow outline for missed, a g
 - **Typeface:** Atkinson Hyperlegible Next, made to keep similar letters apart, which suits a letter game. It is free under the [Open Font License](https://fontsource.org/fonts/atkinson-hyperlegible-next/about) with weights from 200 to 800. Host the file yourself. Use its Mono version for clocks and tables.
 - **Sizes:** 12, 14, 16 (body), 20 and 28 px. Weights 400, 600 and 700 only.
 - **Spacing:** 4, 8, 12, 16, 24, 32 and 48 px. Corners are 4 px on tiles and keys, 6 on buttons, 8 on panels.
-- **Tiles:** up to 72 px, or what the window leaves beside the keys, down to 36 px. Below that, in landscape or with enlarged text, the page scrolls instead of shrinking further.
-- **Keys:** 8% of the window's height, 8.6% on phones, between 54 and 72 px. 44 px in windows below 560 px. At a 360 px width they are 30 px wide, with 4 px gaps. The large keyboard adds 8 px to the height.
+- **Tiles:** up to 72 px times the zoom, or what the window leaves beside the keys, down to 36 px. Below that, in landscape or with enlarged text, the page scrolls instead of shrinking further.
+- **Keys:** 8% of the window's height, 8.6% on phones, between 54 px and 72 px times the zoom. 44 px in windows below 560 px. At a 360 px width they are 30 px wide, with 4 px gaps. The large keyboard adds 8 px to the height.
 - **Board and keyboard** stay 8 px apart, 12 px on large windows. Spare height goes above and below them. Messages lie over this gap.
+- **Zoom:** 100, 110, 125, 150, 175 or 200%, for the board and the keyboard only. The control stands at the top right of the game, and keeps its place while the game grows. It shows on windows from 1,024 px with a mouse, and offers only steps at which nothing scrolls. Where no larger step fits, it is not there.
 - **Touch size:** buttons 44 px high. The three above the board are quieter: 36 px, or 32 px in windows up to 720 px high, with 5 px more above and below that also take a tap. Together they are as wide as the board.
-- **Widths:** the archive stops at 1,120 px and the game at 600 px. Layout changes at 640 and 1,024 px.
+- **Widths:** the archive stops at 1,120 px and the game at 600 px times the zoom. Layout changes at 640 and 1,024 px.
 - **Motion:** a tile takes 400 ms to show its result, each one 200 ms after the last, 1.2 seconds in all. Typing goes on meanwhile. Sheets take 160 ms. A rejected word shakes once, by 4 px. Nothing else moves. With reduced motion on, results appear at once.
 
 ## Keeping it plain

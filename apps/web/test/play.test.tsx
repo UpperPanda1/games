@@ -449,8 +449,9 @@ describe('the first page', () => {
     }
   })
 
-  it('asks for today before it opens the copy of yesterday', async () => {
-    localStorage.setItem('pack:past', `1 ${encodePack(PACK.slice(0, -1))}`)
+  // The second copy is a minute old, which is new enough for every other page.
+  it.each([1, Date.now() - 60_000])('asks for today before it opens an older copy', async (at) => {
+    localStorage.setItem('pack:past', `${at} ${encodePack(PACK.slice(0, -1))}`)
     const { router } = await open('/')
     await ready()
     expect(router.state.location.pathname).toBe(`/play/past/${PACK.length - 1}`)

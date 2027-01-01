@@ -1,4 +1,4 @@
-import { dayOf, numberOf } from '../../packages/core/src/dates.ts'
+import { numberOf } from '../../packages/core/src/dates.ts'
 
 /** The word of each puzzle number that a list has. */
 export type List = ReadonlyMap<number, string>
@@ -15,7 +15,7 @@ export interface Site {
 
 const WORD = /^[a-z]{5}$/
 /** How many days back the lists are compared, for a mistake that one of them has corrected. */
-const LOOK_BACK = 14
+const LOOK_BACK = 3
 
 /** Lines like `2026-12-30 MANGO`. */
 export function readDated(text: string): List {
@@ -33,8 +33,9 @@ export function readNumbered(text: string): List {
   const list = new Map<number, string>()
   for (const [no, entry] of Object.entries(Object(parse(text)?.answers))) {
     const { date, answer } = Object(entry)
-    const word = String(answer).toLowerCase()
-    if (date === dayOf(Number(no)) && WORD.test(word)) list.set(Number(no), word)
+    if (typeof date !== 'string' || typeof answer !== 'string') continue
+    const word = answer.toLowerCase()
+    if (numberOf(date) === Number(no) && WORD.test(word)) list.set(Number(no), word)
   }
   return list
 }
@@ -79,7 +80,11 @@ export async function addDays(
   const differ = [...new Set(lists.flatMap((list) => [...list.keys()]))]
     .filter((no) => no >= recent && wordsOf(no).size > 1)
     .map((no) => `#${no}`)
-  if (differ.length > 0) return { added, problem: `The lists differ on ${differ.join(', ')}` }
-  if (due > 0) return { added, problem: `#${next.no} has ended, and no list has it` }
-  return { added, problem: null }
+  const problems = [
+    ...(differ.length > 0 ? [`The lists differ on ${differ.join(', ')}`] : []),
+    ...(due > 0 && wordsOf(next.no).size === 0
+      ? [`#${next.no} has ended, and no list has it`]
+      : []),
+  ]
+  return { added, problem: problems.join('. ') || null }
 }

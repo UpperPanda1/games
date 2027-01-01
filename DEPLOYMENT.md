@@ -151,10 +151,21 @@ Keep "Wordle" and near spellings out of the name. Games without an account are s
 
 | When | What |
 | --- | --- |
-| Every few days | Open `/admin`. Add the days that are due, each checked against a second source, and read the reports |
+| Every few days | Open `/admin` and read the reports. Days that are due stand there too, if the hourly job has missed any |
+| When you like | Add today's word on `/admin`. Everyone gets it at once. Otherwise the job brings it a day later |
 | Now and then | Copy added days into `data/puzzles.csv`, so that a new database starts complete. A **corrected** word has to go there too, or the next `pnpm live:seed` puts the old one back |
 | Weekly | `pnpm live:backup` writes `.wrangler/backup.sql`. Keep a copy somewhere safe, because it holds the players' usernames and the hashes of their passwords, and **delete copies after 30 days**: the privacy page promises that. Cloudflare can also rewind the database, 7 days on the free plan and 30 on the paid one. After that, players' browsers notice it on their next visit and send again the games that the database lost. Accounts that were deleted since then come back, so delete them again |
+| After 60 quiet days | GitHub switches the hourly job off when nothing happens in the repository. Under Actions, "Add puzzle days", switch it on again |
 | After a problem | Workers & Pages, `games`, Logs shows every error |
+
+**New days come by themselves.** Every hour, GitHub runs "Add puzzle days" (`.github/workflows/add-days.yml`). It asks the site which day comes next, and adds it if either of two public lists has it. If the lists differ on a word, it adds nothing and says so. At 0:17 UTC the run fails, and GitHub sends a mail, if a day that has ended is still missing. It needs two settings on GitHub, under Settings, Secrets and variables, Actions:
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Variable | `SITE_URL` | The address of the site, without a slash at the end |
+| Secret | `ADMIN_KEY` | The same key as on the site |
+
+To try it: Actions, "Add puzzle days", "Run workflow". It says what it added, or what is missing.
 
 **If someone asks for the puzzles to be removed:** open `/admin` and switch them off. New visitors stop getting them at once. An open page asks again within 15 minutes, and a device that comes back erases its copy. A device that stays offline keeps its copy until it is online again. Rooms with dictionary words go on working. Then answer the message.
 

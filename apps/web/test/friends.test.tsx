@@ -228,9 +228,17 @@ describe('the leaderboard', () => {
 
     press('Average')
     expect(sorted()).toEqual(['Average ascending'])
-    expect(rows().map((row) => row.slice(0, 7))).toEqual(['1 | cle', '2 | Ben', '– | You'])
+    expect(rows().map((row) => row.split(' | ', 2).join(' | '))).toEqual([
+      '1 | cleo',
+      '2 | Ben',
+      ' | You',
+    ])
     press('Rooms won')
-    expect(rows().map((row) => row.slice(0, 7))).toEqual(['1 | cle', '– | You', '– | Ben'])
+    expect(rows().map((row) => row.split(' | ', 2).join(' | '))).toEqual([
+      '1 | cleo',
+      ' | You',
+      ' | Ben',
+    ])
   })
 })
 

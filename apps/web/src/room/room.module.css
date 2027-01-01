@@ -12,7 +12,11 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-16);
+  /* Stays in place when the game below grows, and with it the buttons of the zoom. */
+  width: 100%;
+  max-width: calc(960px - 2 * var(--space-16));
   min-height: 56px;
+  margin-inline: auto;
 }
 
 .top h1 {

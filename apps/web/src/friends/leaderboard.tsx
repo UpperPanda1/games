@@ -83,9 +83,11 @@ export function Leaderboard({ circle: { you, friends } }: { circle: Circle }) {
             {rank(by, people).map(({ person, place }) => (
               <tr key={person.username} data-you={person === you || undefined}>
                 <td>
-                  <span className={styles.place} data-place={place ?? undefined}>
-                    {place ?? '–'}
-                  </span>
+                  {place !== null && (
+                    <span className={styles.place} data-place={place}>
+                      {place}
+                    </span>
+                  )}
                 </td>
                 <th scope="row">{person === you ? 'You' : person.name}</th>
                 {COLUMNS.map((column) => {

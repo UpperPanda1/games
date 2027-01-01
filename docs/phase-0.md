@@ -14,7 +14,7 @@ One Worker with static files does all of it: page loads are free and unlimited a
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | One Vite build makes the browser files and the Worker                 | One dev command, one deploy, the real runtime in development                                                  |
 | A pack is one database row holding all its answers, five letters each | A visitor costs 1 row read, not 2,020. The free plan allows 5 million a day                                   |
-| The server cuts the pack by date                                      | A day opens at 12:00 UTC the next day with no job to run                                                      |
+| The server cuts the pack by date                                      | A day opens at 12:00 UTC the next day with no job to run. Changed in [phase 5](phase-5.md): it shows at once  |
 | Word lists are sorted text files, searched in place                   | No set to build at start, and the same file serves browser, Worker and tests                                  |
 | A room sends each player one full view after every change             | A missed message cannot leave a player out of step. Views are about 1 to 3 KB, and outgoing messages are free |
 | The room rules are one pure function, `step(state, event)`            | Every case can be tested without a network or a clock                                                         |

@@ -185,24 +185,6 @@ WHERE (results.status = 'playing'
 
 The API works out `status` and `n` from the guesses before running this. The query itself applies the merge rules, so two devices syncing at once cannot overwrite each other. Puzzle numbers it does not know are skipped.
 
-Compare two friends on the puzzles both have finished:
-
-```sql
-SELECT count(*) AS shared, coalesce(sum(sx < sy), 0) AS wins,
-       coalesce(sum(sy < sx), 0) AS losses, coalesce(sum(sx = sy), 0) AS draws,
-       round(avg(sx - sy), 2) AS avg_gap
-FROM (
-  SELECT CASE x.status WHEN 'lost' THEN 7 ELSE x.n END AS sx,
-         CASE y.status WHEN 'lost' THEN 7 ELSE y.n END AS sy
-  FROM results x
-  JOIN results y ON y.pack = x.pack AND y.puzzle_no = x.puzzle_no AND y.user_id = ?2
-  WHERE x.user_id = ?1 AND x.pack = ?3
-    AND x.status <> 'playing' AND y.status <> 'playing'
-);
-```
-
-Both sides of that join use the primary key, so its cost follows one player's games, not the size of the site.
-
 The figures on the leaderboards are counted by `countAgain` in `apps/api/src/friends.ts`. It takes only players whose newest `rev` or week differs from the one in `tallies`, 20 at a time. It reads two rows for each finished game, and about four for each friend when nothing has changed. Avoid window functions there: each one reads every game several times more, and D1 counts that. A test holds the number. The browser sorts, with `rank` in `core`.
 
 ## API
@@ -227,7 +209,6 @@ All routes start with `/api`. Every write needs an origin check, and those marke
 | `POST /friends/:username/decline` | Turns down a request for good | Self |
 | `DELETE /friends/:username` | Ends a friendship, or takes back a request | Self |
 | `PATCH /friends` | `showRooms`: whether friends see the room you are in | Self |
-| `GET /friends/:username` | A `Comparison`: both sets of figures, and every puzzle both have finished | Friends only. Anyone else gets the same 404 as for a name nobody has |
 | `GET /friends/puzzles/:no` | What friends did with one puzzle | Self |
 | `POST /rooms` | Create a room, returns a code | Guest or signed in, limited |
 | `GET /rooms/:code/socket` | Open the live connection | Guest or signed in |

@@ -53,14 +53,12 @@ export interface PackState {
   data: Pack | undefined
   /** Why there are no puzzles. A failed refresh is none, so a running game goes on. */
   problem: string | null
-  /** Asking the server right now, for the first time or for news. */
-  fetching: boolean
   retry(): Promise<unknown>
 }
 
 /** The puzzles: at once from this device if it has them, and fresh from the server after. */
 export function usePack(): PackState {
-  const { data, error, isFetching, refetch } = useQuery<Pack | null>({
+  const { data, error, refetch } = useQuery<Pack | null>({
     queryKey: ['pack', PAST],
     queryFn: fetchPack,
     initialData: () => loadPack()?.pack,
@@ -72,12 +70,11 @@ export function usePack(): PackState {
   return {
     data: data ?? undefined,
     problem: withdrawn ? 'These puzzles are not available' : data ? null : (error?.message ?? null),
-    fetching: isFetching,
     retry: refetch,
   }
 }
 
-/** Asks the server again, however new the copy on this device is. */
+/** Asks the server again, however new the copy on this device is. Joins a request under way. */
 export function refreshPack(client: QueryClient): Promise<void> {
   return client.prefetchQuery({ queryKey: ['pack', PAST], queryFn: fetchPack, staleTime: 0 })
 }

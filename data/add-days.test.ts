@@ -40,6 +40,16 @@ describe('reading the public lists', () => {
     expect([...readNumbered(JSON.stringify({ answers }))]).toEqual([[2020, 'mango']])
   })
 
+  it('skips what is broken and keeps the rest, or one bad line would stop the job', () => {
+    const answers = {
+      abc: { date: '2026-12-29', answer: 'OTTER' },
+      '-1e9': { date: 7, answer: 'OTTER' },
+      2019: { date: '2026-12-29', answer: { toString: 1 } },
+      2020: { date: '2026-12-30', answer: 'MANGO' },
+    }
+    expect([...readNumbered(JSON.stringify({ answers }))]).toEqual([[2020, 'mango']])
+  })
+
   it.each(['', 'not json', '{}', '[]', 'null', '{"answers":7}'])('finds nothing in %j', (text) => {
     expect(readNumbered(text).size).toBe(0)
   })
@@ -82,8 +92,14 @@ describe('adding days', () => {
     const { added, api } = site(10)
     expect((await addDays(lists, api)).problem).toMatch(/differ.*#9/)
     expect(added).toEqual(['10 tulip'])
-    // Long ago is settled, or one old mistake would be reported for ever.
-    expect((await addDays(lists, site(60).api)).problem).toBeNull()
+    // After some days it is settled, or one old mistake would be reported for ever.
+    expect((await addDays(lists, site(13).api)).problem).toBeNull()
+  })
+
+  it('reports a missing day also while the lists differ on another one', async () => {
+    const lists = [list({ 9: 'mango' }), list({ 9: 'otter' })]
+    const { problem } = await addDays(lists, site(10, { ended: 11 }).api)
+    expect(problem).toMatch(/differ on #9\. #10 has ended/)
   })
 
   it('waits for a day that has not begun', async () => {

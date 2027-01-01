@@ -186,7 +186,7 @@ People find each other by username, or by a link that holds it. There is no sear
 - [x] Rooms: remove, lock, seat by account, close early
 - [x] The latest puzzle first, and a menu during a game on phones
 - [x] Server: friends, tallies, rooms of friends
-- [x] Screens: friends, one friend, leaderboards, friends on a puzzle
+- [x] Screens: friends, one friend (gone since [phase 5](phase-5.md), where one table compares everyone), leaderboards, friends on a puzzle
 - [x] Outlines and accents
 - [x] A second reader checks this part, then the whole code and its speed
 

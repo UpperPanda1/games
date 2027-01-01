@@ -93,10 +93,14 @@ test('zooming makes the game larger, and nothing else, without scrolling', async
       await page.setViewportSize({ width, height })
       if (largest === null) return expect(zoom).toHaveCount(0)
       const bar = await page.getByRole('banner').boundingBox()
+      await expect(larger).toBeEnabled()
+      const place = await larger.boundingBox()
       while (await larger.isEnabled()) {
         await larger.click()
         const { tile } = await checkFit(page)
         expect(tile).toBeCloseTo(0.72 * parseInt((await zoom.textContent()) ?? '', 10), 0)
+        // The next click has to find the button where the last one did.
+        expect(await larger.boundingBox()).toEqual(place)
       }
       await expect(zoom).toHaveText(`${largest}%`)
       expect(await page.getByRole('banner').boundingBox()).toEqual(bar)

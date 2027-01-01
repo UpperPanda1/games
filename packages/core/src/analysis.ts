@@ -54,6 +54,8 @@ export function byRepeatedLetter(games: readonly FinishedGame[]): {
 /** How many words of the list were still possible after each guess. */
 export function wordsLeft(guesses: readonly string[], answer: string, words: WordList): number[] {
   let left = Array.from({ length: words.size }, (_, i) => words.at(i))
+  // The owner can add a word that the list does not have.
+  if (!words.has(answer)) left.push(answer)
   return guesses.map((guess) => {
     const seen = mark(guess, answer).join()
     left = left.filter((word) => mark(guess, word).join() === seen)

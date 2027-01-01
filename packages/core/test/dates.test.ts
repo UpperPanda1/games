@@ -65,7 +65,9 @@ describe('findPuzzles', () => {
     expect(find('06/06/2023')).toEqual([numberOf('2023-06-06')])
   })
 
-  it('understands yesterday, but only once it is open', () => {
+  it('understands today and yesterday, but only once they are there', () => {
+    expect(findPuzzles('Today', { count: 2022, today: '2026-12-31' })).toEqual([2021])
+    expect(findPuzzles('today', { count: 2021, today: '2026-12-31' })).toEqual([])
     expect(findPuzzles('yesterday', { count: 2021, today: '2026-12-31' })).toEqual([2020])
     expect(find('yesterday')).toEqual([])
   })

@@ -2,15 +2,15 @@
 
 For whoever takes over next, a person or a new Claude session. This page says where things stand. [CLAUDE.md](CLAUDE.md) has the rules and the lessons, so read that one before changing code. To start a new Claude session, paste the prompt in [PROMPT.md](PROMPT.md).
 
-Last updated December 31, 2026, after part 3 of phase 3, host controls, friends and leaderboards. Update it at the end of every phase.
+Last updated January 1, 2027, after phase 5: the latest puzzle at once, the hourly job, one leaderboard, the zoom and the analytics. Update it at the end of every phase.
 
 ## In one minute
 
 - **What it is:** a website to play every past Wordle since June 19, 2021, alone or in live rooms, with an account for those who want their games on every device. Unofficial, no account needed.
-- **What works:** everything in phases 0, 1 and 2, and what the owner asked for since: the puzzle screen, password accounts, host controls, friends and leaderboards. See the list below.
+- **What works:** everything in phases 0, 1, 2 and 5, and what the owner asked for since: the puzzle screen, password accounts, host controls, friends and the leaderboard. See the list below.
 - **Rooms already work,** from the lobby to the rematch. Phase 3 adds to them.
-- **What does not exist yet:** analytics (phase 5) and the launch (6). Past rooms are not wanted. **The site is online** at https://rafgames.rafeedaboy.workers.dev, still as it was after phase 2.
-- **What comes next:** the owner runs `pnpm live:migrate` and `pnpm live:release`. Then the rest for rooms, or analytics.
+- **What does not exist yet:** the launch (6), and a few options for rooms. Past rooms are not wanted. **The site is online** at https://rgames.rsource.workers.dev.
+- **What comes next:** the owner runs `pnpm live:release`, which needs no migration this time, and starts "Add puzzle days" once by hand on GitHub. Then the launch, or the rest for rooms.
 
 ```
 pnpm install
@@ -24,23 +24,24 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 
 | Part | What it does | Code |
 | --- | --- | --- |
-| First page | Leads to the latest puzzle | `apps/web/src/play/latest.tsx` |
+| First page | Leads to the latest puzzle. A new one shows as soon as the site has it | `apps/web/src/play/latest.tsx` |
 | Archive | Calendar of every day, filters, jump by number or date, arrow keys | `apps/web/src/archive` |
-| Solo game | Board and keyboard sized to the window, previous, random and next puzzle, hard mode, copy result, saved after each guess | `apps/web/src/play` |
+| Solo game | Board and keyboard sized to the window, a zoom for large desktop windows, previous, random and next puzzle, hard mode, copy result, words left after each guess, saved after each guess | `apps/web/src/play`, `apps/web/src/ui/zoom.tsx` |
 | Live rooms | Join by code or link, 2 to 8 players, past puzzles or three word levels, 3 to 10 rounds, 1 to 5 minutes each, hard mode, points, reconnecting, late joiners, rematch. The host can remove a player and lock the room. No account needed | `apps/web/src/room`, `apps/api/src/room.ts`, `packages/core/src/room.ts` |
-| Statistics | Streaks, guess spread, years, full months, latest games | `apps/web/src/stats`, `packages/core/src/stats.ts` |
+| Statistics | Streaks, guess spread, average over time, first words, repeated letters, years, full months, latest games | `apps/web/src/stats`, `packages/core/src/stats.ts`, `analysis.ts` |
 | Offline | The app and all puzzles stay on the device. Updates wait for the player | `apps/web/sw`, `apps/web/precache.ts`, `apps/web/src/lib/updates.ts` |
 | Owner's page | Add or correct a day, switch the puzzles off, read reports | `apps/web/src/admin`, `apps/api/src/admin.ts` |
+| New days | Every hour, GitHub adds what either public list has | `.github/workflows/add-days.yml`, `data/scripts/add-days.ts`, `public-lists.ts` |
 | Accounts | Username and password, change of password, name, download, deletion, sign-out on all devices | `apps/web/src/account`, `apps/api/src/accounts.ts`, `auth.ts` |
-| Friends | Requests by username or link, list, live rooms, six leaderboards, comparison with one friend, results of friends on a puzzle | `apps/web/src/friends`, `apps/api/src/friends.ts`, `packages/core/src/friends.ts` |
+| Friends | Requests by username or link, live rooms, one leaderboard with six figures, results of friends on a puzzle | `apps/web/src/friends`, `apps/api/src/friends.ts`, `packages/core/src/friends.ts` |
 | Sync | Games of an account on every device, also after playing offline | `packages/core/src/sync.ts`, `apps/api/src/sync.ts`, `apps/web/src/lib/sync.ts`, `games.ts` |
 | About, Privacy | Unofficial statement, how it works, data, credits, report form | `apps/web/src/about`, `apps/web/src/privacy` |
 | Settings | Dark, light, two color schemes, high contrast, outlined tiles, large keyboard, hard mode, and a way back to the screen before | `apps/web/src/settings` |
 
 ## How the pieces fit
 
-1. The browser gets one text with every open answer from `GET /api/packs/past` and keeps it. All solo rules then run in the browser, so a game needs no network.
-2. The server cuts that text by date, so a new day opens by the clock with no job to run.
+1. The browser gets one text with every answer from `GET /api/packs/past` and keeps it. All solo rules then run in the browser, so a game needs no network.
+2. A new day is in that text from the moment it is added, by the hourly job or on `/admin`. Rooms leave out days that have not ended everywhere.
 3. Finished games live in local storage, one line per puzzle. The guesses are the truth: solved, lost and every statistic are worked out from them.
 4. A room is different: its answers stay on the server until the reveal. The browser only draws the view it is sent.
 5. With an account, the browser still plays from local storage. After a finished game, and when a page opens or closes, it sends what changed and gets what changed elsewhere. The server judges every game itself, and its copy is final.
@@ -49,8 +50,8 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 ## Waiting for the owner
 
 - [x] First deploy ([DEPLOYMENT.md](DEPLOYMENT.md))
-- [ ] Release of phase 3: `pnpm live:backup`, `pnpm live:migrate` (adds the tables for friends), then `pnpm live:release`
-- [ ] Open accounts by setting `AUTH_SECRET` ("Accounts" in [DEPLOYMENT.md](DEPLOYMENT.md)). On December 31 the live site still said that they are not open
+- [ ] Release of phase 5: `pnpm live:release`
+- [ ] Check that the repository has the variable `SITE_URL` and the secret `ADMIN_KEY`, then start "Add puzzle days" once by hand under Actions. "Looking after it" in [DEPLOYMENT.md](DEPLOYMENT.md) says how
 - [ ] The check for robots, before many people come. Free, two keys
 - [ ] Site name. "Word archive" is a working title, in `apps/web/src/site.ts`, `index.html` and `manifest.webmanifest`
 - [ ] Where most players are, which sets the place of the database for good
@@ -58,7 +59,8 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 
 ## Known gaps
 
-- **Puzzle #2020 (December 30, 2026) is not in `data/puzzles.csv`.** It opens at 12:00 UTC on December 31. Look it up in two places, then add it on `/admin` or in the file. Later days follow the same way.
+- **The hourly job is a day behind.** Both public lists know a word only after its day. Today's puzzle is there today only if the owner adds it on `/admin`. If both lists stop, the run at 0:17 UTC fails and GitHub sends a mail.
+- **Nobody has seen the hourly job run on GitHub yet.** It was run against a local site, and replayed over half a year of the two lists.
 - **Not tested:** real phones, Safari, Firefox, and a full game with a screen reader. The browser tests use Chromium at 360 and 1280 pixels, with an automatic accessibility check on each screen.
 - **As an installed app on an iPhone,** the last row of keys may touch the bar at the bottom edge. Not seen, only suspected from the code.
 - **Friends are not told anything while the site is closed.** Requests and rooms show when someone opens it. The page asks again every 30 seconds.
@@ -73,18 +75,18 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 
 ## Checks
 
-| Check | Result on December 31, 2026 |
+| Check | Result on January 1, 2027 |
 | --- | --- |
 | `pnpm check` | Clean |
-| `pnpm test` | 582 tests pass |
-| `pnpm e2e` | 41 pass in Chromium on GitHub. Four run on desktop only, so phone skips them |
+| `pnpm test` | 625 tests pass |
+| `pnpm e2e` | Runs in Chromium on GitHub with every push. See the last "Checks" run there |
 | `wrangler deploy --dry-run` | Passed at the end of phase 2 |
 
-A fresh reader reviewed each phase and found 14, 13 and 17 flaws, and 8 more when checking the fixes of phase 2. All are fixed, each with a test where one was possible. The new puzzle screen had nine more and the password accounts twelve, see [docs/phase-3.md](docs/phase-3.md). The others are in [docs/phase-0.md](docs/phase-0.md), [docs/phase-1.md](docs/phase-1.md) and [docs/phase-2.md](docs/phase-2.md).
+A fresh reader reviewed each phase and found 14, 13 and 17 flaws, and 8 more when checking the fixes of phase 2. All are fixed, each with a test where one was possible. Phase 5 had eleven, see [docs/phase-5.md](docs/phase-5.md). The new puzzle screen had nine more and the password accounts twelve, see [docs/phase-3.md](docs/phase-3.md). The others are in [docs/phase-0.md](docs/phase-0.md), [docs/phase-1.md](docs/phase-1.md) and [docs/phase-2.md](docs/phase-2.md).
 
-## Start phase 3 here
+## What is left for rooms
 
-Parts 1 to 3 are done: the puzzle screen, accounts, and host controls with friends. This is what the plan still has for rooms.
+Not built, and put off on January 1, 2027 to keep the site simple, until real rooms show a need.
 
 1. Read section 7 (rooms) of [docs/plan.md](docs/plan.md), and "Live room messages" in [docs/build-reference.md](docs/build-reference.md).
 2. This is what the plan has and the code does not:

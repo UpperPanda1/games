@@ -35,7 +35,7 @@ export function begunCount(now: number): number {
 }
 
 /**
- * Puzzles meant by what someone typed: a number, a date or "yesterday".
+ * Puzzles meant by what someone typed: a number, a date, "today" or "yesterday".
  * Two results mean that day and month could be read either way.
  */
 export function findPuzzles(
@@ -48,6 +48,7 @@ export function findPuzzles(
 
 function candidates(text: string, today: string): (number | null)[] {
   if (/^#?\d{1,5}$/.test(text)) return [Number(text.replace('#', ''))]
+  if (text === 'today') return [numberOf(today)]
   if (text === 'yesterday') {
     const now = numberOf(today)
     return now ? [now - 1] : []
