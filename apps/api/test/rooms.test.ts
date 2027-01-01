@@ -3,6 +3,7 @@ import { env, exports } from 'cloudflare:workers'
 import { type ClientMessage, ROOM_PROTOCOL, type RoomState, type ServerMessage } from '@games/core'
 import { describe, expect, it, vi } from 'vitest'
 import { savePresence, saveTally } from '../src/room-presence.ts'
+import { wordPool } from '../src/room-words.ts'
 import { Browser } from './browser.ts'
 import { WORDS } from './setup.ts'
 
@@ -103,6 +104,15 @@ async function due(code: string) {
   })
   expect(await runDurableObjectAlarm(stubOf(code))).toBe(true)
 }
+
+describe('the words of a room', () => {
+  it('never are of a day that someone may still be playing', async () => {
+    const at = async (time: string) =>
+      (await wordPool(env.DB, 'past', Date.parse(time))).map(({ answer }) => answer)
+    expect(await at('2021-06-23T11:59:59Z')).toEqual(WORDS.slice(0, 3))
+    expect(await at('2021-06-23T12:00:00Z')).toEqual(WORDS.slice(0, 4))
+  })
+})
 
 describe('POST /api/rooms', () => {
   it('returns a six-character code without look-alikes', async () => {

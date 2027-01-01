@@ -2,7 +2,7 @@ import {
   type AdminOverview,
   begunCount,
   dayOf,
-  openCount,
+  endedCount,
   type Report,
   WORD_LENGTH,
 } from '@games/core'
@@ -94,7 +94,7 @@ async function overview(c: Context<App>) {
     enabled: pack?.enabled === 1,
     count,
     next: { no: count, day: dayOf(count) },
-    due: Math.max(0, openCount(Date.now()) - count),
+    due: Math.max(0, endedCount(Date.now()) - count),
     reports: (reports?.results ?? []) as unknown as Report[],
   }
   c.header('cache-control', 'no-store')

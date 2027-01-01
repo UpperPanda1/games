@@ -302,9 +302,10 @@ describe('the owner page', () => {
   })
 
   async function enter(key = 'the-key') {
-    open('/admin')
+    const router = open('/admin')
     fireEvent.change(await screen.findByLabelText('Key'), { target: { value: key } })
     fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    return router
   }
 
   it('asks for the key again when it is wrong', async () => {
@@ -347,6 +348,23 @@ describe('the owner page', () => {
     expect(await screen.findByText('Saved #300')).toBeTruthy()
     expect(calls.at(-1)?.body).toEqual({ no: 300, answer: 'mango', again: 'mango', confirm: true })
     expect(word).toHaveProperty('value', '')
+  })
+
+  it('shows the owner a new day at once, whatever copy this browser has', async () => {
+    localStorage.setItem('pack:past', `${Date.now()} ${encodePack(PACK)}`)
+    const normal = answer
+    answer = (path, init) =>
+      path.startsWith('/api/packs')
+        ? new Response(encodePack([...PACK, 'mango']))
+        : normal(path, init)
+    const router = await enter()
+    for (const label of ['Word', 'The word again']) {
+      fireEvent.change(await screen.findByLabelText(label), { target: { value: 'mango' } })
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Save #300' }))
+    await screen.findByText('Saved #300')
+    await router.navigate('/')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/play/past/300'))
   })
 
   it('takes a second press to switch the puzzles off', async () => {

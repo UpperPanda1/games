@@ -2,10 +2,10 @@
 export interface AdminOverview {
   /** Whether players can get the past puzzles. */
   enabled: boolean
-  /** Puzzles stored, open or not. */
+  /** Puzzles stored. */
   count: number
   next: { no: number; day: string }
-  /** Days that players could already play, but that nobody has added. */
+  /** Days that have ended everywhere, but that nobody has added. */
   due: number
   reports: Report[]
 }

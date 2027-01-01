@@ -1,11 +1,4 @@
-import {
-  decodeGames,
-  openCount,
-  SYNC_LIMIT,
-  type SyncedGame,
-  settle,
-  WORD_LENGTH,
-} from '@games/core'
+import { decodeGames, SYNC_LIMIT, type SyncedGame, settle, WORD_LENGTH } from '@games/core'
 import type { Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { allowed } from './counts.ts'
@@ -131,7 +124,7 @@ async function settleAll(db: D1Database, pack: string, games: readonly SyncedGam
     .prepare('SELECT answers FROM packs WHERE pack = ?')
     .bind(pack)
     .first<string>('answers')
-  const count = Math.min((answers?.length ?? 0) / WORD_LENGTH, openCount(now))
+  const count = (answers?.length ?? 0) / WORD_LENGTH
   return games
     .filter(({ no }) => no < count)
     .map((game) => {

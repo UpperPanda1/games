@@ -72,7 +72,7 @@ describe('who gets in', () => {
 
 describe('adding days', () => {
   it('shows which day comes next and how many are missing', async () => {
-    // June 30 opened at 12:00 UTC today, so #10 and #11 are due.
+    // June 30 ended everywhere at 12:00 UTC today, so #10 and #11 are due.
     expect(await overview()).toEqual({
       enabled: true,
       count: 10,
@@ -112,7 +112,7 @@ describe('adding days', () => {
     // June 29 has begun in the first time zone, at UTC+14.
     vi.setSystemTime(Date.parse('2021-06-28T10:00:00Z'))
     expect((await add(10)).status).toBe(200)
-    expect((await pack()).count).toBeLessThan(10)
+    expect((await pack()).count).toBe(11)
   })
 
   it('asks before it takes an unlisted word or changes a day', async () => {

@@ -1,7 +1,7 @@
 const DAY_MS = 86_400_000
 const FIRST_DAY = Date.UTC(2021, 5, 19)
-/** A day opens at 12:00 UTC on the next day, when that date has ended everywhere on Earth. */
-const OPENS_AFTER = 1.5 * DAY_MS
+/** At 12:00 UTC on the next day, a date has ended everywhere on Earth. */
+const ENDS_AFTER = 1.5 * DAY_MS
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
@@ -24,14 +24,14 @@ function numberFor(year: number, month: number, date: number): number | null {
   return time < FIRST_DAY ? null : (time - FIRST_DAY) / DAY_MS
 }
 
-/** How many past puzzles may be played at this moment. They are numbered 0 to count - 1. */
-export function openCount(now: number): number {
-  return Math.max(0, Math.floor((now - FIRST_DAY - OPENS_AFTER) / DAY_MS) + 1)
+/** How many puzzles are of a day that has ended everywhere. They are numbered 0 to count - 1. */
+export function endedCount(now: number): number {
+  return Math.max(0, Math.floor((now - FIRST_DAY - ENDS_AFTER) / DAY_MS) + 1)
 }
 
-/** How many past puzzles have at least begun somewhere on Earth, which is first at UTC+14. */
+/** How many puzzles are of a day that has at least begun somewhere on Earth, which is first at UTC+14. */
 export function begunCount(now: number): number {
-  return openCount(now + OPENS_AFTER + (14 / 24) * DAY_MS)
+  return endedCount(now + ENDS_AFTER + (14 / 24) * DAY_MS)
 }
 
 /**

@@ -1,11 +1,12 @@
 import { encodePack } from '@games/core'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../src/app/routes.tsx'
 import { currentGames, saveGame } from '../src/lib/games.ts'
+import { createQueryClient } from '../src/lib/queries.ts'
 import { updates } from '../src/lib/updates.ts'
 
 const ANSWERS = [
@@ -36,7 +37,7 @@ beforeEach(() => {
 
 async function open(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
-  const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })
+  const client = createQueryClient({ retryDelay: 0 })
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
@@ -226,6 +227,21 @@ describe('playing a puzzle', () => {
     expect(await screen.findByText('These puzzles are not available.')).toBeTruthy()
   })
 
+  it('gets a new day that the copy on this device does not have yet', async () => {
+    const copy = encodePack(PACK.slice(0, -1))
+    localStorage.setItem('pack:past', `${Date.now()} ${copy}`)
+    await open(`/play/past/${PACK.length - 1}`)
+    await ready()
+    expect(screen.getByRole('heading', { name: `#${PACK.length - 1}` })).toBeTruthy()
+  })
+
+  it('says so when there is no such day, after asking once', async () => {
+    localStorage.setItem('pack:past', `${Date.now()} ${encodePack(PACK)}`)
+    await open(`/play/past/${PACK.length}`)
+    expect(await screen.findByRole('heading', { name: 'There is no puzzle here' })).toBeTruthy()
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('opens the next puzzle with an empty board', async () => {
     const { router } = await open('/play/past/70')
     await ready()
@@ -408,6 +424,19 @@ describe('the first page', () => {
     const { router } = await open('/')
     await screen.findByRole('group', { name: 'Keyboard' }, { timeout: 3000 })
     expect(router.state.location.pathname).toBe(`/play/past/${PACK.length - 2}`)
+  })
+
+  it('opens a day that came early, when the copy has all that have ended', async () => {
+    // #298 is over everywhere, and #299 is still going on.
+    vi.setSystemTime(Date.parse('2022-04-14T13:00:00Z'))
+    try {
+      localStorage.setItem('pack:past', `1 ${encodePack(PACK.slice(0, -1))}`)
+      const { router } = await open('/')
+      await ready()
+      expect(router.state.location.pathname).toBe(`/play/past/${PACK.length - 1}`)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('asks for today before it opens the copy of yesterday', async () => {

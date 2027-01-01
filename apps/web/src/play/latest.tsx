@@ -1,10 +1,9 @@
-import { openCount } from '@games/core'
 import { useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { PackProblem } from '../app/problem.tsx'
 import { usePack, useWords } from '../lib/queries.ts'
 
-/** How long to wait for today's puzzle when the one of yesterday is on the device. */
+/** How long to wait for news when there is a copy of the puzzles on the device. */
 const PATIENCE = 1500
 
 /**
@@ -25,8 +24,7 @@ export function Latest() {
   // The calendar was here once, and people have links to its months.
   if (/[?&]m=/.test(search)) return <Navigate to={`/archive${search}`} replace />
   if (pack.problem) return <PackProblem pack={pack} />
-  const behind = pack.data && pack.data.count < openCount(Date.now())
-  if (!pack.data || (behind && waiting && pack.fetching && navigator.onLine !== false)) {
+  if (!pack.data || (waiting && pack.fetching && navigator.onLine !== false)) {
     return <main aria-busy="true" />
   }
   return <Navigate to={`/play/past/${pack.data.count - 1}`} replace />

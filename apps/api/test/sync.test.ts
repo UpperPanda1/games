@@ -88,6 +88,19 @@ describe('two devices with one account', () => {
     expect(meta.rows_read).toBeLessThan(20)
   })
 
+  it('save a puzzle of a day that is still going on', async () => {
+    const id = (await ana.me()).account?.id ?? ''
+    // #9 is June 28, 2021.
+    const now = Date.parse('2021-06-28T09:00:00Z')
+    vi.useFakeTimers({ now, toFake: ['Date'] })
+    try {
+      const { games } = await exchange(env.DB, id, 'past', 0, [game(9, 'uncle', now)])
+      expect(decodeGames(games)).toEqual([game(9, 'uncle', now)])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('cost nothing when nothing changed', async () => {
     const { rev } = await sync(ana, 0, [game(1, 'mango', 5)])
     expect((await sync(ana, rev, [game(1, 'mango', 5)])).rev).toBe(rev)

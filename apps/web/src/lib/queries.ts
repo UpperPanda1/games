@@ -55,7 +55,7 @@ export interface PackState {
   problem: string | null
   /** Asking the server right now, for the first time or for news. */
   fetching: boolean
-  retry(): void
+  retry(): Promise<unknown>
 }
 
 /** The puzzles: at once from this device if it has them, and fresh from the server after. */
@@ -75,6 +75,11 @@ export function usePack(): PackState {
     fetching: isFetching,
     retry: refetch,
   }
+}
+
+/** Asks the server again, however new the copy on this device is. */
+export function refreshPack(client: QueryClient): Promise<void> {
+  return client.prefetchQuery({ queryKey: ['pack', PAST], queryFn: fetchPack, staleTime: 0 })
 }
 
 /** Null means that the owner switched the puzzles off. As an answer, not an error, it lasts. */

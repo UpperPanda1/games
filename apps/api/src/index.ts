@@ -27,7 +27,7 @@ app.onError((error, c) => {
 app.route('/admin', admin)
 
 app.get('/packs/:pack', async (c) => {
-  const pack = await readPack(c.env.DB, c.req.param('pack'), Date.now())
+  const pack = await readPack(c.env.DB, c.req.param('pack'))
   if (!pack) return fail(c, 404, 'pack_off', 'These puzzles are not available')
   const etag = `W/"${pack.version}-${pack.count}"`
   c.header('etag', etag)
@@ -64,7 +64,7 @@ app.post('/rooms', smallBody, async (c) => {
   if (!success) return fail(c, 429, 'slow_down', 'Too many new rooms. Try again in a minute')
 
   // Otherwise the friends would only find out when the game should start.
-  if (config.data.words === 'past' && !(await readPack(c.env.DB, 'past', Date.now()))) {
+  if (config.data.words === 'past' && !(await readPack(c.env.DB, 'past'))) {
     return fail(c, 409, 'pack_off', 'Past puzzles are not available. Pick other words')
   }
 

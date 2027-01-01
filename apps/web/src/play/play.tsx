@@ -1,5 +1,6 @@
 import {
   answerAt,
+  begunCount,
   checkGuess,
   dayOf,
   keyMarks,
@@ -34,6 +35,14 @@ export function Play() {
   const text = useParams().no ?? ''
   const pack = usePack()
   const words = useWords()
+  const no = /^\d{1,5}$/.test(text) ? Number(text) : -1
+  // Someone sent a link to a day that came after the copy on this device.
+  const unknown = pack.data && no >= pack.data.count && no < begunCount(Date.now())
+  const [asked, setAsked] = useState(false)
+  const { retry } = pack
+  useEffect(() => {
+    if (unknown && !asked) retry().finally(() => setAsked(true))
+  }, [unknown, asked, retry])
 
   if (pack.problem) return <PackProblem pack={pack} />
   if (words.isError) {
@@ -44,14 +53,13 @@ export function Play() {
       </Problem>
     )
   }
-  if (!pack.data) return <main className={styles.page} aria-busy="true" />
+  if (!pack.data || (unknown && !asked)) return <main className={styles.page} aria-busy="true" />
 
-  const no = /^\d{1,5}$/.test(text) ? Number(text) : -1
   const answer = answerAt(pack.data, no)
   if (answer === null) {
     return (
       <Problem title="There is no puzzle here">
-        The archive goes from #0 to #{pack.data.count - 1}. A new one opens a day after it was live.
+        The archive goes from #0 to #{pack.data.count - 1}. A new one comes every day.
       </Problem>
     )
   }

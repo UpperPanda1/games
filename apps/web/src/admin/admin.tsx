@@ -1,9 +1,9 @@
 import { type AdminOverview, dayOf, WORD_LENGTH } from '@games/core'
-import { type UseMutationResult, useMutation } from '@tanstack/react-query'
+import { type UseMutationResult, useMutation, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { longDate } from '../lib/dates.ts'
-import { RequestError, request } from '../lib/queries.ts'
+import { RequestError, refreshPack, request } from '../lib/queries.ts'
 import controls from '../ui/controls.module.css'
 import { ErrorText } from '../ui/error-text.tsx'
 import styles from './admin.module.css'
@@ -21,6 +21,7 @@ type Send = UseMutationResult<AdminOverview, Error, Change>
 
 /** Every request answers with a fresh overview, so the last answer is all the page needs. */
 function useAdmin(key: string, onAnswer: (overview: AdminOverview) => void): Send {
+  const client = useQueryClient()
   return useMutation({
     mutationFn: async ({ path = '', method, body }: Change) => {
       const response = await request(`/api/admin${path}`, {
@@ -30,7 +31,11 @@ function useAdmin(key: string, onAnswer: (overview: AdminOverview) => void): Sen
       })
       return response.json()
     },
-    onSuccess: onAnswer,
+    onSuccess: (overview, { method }) => {
+      onAnswer(overview)
+      // The owner looks at the site next, and a recent copy would not show what has changed.
+      if (method) void refreshPack(client)
+    },
   })
 }
 
@@ -140,7 +145,7 @@ function NextDay({ adminKey, overview: { next, due, count }, onAnswer }: PartPro
             ? 'The archive is up to date.'
             : `${due} ${due === 1 ? 'day is' : 'days are'} due.`}{' '}
           Next is #{next.no}, {longDate(next.day)}. A day can be added once it has begun, and
-          players see it when it is over everywhere.
+          players get it at once.
         </p>
         <div className={styles.fields}>
           <Field label="Word" value={word} onChange={edit(setWord)} />

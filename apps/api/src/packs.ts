@@ -1,25 +1,20 @@
-import { openCount, WORD_LENGTH } from '@games/core'
+import { WORD_LENGTH } from '@games/core'
 
 export interface OpenPack {
   version: number
   count: number
-  /** Every open answer in number order, joined. Not encoded. */
+  /** Every answer in number order, joined. Not encoded. */
   answers: string
 }
 
-/** The part of a pack that may be played at this moment, or null if it is off or unknown. */
-export async function readPack(
-  db: D1Database,
-  pack: string,
-  now: number,
-): Promise<OpenPack | null> {
+/** A pack, or null if it is off or unknown. A day can be played as soon as it is stored. */
+export async function readPack(db: D1Database, pack: string): Promise<OpenPack | null> {
   const row = await db
     .prepare('SELECT version, answers FROM packs WHERE pack = ? AND enabled = 1')
     .bind(pack)
     .first<{ version: number; answers: string }>()
   if (!row) return null
-  const count = Math.min(row.answers.length / WORD_LENGTH, openCount(now))
-  return { version: row.version, count, answers: row.answers.slice(0, count * WORD_LENGTH) }
+  return { ...row, count: row.answers.length / WORD_LENGTH }
 }
 
 /**

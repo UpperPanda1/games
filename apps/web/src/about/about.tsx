@@ -19,7 +19,7 @@ export function About() {
         <h1>About {SITE_NAME}</h1>
         <p>
           Every daily five-letter word puzzle since June 19, 2021, to play in any order, alone or in
-          a live room with friends. A new day opens once that date has ended everywhere on Earth.
+          a live room with friends. A new one comes every day.
         </p>
         <p>
           This is an independent, unofficial site. It is not linked to The New York Times, which

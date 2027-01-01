@@ -20,11 +20,10 @@ describe('GET /api/packs/past', () => {
     expect(WORDS.map((_, no) => answerAt(pack, no))).toEqual(WORDS)
   })
 
-  it('holds back a day until it has ended everywhere', async () => {
-    vi.useFakeTimers({ now: Date.parse('2021-06-23T11:59:59Z'), toFake: ['Date'] })
-    expect(decodePack(await (await get('/api/packs/past')).text()).count).toBe(3)
-    vi.setSystemTime(Date.parse('2021-06-23T12:00:00Z'))
-    expect(decodePack(await (await get('/api/packs/past')).text()).count).toBe(4)
+  it('hands out every day it has, also one that is still going on', async () => {
+    // #9 is June 28, 2021.
+    vi.useFakeTimers({ now: Date.parse('2021-06-28T09:00:00Z'), toFake: ['Date'] })
+    expect(decodePack(await (await get('/api/packs/past')).text()).count).toBe(10)
   })
 
   it('answers "not changed" to a browser that has the latest', async () => {

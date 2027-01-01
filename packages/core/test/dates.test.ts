@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { begunCount, dayOf, findPuzzles, numberOf, openCount } from '../src/dates.ts'
+import { begunCount, dayOf, endedCount, findPuzzles, numberOf } from '../src/dates.ts'
 
 describe('puzzle dates', () => {
   it.each([
@@ -20,10 +20,10 @@ describe('puzzle dates', () => {
   })
 })
 
-describe('openCount', () => {
-  const at = (iso: string) => openCount(Date.parse(iso))
+describe('endedCount', () => {
+  const at = (iso: string) => endedCount(Date.parse(iso))
 
-  it('opens a day at 12:00 UTC on the next day', () => {
+  it('counts a day from 12:00 UTC on the next day', () => {
     expect(at('2021-06-20T11:59:59.999Z')).toBe(0)
     expect(at('2021-06-20T12:00:00Z')).toBe(1)
     expect(at('2026-12-31T11:59:59Z')).toBe(2020)
