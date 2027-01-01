@@ -3,8 +3,8 @@ name: Add puzzle days
 on:
   schedule:
     # A day opens to players at 12:00 UTC. The second run catches a late list.
-    - cron: '30 10 * * *'
-    - cron: '30 12 * * *'
+    - cron: "30 10 * * *"
+    - cron: "30 12 * * *"
   workflow_dispatch:
 
 permissions:

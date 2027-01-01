@@ -17,15 +17,30 @@ async function read(url) {
   return response.text()
 }
 
-async function admin(path, body) {
+// A parser's own message quotes the text, which here holds answers.
+function parse(text, what) {
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new Error(`${what} is not valid JSON`)
+  }
+}
+
+async function admin(path, body, retry = true) {
   const response = await get(new URL(`/api/admin${path}`, SITE_URL), {
     ...(body && { method: 'POST', body: JSON.stringify(body) }),
     headers: { authorization: `Bearer ${ADMIN_KEY}`, 'content-type': 'application/json' },
   })
-  const data = await response.json()
+  // The site takes 30 requests a minute, which a long catch-up passes.
+  if (response.status === 429 && retry) {
+    await new Promise((done) => setTimeout(done, 61_000))
+    return admin(path, body, false)
+  }
+  const data = parse(await response.text(), `The site's answer (${response.status})`)
   // The server's message can contain the word, so only its code is shown.
-  if (!response.ok)
-    throw new Error(`The site answered ${response.status} ${data.error?.code ?? data.code ?? ''}`)
+  if (!response.ok) {
+    throw new Error(`The site answered ${response.status} ${data.error?.code ?? ''}`)
+  }
   return data
 }
 
@@ -36,7 +51,8 @@ const first = new Map(
     .split('\n')
     .map((line) => line.trim().split(/\s+/)),
 )
-const second = JSON.parse(siteText).answers
+const second = parse(siteText, 'The second list').answers
+if (!second) throw new Error('The second list has changed its shape')
 
 let overview = await admin('')
 while (true) {
