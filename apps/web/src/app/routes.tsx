@@ -1,4 +1,4 @@
-import type { RouteObject } from 'react-router'
+import { Navigate, type RouteObject } from 'react-router'
 import { Archive } from '../archive/archive.tsx'
 import { Latest } from '../play/latest.tsx'
 import { Play } from '../play/play.tsx'
@@ -26,10 +26,8 @@ export const routes: RouteObject[] = [
         path: 'friends',
         lazy: async () => ({ Component: (await import('../friends/friends.tsx')).FriendsPage }),
       },
-      {
-        path: 'friends/:username',
-        lazy: async () => ({ Component: (await import('../friends/friend.tsx')).FriendPage }),
-      },
+      // Each friend had a page of their own once.
+      { path: 'friends/:username', element: <Navigate to="/friends" replace /> },
       {
         path: 'settings',
         lazy: async () => ({ Component: (await import('../settings/settings.tsx')).SettingsPage }),

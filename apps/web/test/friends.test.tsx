@@ -1,4 +1,4 @@
-import { type Circle, type Comparison, encodePack, type Friend } from '@games/core'
+import { type Circle, encodePack, type Friend } from '@games/core'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
@@ -201,86 +201,80 @@ describe('the friends page', () => {
 })
 
 describe('the leaderboard', () => {
+  const board = () => screen.getByRole('table', { name: 'Leaderboard' })
   const rows = () =>
-    within(screen.getByRole('table', { name: 'Leaderboard' }))
+    within(board())
       .getAllByRole('row')
       .slice(1)
-      .map((row) => row.textContent)
+      .map((row) => [...row.children].map((cell) => cell.textContent).join(' | '))
+  const sorted = () =>
+    within(board())
+      .getAllByRole('columnheader')
+      .filter((header) => header.hasAttribute('aria-sort'))
+      .map((header) => `${header.textContent} ${header.getAttribute('aria-sort')}`)
+  const cleo = person('cleo', { points: 9, played: 10, won: 7, guesses: 30, streak: 4 })
 
-  it('ranks you among your friends, by whatever you choose', async () => {
-    circle = { ...EMPTY, friends: [BEN] }
+  it('sets every figure of everyone side by side, and ranks by the one you choose', async () => {
+    circle = { ...EMPTY, friends: [BEN, { ...cleo, roomsPlayed: 3, roomsWon: 2 }] }
     open('/friends')
     await screen.findByRole('heading', { name: 'Leaderboard' })
-    expect(rows()).toEqual(['1Ben9 points', '2You4 points'])
-    fireEvent.click(screen.getByLabelText('Average'))
-    expect(rows()).toEqual(['1Ben3.50', '–You3 of 10 puzzles'])
-    fireEvent.click(screen.getByLabelText('Success'))
-    expect(rows()[0]).toBe('1Ben95%')
-    fireEvent.click(screen.getByLabelText('Rooms won'))
-    expect(rows()).toEqual(['–You0 of 0', '–Ben0 of 0'])
+    expect(sorted()).toEqual(['This week descending'])
+    expect(rows()).toEqual([
+      '1 | Ben | 9 | 3.50 | 19 of 20 | 95% | 0 | 0',
+      '1 | cleo | 9 | 3.00 | 7 of 10 | 70% | 4 | 2 of 3',
+      '3 | You | 4 | – | 3 of 3 | – | 0 | 0',
+    ])
+    expect(screen.getByText(/A dash means fewer than 10 finished puzzles/)).toBeTruthy()
+
+    press('Average')
+    expect(sorted()).toEqual(['Average ascending'])
+    expect(rows().map((row) => row.slice(0, 7))).toEqual(['1 | cle', '2 | Ben', '– | You'])
+    press('Rooms won')
+    expect(rows().map((row) => row.slice(0, 7))).toEqual(['1 | cle', '– | You', '– | Ben'])
+  })
+})
+
+describe('without friends', () => {
+  it('there is no board, only the way to get some', async () => {
+    open('/friends')
+    expect(await screen.findByRole('heading', { name: 'No friends yet' })).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
   })
 })
 
 describe('one friend', () => {
-  const COMPARISON: Comparison = {
-    you: person('ana', { played: 3, won: 3 }),
-    friend: BEN,
-    friendsSince: Date.parse('2026-12-01T10:00:00Z'),
-    shared: [
-      { no: 90, you: 2, friend: 6 },
-      { no: 80, you: 4, friend: 4 },
-      { no: 70, you: 7, friend: 3 },
-      { no: 60, you: 3, friend: 4 },
-    ],
-  }
   beforeEach(() => {
-    answer = (path) => (path === '/api/friends/ben_1' ? Response.json(COMPARISON) : undefined)
+    circle = { ...EMPTY, friends: [BEN] }
   })
 
-  it('is set against you on the puzzles you share', async () => {
-    open('/friends/Ben_1')
-    expect(await screen.findByRole('heading', { name: 'You against Ben' })).toBeTruthy()
-    const text = (term: string) => screen.getByText(term).nextSibling?.textContent
-    expect(['You did better', 'The same', 'They did better'].map(text)).toEqual(['2', '1', '1'])
-    expect(screen.getByText('Solved in 4: you 1, Ben 2')).toBeTruthy()
-    expect(screen.getByText('Not solved: you 1, Ben 0')).toBeTruthy()
-    expect(screen.getByText('You X, Ben 3')).toBeTruthy()
-    expect(screen.queryByRole('link', { name: '#60' })).toBeNull()
-  })
-
-  it('goes after a second look', async () => {
-    const router = open('/friends/ben_1')
-    await screen.findByRole('heading', { name: 'You against Ben' })
-    press('Remove friend')
+  it('goes after a second look, from the list and the board', async () => {
+    open('/friends')
+    await screen.findByRole('button', { name: 'Remove Ben' })
+    press('Remove Ben')
     expect(calls.some((call) => call.startsWith('DELETE'))).toBe(false)
-    answer = () => undefined
+    press('Keep')
+    expect(document.activeElement?.textContent).toBe('Remove')
+    press('Remove Ben')
+    circle = EMPTY
     press('Yes, remove')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/friends'))
+    expect(await screen.findByText('Ben is no longer your friend')).toBeTruthy()
     expect(calls).toContain('DELETE /api/friends/ben_1')
+    expect(screen.queryByText('Ben')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'No friends yet' })).toBeTruthy()
   })
 
-  it('goes from the screen when the friendship is over', async () => {
-    const router = open('/friends/ben_1')
-    await screen.findByRole('heading', { name: 'You against Ben' })
-    answer = (path, { method = 'GET' }) =>
-      path === '/api/friends/ben_1' && method === 'GET'
-        ? refusal(404, 'no_friend', 'Not one of your friends')
-        : undefined
-    press('Remove friend')
+  it('stays when the server does not answer', async () => {
+    answer = (_, { method }) => (method === 'DELETE' ? refusal(500, '', 'Broken') : undefined)
+    open('/friends')
+    await screen.findByRole('button', { name: 'Remove Ben' })
+    press('Remove Ben')
     press('Yes, remove')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/friends'))
-    await act(() => router.navigate('/friends/ben_1'))
-    expect(await screen.findByText('Not one of your friends.')).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'You against Ben' })).toBeNull()
+    expect((await screen.findByRole('alert')).textContent).toBe('Broken')
   })
 
-  it('is nobody for a stranger', async () => {
-    answer = (path) =>
-      path === '/api/friends/cleo'
-        ? refusal(404, 'no_friend', 'Not one of your friends')
-        : undefined
-    open('/friends/cleo')
-    expect(await screen.findByText('Not one of your friends.')).toBeTruthy()
+  it('has no page any more, and an old link leads to everyone', async () => {
+    const router = open('/friends/ben_1')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/friends'))
   })
 })
 

@@ -1,104 +1,111 @@
-import { type Circle, ENOUGH_GAMES, type Friend, type Ranking, rank } from '@games/core'
+import { type Circle, ENOUGH_GAMES, type Friend, figure, type Ranking, rank } from '@games/core'
 import { useState } from 'react'
-import { Link } from 'react-router'
-import { Choices } from '../ui/choices.tsx'
 import controls from '../ui/controls.module.css'
 import styles from './friends.module.css'
 
-interface Kind {
-  value: Ranking
+interface Column {
+  by: Ranking
   label: string
   note: string
   show(value: number, person: Friend): string
 }
 
-const few = `Everyone with ${ENOUGH_GAMES} finished puzzles has a place.`
-
-const KINDS: readonly Kind[] = [
+const COLUMNS: readonly Column[] = [
   {
-    value: 'week',
+    by: 'week',
     label: 'This week',
     note: 'Points for solving: 6 with one guess, down to 1 with six. The first 10 puzzles of a day count. Starts again on Monday, 0:00 UTC.',
-    show: (value) => `${value} ${value === 1 ? 'point' : 'points'}`,
+    show: String,
   },
   {
-    value: 'average',
+    by: 'average',
     label: 'Average',
-    note: `Guesses for each puzzle, a miss as 7. ${few}`,
+    note: 'Guesses for each puzzle, a miss as 7.',
     show: (value) => value.toFixed(2),
   },
   {
-    value: 'solved',
+    by: 'solved',
     label: 'Solved',
-    note: 'All puzzles solved so far.',
-    show: (value) => value.toLocaleString('en'),
+    note: 'Puzzles solved, of all that were finished.',
+    show: (value, { played }) => `${value.toLocaleString('en')} of ${played.toLocaleString('en')}`,
   },
   {
-    value: 'rate',
+    by: 'rate',
     label: 'Success',
-    note: `The share of finished puzzles that were solved. ${few}`,
+    note: 'The share of finished puzzles that were solved.',
     show: (value) => `${Math.round(value)}%`,
   },
   {
-    value: 'streak',
+    by: 'streak',
     label: 'Best streak',
     note: 'The most puzzles solved in a row.',
     show: (value) => value.toLocaleString('en'),
   },
   {
-    value: 'rooms',
+    by: 'rooms',
     label: 'Rooms won',
     note: 'Games in live rooms that at least two people with an account finished.',
-    show: (value, { roomsPlayed }) => `${value} of ${roomsPlayed}`,
+    show: (value, { roomsPlayed }) => (roomsPlayed === 0 ? '0' : `${value} of ${roomsPlayed}`),
   },
 ]
 
+/** Everyone with every figure. The heading of a column ranks by it. */
 export function Leaderboard({ circle: { you, friends } }: { circle: Circle }) {
-  const [kind, setKind] = useState<Ranking>('week')
-  const chosen = KINDS.find(({ value }) => value === kind)
+  const [by, setBy] = useState<Ranking>('week')
+  const people = [you, ...friends]
   return (
     <section className={controls.panel} aria-labelledby="board">
       <h2 id="board">Leaderboard</h2>
-      <Choices
-        legend="Ranked by"
-        name="board"
-        value={kind}
-        options={KINDS}
-        onChange={(value) => setKind(value)}
-      />
-      <p className={styles.note}>{chosen?.note}</p>
-      <table className={styles.board} aria-labelledby="board">
-        <thead className="sr-only">
-          <tr>
-            <th scope="col">Place</th>
-            <th scope="col">Player</th>
-            <th scope="col">{chosen?.label}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rank(kind, [you, ...friends]).map(({ person, value, place }) => (
-            <tr key={person.username} data-you={person === you || undefined}>
-              <td>
-                <span className={styles.place} data-place={place ?? undefined}>
-                  {place ?? '–'}
-                </span>
-              </td>
-              <th scope="row">
-                {person === you ? (
-                  'You'
-                ) : (
-                  <Link to={`/friends/${person.username}`}>{person.name}</Link>
-                )}
+      <div className={styles.scroll}>
+        <table className={styles.board} aria-labelledby="board">
+          <thead>
+            <tr>
+              <th scope="col">
+                <span className="sr-only">Place</span>
               </th>
-              <td>
-                {value === null
-                  ? `${person.played} of ${ENOUGH_GAMES} puzzles`
-                  : chosen?.show(value, person)}
-              </td>
+              <th scope="col">Player</th>
+              {COLUMNS.map((column) => (
+                <th
+                  key={column.by}
+                  scope="col"
+                  aria-sort={
+                    column.by !== by ? undefined : by === 'average' ? 'ascending' : 'descending'
+                  }
+                >
+                  <button type="button" onClick={() => setBy(column.by)}>
+                    {column.label}
+                  </button>
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rank(by, people).map(({ person, place }) => (
+              <tr key={person.username} data-you={person === you || undefined}>
+                <td>
+                  <span className={styles.place} data-place={place ?? undefined}>
+                    {place ?? '–'}
+                  </span>
+                </td>
+                <th scope="row">{person === you ? 'You' : person.name}</th>
+                {COLUMNS.map((column) => {
+                  const value = figure(column.by, person)
+                  return (
+                    <td key={column.by} data-chosen={column.by === by || undefined}>
+                      {value === null ? '–' : column.show(value, person)}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={styles.note} role="status">
+        {COLUMNS.find((column) => column.by === by)?.note}
+        {people.some(({ played }) => played < ENOUGH_GAMES) &&
+          ` A dash means fewer than ${ENOUGH_GAMES} finished puzzles.`}
+      </p>
     </section>
   )
 }

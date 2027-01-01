@@ -1,7 +1,6 @@
 import {
   bestStreak,
   type Circle,
-  type Comparison,
   cleanUsername,
   type Friend,
   type FriendResult,
@@ -327,47 +326,4 @@ friends.get('/puzzles/:no', async (c) => {
     guesses: guesses.split(','),
   }))
   return c.json(played)
-})
-
-friends.get('/:username', async (c) => {
-  const friend = await idOf(c)
-  const { DB } = c.env
-  const { id } = c.var.account
-  const since =
-    friend === null
-      ? null
-      : await DB.prepare(`SELECT since FROM (${FRIENDS}) WHERE id = ?2`)
-          .bind(id, friend)
-          .first<number>('since')
-  // The same answer for a stranger as for a name that nobody has.
-  if (friend === null || since === null) {
-    return fail(c, 404, 'no_friend', 'This player is not one of your friends')
-  }
-  const now = Date.now()
-  await countAgain(DB, id, now)
-  const [people, shared] = await DB.batch<Record<string, unknown>>([
-    DB.prepare(
-      `SELECT circle.id = ?1 AS you, ${FIGURES}
-       FROM (SELECT ?1 AS id UNION ALL SELECT ?3) circle ${WITH_FIGURES}`,
-    ).bind(id, weekStart(now), friend),
-    DB.prepare(
-      `SELECT mine.no, CASE mine.status WHEN 'lost' THEN 7 ELSE mine.n END AS you,
-              CASE theirs.status WHEN 'lost' THEN 7 ELSE theirs.n END AS friend
-       FROM results mine CROSS JOIN results theirs
-         ON theirs.user_id = ?2 AND theirs.pack = mine.pack AND theirs.no = mine.no
-       WHERE mine.user_id = ?1 AND mine.pack = 'past'
-         AND mine.finished_at IS NOT NULL AND theirs.finished_at IS NOT NULL
-       ORDER BY mine.no DESC`,
-    ).bind(id, friend),
-  ])
-  const rows = (people?.results ?? []) as unknown as (FigureRow & { you: number })[]
-  const [mine, theirs] = [rows.find((row) => row.you === 1), rows.find((row) => row.you !== 1)]
-  if (!mine || !theirs) throw new Error('A friend without an account')
-  const comparison: Comparison = {
-    you: friendOf(mine),
-    friend: friendOf(theirs),
-    friendsSince: since,
-    shared: (shared?.results ?? []) as unknown as Comparison['shared'],
-  }
-  return c.json(comparison)
 })

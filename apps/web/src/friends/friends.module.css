@@ -1,5 +1,7 @@
 .page {
   display: grid;
+  /* Or the leaderboard would make the page as wide as itself. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-16);
   max-width: 1040px;
   margin-inline: auto;
@@ -80,22 +82,6 @@
   }
 }
 
-.spread {
-  display: grid;
-  gap: var(--space-8);
-}
-
-.spread li {
-  display: grid;
-  grid-template-columns: 1.5rem 1fr;
-  align-items: center;
-}
-
-.spread li > :nth-child(2) {
-  display: grid;
-  gap: 2px;
-}
-
 .list li {
   display: flex;
   flex-wrap: wrap;
@@ -121,17 +107,26 @@
   font-size: var(--size-14);
 }
 
-.friend {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--space-12);
-  min-height: 48px;
-  text-decoration: none;
+/* Rarely needed, so it does not compete with the names. */
+.quiet {
+  min-height: 44px;
+  padding: 0 var(--space-8);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
 }
 
-.friend:hover strong {
-  text-decoration: underline;
+.quiet:hover {
+  color: var(--text);
+}
+
+/* The question before a friend goes, below the name. */
+.sure {
+  display: grid;
+  flex-basis: 100%;
+  gap: var(--space-12);
+  padding-bottom: var(--space-12);
 }
 
 .note {
@@ -140,38 +135,90 @@
   font-size: var(--size-14);
 }
 
-.board {
-  width: 100%;
-  border-collapse: collapse;
+.note:last-child {
+  margin-bottom: 0;
 }
 
-.board td,
-.board th {
+/* A phone shows the names and the first figures. The rest comes by moving the table sideways. */
+.scroll {
+  overflow-x: auto;
+  /* Keeps a heading that gets the focus clear of the names. */
+  scroll-padding-left: 10.5rem;
+}
+
+.board {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.board :is(td, th) {
   height: 52px;
   padding: var(--space-4) var(--space-8);
   border-top: 1px solid var(--line);
+  background: var(--surface);
   font-weight: 400;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-.board tr > :first-child {
-  width: 52px;
-}
-
-.board tr > :last-child {
-  font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
 }
 
-.board tr[data-you] {
+.board thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: var(--size-14);
+}
+
+/* Place and player stay where they are. */
+.board tr > :nth-child(-n + 2) {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+}
+
+.board tr > :first-child {
+  width: 52px;
+  min-width: 52px;
+}
+
+.board tr > :nth-child(2) {
+  left: 52px;
+  min-width: 7rem;
+  max-width: 16rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.board tr[data-you] > * {
   background: var(--raised);
 }
 
-.board tr[data-you] th {
+.board tr[data-you] th,
+.board td[data-chosen] {
   font-weight: 700;
+}
+
+.board button {
+  min-height: 44px;
+  /* So that the words end where the figures end. */
+  margin-right: calc(-1 * var(--space-4));
+  padding: 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.board button:hover,
+.board [aria-sort] button {
+  color: var(--text);
+}
+
+/* Like the section you are in, at the top of the site. */
+.board [aria-sort] button {
+  box-shadow: inset 0 -2px var(--right);
+  font-weight: 600;
 }
 
 /* Places look like tiles: the first is in the right place, the next two are near it. */
@@ -235,119 +282,4 @@
   height: 20px;
   margin: 0;
   accent-color: var(--right);
-}
-
-.profile {
-  display: flex;
-  align-items: center;
-  gap: var(--space-16);
-}
-
-.duel {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-8);
-}
-
-.duel div {
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--line);
-  border-top: 4px solid var(--control);
-  border-radius: var(--corner-tile);
-}
-
-.duel div[data-side="you"] {
-  border-top-color: var(--right);
-}
-
-.duel div[data-side="friend"] {
-  border-top-color: var(--near);
-}
-
-.duel dt {
-  color: var(--muted);
-  font-size: var(--size-14);
-  overflow-wrap: anywhere;
-}
-
-.duel dd {
-  font-size: var(--size-28);
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-16);
-  margin-bottom: var(--space-8);
-  font-size: var(--size-14);
-}
-
-.legend span {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
-}
-
-.legend span::before {
-  width: 12px;
-  height: 12px;
-  border-radius: 2px;
-  background: var(--near);
-  content: "";
-}
-
-.legend span[data-side="you"]::before {
-  background: var(--right);
-}
-
-/* The number stands behind the bar, which leaves room for it. */
-.bar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
-  height: 16px;
-  font-size: var(--size-12);
-  line-height: 1;
-}
-
-.bar::before {
-  width: calc((100% - 3rem) * var(--share));
-  min-width: 2px;
-  height: 100%;
-  border-radius: 0 var(--corner-tile) var(--corner-tile) 0;
-  background: var(--near);
-  content: "";
-}
-
-.bar[data-side="you"]::before {
-  background: var(--right);
-}
-
-.figures {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.figures :is(td, th) {
-  padding: var(--space-8) 0 var(--space-8) var(--space-12);
-  border-top: 1px solid var(--line);
-  font-weight: 400;
-  text-align: right;
-  overflow-wrap: anywhere;
-}
-
-.figures thead :is(td, th) {
-  border-top: 0;
-  color: var(--muted);
-  font-size: var(--size-14);
-}
-
-.figures tr > :first-child {
-  padding-left: 0;
-  text-align: left;
 }

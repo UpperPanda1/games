@@ -2,7 +2,7 @@ const DAY = 86_400_000
 
 /** Friends and open requests of one player, together. */
 export const MOST_FRIENDS = 200
-/** Finished puzzles before an average or a share of wins has a place on a board. */
+/** Finished puzzles before an average or a share of wins has a place. */
 export const ENOUGH_GAMES = 10
 
 export interface Tally {
@@ -47,21 +47,6 @@ export interface Circle {
   showRooms: boolean
 }
 
-export interface Shared {
-  no: number
-  /** Guesses, with 7 for a miss. */
-  you: number
-  friend: number
-}
-
-export interface Comparison {
-  you: Friend
-  friend: Friend
-  friendsSince: number
-  /** Every puzzle that both have finished, newest puzzle first. */
-  shared: Shared[]
-}
-
 /** What a friend did with one puzzle. */
 export interface FriendResult {
   username: string
@@ -72,7 +57,7 @@ export interface FriendResult {
 export const RANKINGS = ['week', 'average', 'solved', 'rate', 'streak', 'rooms'] as const
 export type Ranking = (typeof RANKINGS)[number]
 
-/** The figure that a board goes by, or null if there is not enough to go by yet. */
+/** The figure that a ranking goes by, or null if there is not enough to go by yet. */
 export function figure(board: Ranking, tally: Tally): number | null {
   const { played, won } = tally
   switch (board) {

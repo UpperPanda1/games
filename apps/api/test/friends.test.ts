@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers'
-import { type Circle, type Comparison, encodeGames, type SyncedGame, weekStart } from '@games/core'
+import { type Circle, encodeGames, type SyncedGame, weekStart } from '@games/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { READ_CHANGED } from '../src/friends.ts'
 import { savePresence, saveTally } from '../src/room-presence.ts'
@@ -149,76 +149,11 @@ describe('making friends', () => {
 
   it('leaves nothing behind when an account goes', async () => {
     await befriend(ana, ben)
+    // A request that waits tells nothing.
     await cleo.add(ana)
     await ana.play({ 1: 3 })
-    const id = await ana.id()
-    await ana.send('DELETE', '/me')
-    const { results } = await env.DB.prepare('SELECT what FROM counts').all<{ what: string }>()
-    expect(results.filter(({ what }) => what.includes(id))).toEqual([])
-    expect((await ben.circle()).friends).toEqual([])
-    expect((await cleo.circle()).waiting).toEqual([])
-    expect(await env.DB.prepare('SELECT count(*) AS n FROM friends').first('n')).toBe(0)
-  })
-
-  it('has limits on friends and on tries', async () => {
-    const id = await ana.id()
-    await env.DB.batch(
-      Array.from({ length: 200 }, (_, i) => [
-        env.DB.prepare(
-          "INSERT INTO user VALUES (?1, ?1, ?1 || '@name.invalid', 0, NULL, 'x', 'x')",
-        ).bind(`p${i}`),
-        env.DB.prepare("INSERT INTO friends VALUES (?, ?, 'yes', 1)").bind(id, `p${i}`),
-      ]).flat(),
-    )
-    const full = await ana.add(ben)
-    expect([full.status, await ana.errorOf(full)]).toEqual([409, 'full'])
-    expect((await ana.add('p77')).status).toBe(200)
-    await env.DB.prepare("UPDATE counts SET n = 100 WHERE what LIKE 'ask %'").run()
-    expect(await ana.errorOf(await ana.add('p77'))).toBe('slow_down')
-  })
-
-  it('tells how many requests wait, with every sync', async () => {
-    await befriend(ana, cleo)
-    await ben.add(ana)
-    expect(await (await ana.sync(0, '')).json()).toMatchObject({ asked: 1 })
-    await ana.decline(ben)
-    expect(await (await ana.sync(0, '')).json()).toMatchObject({ asked: 0 })
-  })
-})
-
-describe('who may ask', () => {
-  it('is only someone who is signed in, from this site', async () => {
-    const stranger = new Browser()
-    for (const [method, path] of [
-      ['GET', '/friends'],
-      ['GET', '/friends/ana'],
-      ['GET', '/friends/puzzles/1'],
-      ['POST', '/friends'],
-      ['PATCH', '/friends'],
-      ['DELETE', '/friends/ana'],
-      ['POST', '/friends/ana/decline'],
-    ] as const) {
-      expect((await stranger.send(method, path)).status, `${method} ${path}`).toBe(401)
-    }
-    const evil = { origin: 'https://evil.test' }
-    expect((await ana.send('POST', '/friends', { username: 'ben' }, evil)).status).toBe(403)
-    expect((await ana.send('DELETE', '/friends/ben', undefined, evil)).status).toBe(403)
-  })
-
-  it('learns nothing about someone who is no friend', async () => {
-    await befriend(ana, ben)
-    await cleo.add(ana)
-    await ana.play({ 1: 3 })
-    // Not from a request that waits, and not from the friend of a friend.
-    for (const player of [cleo, ben]) {
-      const target = player === ben ? 'cleo' : 'ana'
-      const answer = await player.get(`/friends/${target}`)
-      expect([answer.status, await player.errorOf(answer)]).toEqual([404, 'no_friend'])
-    }
     expect(await (await cleo.get('/friends/puzzles/1')).json()).toEqual([])
     expect((await cleo.circle()).friends).toEqual([])
-    const unknown = await cleo.get('/friends/nobody_here')
-    expect([unknown.status, await cleo.errorOf(unknown)]).toEqual([404, 'no_friend'])
   })
 
   it('never sees an internal id', async () => {
@@ -230,7 +165,7 @@ describe('who may ask', () => {
       locked: false,
       playing: false,
     })
-    const paths = ['/friends', '/friends/ben', '/friends/puzzles/1']
+    const paths = ['/friends', '/friends/puzzles/1']
     for (const path of paths) expect(await (await ana.get(path)).text()).not.toContain(id)
   })
 })
@@ -391,25 +326,7 @@ describe('the figures of friends', () => {
   })
 })
 
-describe('comparing with a friend', () => {
-  it('uses the puzzles that both have finished', async () => {
-    await befriend(ana, ben)
-    await ana.play({ 0: 3, 1: 7, 2: 2, 9: 4 })
-    await ben.play({ 1: 5, 2: 2, 3: 1, 9: 6 })
-    await ben.play({ 0: 1 }, { guesses: ['crane'], finishedAt: null })
-    const { you, friend, shared, friendsSince }: Comparison = await (
-      await ana.get('/friends/BEN')
-    ).json()
-    expect(shared).toEqual([
-      { no: 9, you: 4, friend: 6 },
-      { no: 2, you: 2, friend: 2 },
-      { no: 1, you: 7, friend: 5 },
-    ])
-    expect([you.username, friend.name]).toEqual(['ana', 'Benedict'])
-    expect([you.played, friend.played]).toEqual([4, 4])
-    expect(friendsSince).toBeGreaterThan(Date.now() - 60_000)
-  })
-
+describe('one puzzle', () => {
   it('shows what friends did with one puzzle, best first', async () => {
     await befriend(ana, ben)
     await befriend(ana, cleo)

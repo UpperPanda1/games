@@ -9,7 +9,6 @@ import { setWaiting } from './requests.ts'
 const LOOK_EVERY = 30_000
 
 const keyOf = (id: string | undefined) => ['friends', id] as const
-export const friendKey = (id: string | undefined, username: string) => ['friend', id, username]
 
 export async function fetchOwn<T>(path: string, init?: RequestInit): Promise<T> {
   try {
@@ -60,11 +59,10 @@ export function useFriendChange() {
   const id = useAccount()?.id
   return useMutation({
     mutationFn: send,
-    onSuccess: (circle, change) => {
+    onSuccess: (circle) => {
       // An older answer that is still on its way must not replace this one.
       void client.cancelQueries({ queryKey: keyOf(id) })
       client.setQueryData(keyOf(id), took(circle))
-      if ('remove' in change) client.removeQueries({ queryKey: friendKey(id, change.remove) })
     },
   })
 }

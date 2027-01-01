@@ -32,7 +32,7 @@ async function play(page: Page, results: Record<number, string[]>) {
   }
 }
 
-test('two people become friends, compare and meet in a room', async ({
+test('two people become friends, share a leaderboard and meet in a room', async ({
   page: visitor,
   browser,
 }, info) => {
@@ -76,15 +76,17 @@ test('two people become friends, compare and meet in a room', async ({
     await expect(ana.getByRole('heading', { name: 'Playing now' })).toBeVisible({ timeout: 1000 })
   }).toPass()
   const rows = ana.getByRole('table', { name: 'Leaderboard' }).getByRole('row')
-  await expect(rows.nth(1)).toHaveText(/1\s*You\s*11 points/)
+  await expect(rows.nth(1)).toHaveText(/1\s*You\s*11\s*–\s*2 of 2/)
+  await expect(rows.nth(2)).toHaveText(/2\s*Benedetta-Maximilian\s*9\s*–\s*2 of 2/)
   await checkScreen(ana, info, 'friends')
-  await ana.getByText('Average', { exact: true }).click()
-  await expect(rows.nth(1)).toHaveText(/2 of 10 puzzles/)
-  await checkScreen(ana, info, 'friends-average')
-
-  await ana.getByRole('link', { name: 'Benedetta-Maximilian', exact: true }).click()
-  await expect(ana.getByRole('heading', { name: /^You against/ })).toBeVisible()
-  await checkScreen(ana, info, 'friend')
+  // Out of view on a phone, until the table moves. The names stay where they are.
+  await ana.getByRole('button', { name: 'Rooms won' }).click()
+  await expect(ana.getByRole('columnheader', { name: 'Rooms won' })).toHaveAttribute(
+    'aria-sort',
+    'descending',
+  )
+  await expect(rows.nth(2).getByRole('rowheader')).toBeInViewport({ ratio: 1 })
+  await checkScreen(ana, info, 'friends-rooms')
 
   await ana.getByRole('link', { name: 'Join Benedetta-Maximilian' }).click()
   await expect(ana.getByText('Waiting for Benedetta-Maximilian to start')).toBeVisible()
@@ -104,10 +106,8 @@ test('two people become friends, compare and meet in a room', async ({
   await ana.goto('/friends')
   await expect(ana.getByRole('heading', { name: 'Leaderboard' })).toBeVisible()
   await checkScreen(ana, info, 'friends-light')
-  await ana.goto(`/friends/${bens}`)
-  await expect(ana.getByRole('heading', { name: /^You against/ })).toBeVisible()
-  await checkScreen(ana, info, 'friend-light')
-  await ana.getByRole('button', { name: 'Remove friend' }).click()
+  await ana.getByRole('button', { name: 'Remove Benedetta-Maximilian' }).click()
+  await checkScreen(ana, info, 'friends-remove')
   await ana.getByRole('button', { name: 'Yes, remove' }).click()
   await expect(ana.getByRole('heading', { name: 'No friends yet' })).toBeVisible()
   await ben.goto('/friends')

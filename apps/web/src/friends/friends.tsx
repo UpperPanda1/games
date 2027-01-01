@@ -1,4 +1,4 @@
-import { type Circle, cleanUsername, usernameProblem } from '@games/core'
+import { type Circle, cleanUsername, type Friend, usernameProblem } from '@games/core'
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAccount } from '../lib/account.ts'
@@ -64,9 +64,9 @@ function SignedOut({ invited }: { invited: string }) {
       <section className={controls.panel} data-accent="right">
         <h2>{invited ? `${invited} wants to be friends` : 'Play with people you know'}</h2>
         <ul className={styles.points}>
-          <li>See who leads this week, on average, in streaks and in rooms</li>
+          <li>Compare everyone on one board: this week, averages, streaks, rooms</li>
           <li>Join a friend's live room with one tap</li>
-          <li>Compare your results on the same puzzles</li>
+          <li>See how they did on a puzzle once you have finished it</li>
         </ul>
         <Link className={controls.primary} to="/account" state={{ back }}>
           Sign in or create an account
@@ -162,10 +162,10 @@ function Everything({ tell }: { tell: Tell }) {
       )}
       <Requests circle={data} tell={tell} />
       <FriendRooms circle={data} />
+      {data.friends.length > 0 && <Leaderboard circle={data} />}
       <div className={styles.columns}>
-        <Leaderboard circle={data} />
+        <List circle={data} tell={tell} />
         <div className={styles.column}>
-          <List circle={data} />
           <Add />
           <Waiting circle={data} tell={tell} />
           <Declined circle={data} tell={tell} />
@@ -240,30 +240,79 @@ function Who({ name, username }: { name: string; username: string }) {
   )
 }
 
-function List({ circle: { friends } }: { circle: Circle }) {
+function List({ circle: { friends }, tell }: { circle: Circle; tell: Tell }) {
   return (
     <section className={controls.panel} aria-labelledby="friends">
       <h2 id="friends">{friends.length === 0 ? 'No friends yet' : `Friends, ${friends.length}`}</h2>
       {friends.length === 0 ? (
         <p className={styles.muted}>
-          Add someone by username, or send them your link. The board fills as you play.
+          Add someone by username, or send them your link. A leaderboard then compares all of you.
         </p>
       ) : (
         <ul className={styles.list}>
           {friends
             .toSorted((a, b) => a.name.localeCompare(b.name))
-            .map(({ name, username, won }) => (
-              <li key={username}>
-                <Link className={styles.friend} to={`/friends/${username}`}>
-                  <Initial name={name} />
-                  <Who name={name} username={username} />
-                  <span className={styles.muted}>{won.toLocaleString('en')} solved</span>
-                </Link>
-              </li>
+            .map((friend) => (
+              <Person key={friend.username} friend={friend} tell={tell} />
             ))}
         </ul>
       )}
     </section>
+  )
+}
+
+/** A friend, who goes only after a second look. */
+function Person({ friend: { name, username }, tell }: { friend: Friend; tell: Tell }) {
+  const [step, setStep] = useState<'' | 'sure' | 'kept'>('')
+  const change = useFriendChange()
+  return (
+    <li>
+      <Initial name={name} />
+      <Who name={name} username={username} />
+      {step !== 'sure' ? (
+        <button
+          type="button"
+          className={styles.quiet}
+          aria-label={`Remove ${name}`}
+          // biome-ignore lint/a11y/noAutofocus: the button that had the focus is gone
+          autoFocus={step === 'kept'}
+          onClick={() => setStep('sure')}
+        >
+          Remove
+        </button>
+      ) : (
+        <div className={styles.sure}>
+          <p className={styles.muted}>
+            Remove {name}? Neither of you will see the other's games and rooms any more.
+          </p>
+          <div className={styles.row}>
+            <button
+              type="button"
+              className={controls.danger}
+              disabled={change.isPending}
+              onClick={() =>
+                change.mutate(
+                  { remove: username },
+                  { onSuccess: () => tell(`${name} is no longer your friend`) },
+                )
+              }
+            >
+              Yes, remove
+            </button>
+            <button
+              type="button"
+              className={controls.button}
+              // biome-ignore lint/a11y/noAutofocus: the button that had the focus is gone
+              autoFocus
+              onClick={() => setStep('kept')}
+            >
+              Keep
+            </button>
+          </div>
+          <ErrorText error={change.error} />
+        </div>
+      )}
+    </li>
   )
 }
 
