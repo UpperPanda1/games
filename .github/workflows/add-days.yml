@@ -2,9 +2,11 @@ name: Add puzzle days
 
 on:
   schedule:
-    # A day opens to players at 12:00 UTC. The second run catches a late list.
-    - cron: "30 10 * * *"
-    - cron: "30 12 * * *"
+    # Every hour, so that a day shows soon after one of the lists has it. Away from the full
+    # hour, when GitHub drops runs.
+    - cron: "17 1-23 * * *"
+    # The only run that fails when a day is missing. That day ended 12 hours before.
+    - cron: "17 0 * * *"
   workflow_dispatch:
 
 permissions:
@@ -17,12 +19,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - run: node scripts/add-days.mjs
+      - run: node data/scripts/add-days.ts
         env:
           SITE_URL: ${{ vars.SITE_URL }}
           ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          ALARM: ${{ github.event.schedule != '17 1-23 * * *' }}
