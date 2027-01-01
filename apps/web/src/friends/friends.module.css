@@ -142,6 +142,8 @@
 /* A phone shows the names and the first figures. The rest comes by moving the table sideways. */
 .scroll {
   overflow-x: auto;
+  /* Or the names would lie over the bar at the bottom of a phone. */
+  isolation: isolate;
   /* Keeps a heading that gets the focus clear of the names. */
   scroll-padding-left: 10.5rem;
 }

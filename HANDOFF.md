@@ -79,10 +79,10 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 | --- | --- |
 | `pnpm check` | Clean |
 | `pnpm test` | 625 tests pass |
-| `pnpm e2e` | Runs in Chromium on GitHub with every push. See the last "Checks" run there |
+| `pnpm e2e` | 46 pass in Chromium on GitHub. Five run on desktop only, so phone skips them |
 | `wrangler deploy --dry-run` | Passed at the end of phase 2 |
 
-A fresh reader reviewed each phase and found 14, 13 and 17 flaws, and 8 more when checking the fixes of phase 2. All are fixed, each with a test where one was possible. Phase 5 had eleven, see [docs/phase-5.md](docs/phase-5.md). The new puzzle screen had nine more and the password accounts twelve, see [docs/phase-3.md](docs/phase-3.md). The others are in [docs/phase-0.md](docs/phase-0.md), [docs/phase-1.md](docs/phase-1.md) and [docs/phase-2.md](docs/phase-2.md).
+A fresh reader reviewed each phase and found 14, 13 and 17 flaws, and 8 more when checking the fixes of phase 2. All are fixed, each with a test where one was possible. Phase 5 had twelve, see [docs/phase-5.md](docs/phase-5.md). The new puzzle screen had nine more and the password accounts twelve, see [docs/phase-3.md](docs/phase-3.md). The others are in [docs/phase-0.md](docs/phase-0.md), [docs/phase-1.md](docs/phase-1.md) and [docs/phase-2.md](docs/phase-2.md).
 
 ## What is left for rooms
 

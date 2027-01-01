@@ -51,7 +51,7 @@ Nothing was broken. The code held every day back until 12:00 UTC of the next day
 
 ## What the second reader found
 
-Nothing critical. Eleven flaws, all fixed:
+Nothing critical. Eleven flaws, and one more in the pictures afterwards. All are fixed:
 
 | Finding | What changed |
 | --- | --- |
@@ -62,6 +62,7 @@ Nothing critical. Eleven flaws, all fixed:
 | The alarm went on for 14 days after the owner had settled a difference, and hid a missing day | It looks back 3 days, and names both problems |
 | A dash in place of a place was explained wrongly on Mondays | Nobody without a place has a dash there any more |
 | A confirmed word that is not in the word list ended with "0" words left | It counts as 1 |
+| On phones, names of the leaderboard lay over the bar at the bottom. The pictures of GitHub's browser tests showed it | They go under it now, and a browser test looks there |
 | Smaller ones | One request in place of two for a link to a new day. "today" works in the jump box, as "yesterday" did. Two wrong lines in the documents, and a test that could fail by chance |
 
 ## Put off

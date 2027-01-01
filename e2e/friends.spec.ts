@@ -86,6 +86,15 @@ test('two people become friends, share a leaderboard and meet in a room', async 
     'descending',
   )
   await expect(rows.nth(2).getByRole('rowheader')).toBeInViewport({ ratio: 1 })
+  // On a phone the names lie under the bar at the bottom here, never over it.
+  const covered = await ana.getByRole('navigation', { name: 'Main' }).evaluate((bar) => {
+    const { left, top, width } = bar.getBoundingClientRect()
+    const places = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+    return places.filter(
+      (x) => !bar.contains(document.elementFromPoint(left + width * x, top + 10)),
+    )
+  })
+  expect(covered).toEqual([])
   await checkScreen(ana, info, 'friends-rooms')
 
   await ana.getByRole('link', { name: 'Join Benedetta-Maximilian' }).click()
