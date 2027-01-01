@@ -19,8 +19,7 @@
   min-height: var(--row);
 }
 
-.top a,
-.hard {
+.ways > :is(a, button) {
   min-height: var(--row);
 }
 
@@ -64,7 +63,7 @@
 }
 
 .hard {
-  min-height: 44px;
+  min-height: var(--row);
   padding: 0 var(--space-4);
   border: 0;
   background: transparent;
@@ -137,8 +136,14 @@
   line-height: 1.2;
 }
 
-.older {
+.quiet {
   color: var(--muted);
+  font-size: var(--size-14);
+  line-height: 1.2;
+}
+
+.quiet + .quiet {
+  margin-top: calc(-1 * var(--space-8));
 }
 
 /* In the same place as the messages during the game. */
@@ -151,6 +156,8 @@
   flex-wrap: wrap;
   justify-content: center;
   column-gap: var(--space-16);
+  /* The links are as high as a finger, so they bring their own space. */
+  margin-top: calc(-1 * var(--space-8));
   color: var(--muted);
   font-size: var(--size-14);
 }

@@ -7,6 +7,8 @@ export interface FinishedGame {
   status: Exclude<Status, 'playing'>
   n: number
   finishedAt: number
+  guesses: readonly string[]
+  answer: string
 }
 
 export interface Streak {

@@ -1,6 +1,6 @@
 import { type AdminOverview, encodePack } from '@games/core'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createBrowserRouter, createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -103,6 +103,49 @@ describe('the statistics page', () => {
     const latest = screen.getByRole('region', { name: 'Latest games' })
     const links = within(latest).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual(['#3', '#2', '#1'])
+    // Three games say nothing yet about a word, a kind of answer or a trend.
+    expect(screen.queryByRole('region', { name: 'First words' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Repeated letters' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Average over time' })).toBeNull()
+  })
+
+  it('compares first words and repeated letters once there are enough games', async () => {
+    const answers = ['zebra', 'otter', 'mango', 'tulip', 'sugar', 'geese', 'piano']
+    const pack = Array.from({ length: 70 }, (_, i) => answers[i % answers.length] ?? '')
+    answer = () => new Response(encodePack(pack))
+    for (let no = 0; no < 29; no++) {
+      const word = answers[no % answers.length] ?? ''
+      const row = no === 1 ? Array(6).fill('crane') : [no % 2 ? 'crane' : 'adieu', 'slate', word]
+      saveGame(no, { guesses: row, hard: false, finishedAt: no + 1 })
+    }
+    saveGame(40, { guesses: ['crane'], hard: false, finishedAt: null })
+    open('/stats')
+    const rows = (region: HTMLElement) =>
+      within(region)
+        .getAllByRole('row')
+        .map((row) => Array.from(row.children, (cell) => cell.textContent))
+    expect(rows(await screen.findByRole('region', { name: 'First words' }))).toEqual([
+      ['Word', 'Games', 'Average'],
+      ['ADIEU', '15', '3.00'],
+      ['CRANE', '14', '3.29'],
+    ])
+    expect(rows(screen.getByRole('region', { name: 'Repeated letters' }))).toEqual([
+      ['Answer', 'Games', 'Solved', 'Average'],
+      ['A letter twice or more', '8', '88%', '3.50'],
+      ['Five different letters', '21', '100%', '3.00'],
+    ])
+    expect(screen.queryByRole('region', { name: 'Average over time' })).toBeNull()
+
+    // The first average of 30 alone draws no line.
+    act(() => void saveGame(30, { guesses: ['otter', 'mango'], hard: false, finishedAt: 31 }))
+    expect(screen.queryByRole('region', { name: 'Average over time' })).toBeNull()
+    act(() => {
+      saveGame(31, { guesses: ['otter', 'zebra', 'zebra', 'tulip'], hard: false, finishedAt: 32 })
+    })
+    const trend = await screen.findByRole('region', { name: 'Average over time' })
+    expect(trend.textContent).toContain(
+      'Your last 30 games average 3.13, your best 30 in a row 3.10.',
+    )
   })
 })
 

@@ -77,6 +77,16 @@ describe('playing a puzzle', () => {
     )
   })
 
+  it('says how many words each guess left, once the game is over', async () => {
+    await open('/play/past/10')
+    await ready()
+    guess('slate')
+    expect(screen.queryByText(/^Words left/)).toBeNull()
+    guess('zebra')
+    const line = await screen.findByText(/^Words left/)
+    expect(line.textContent).toMatch(/^Words left after each guess: \d{2,3}, 1$/)
+  })
+
   it('works by touch, and shows used letters on the keys after the reveal', async () => {
     await open('/play/past/20')
     await ready()

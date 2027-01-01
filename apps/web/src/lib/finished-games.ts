@@ -12,7 +12,7 @@ export function finishedGames(games: Games, pack: Pack): FinishedGame[] {
     if (answer === null) continue
     const status = statusOf(guesses, answer)
     if (status === 'playing') continue
-    finished.push({ no, status, n: guesses.length, finishedAt: finishedAt ?? 0 })
+    finished.push({ no, status, n: guesses.length, finishedAt: finishedAt ?? 0, guesses, answer })
   }
   return finished.sort((a, b) => b.finishedAt - a.finishedAt)
 }

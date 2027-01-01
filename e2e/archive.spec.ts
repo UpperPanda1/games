@@ -249,7 +249,9 @@ test('the calendar with many games, dark and light', async ({ page }, info) => {
   await expect(page).toHaveURL(/show=lost/)
   await checkScreen(page, info, 'archive-filter')
   await page.goto('/stats')
-  await expect(page.getByRole('heading', { name: 'Guesses needed' })).toBeVisible()
+  for (const name of ['Guesses needed', 'Average over time', 'First words', 'Repeated letters']) {
+    await expect(page.getByRole('heading', { name })).toBeVisible()
+  }
   await checkScreen(page, info, 'stats')
 
   await page.goto('/settings')

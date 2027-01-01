@@ -1,5 +1,6 @@
 export * from './account.ts'
 export * from './admin.ts'
+export * from './analysis.ts'
 export * from './dates.ts'
 export * from './friends.ts'
 export * from './game.ts'

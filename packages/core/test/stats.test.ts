@@ -4,17 +4,20 @@ import { type FinishedGame, statistics, streak } from '../src/stats.ts'
 
 const DAY = 86_400_000
 const dayNumber = (time: number) => Math.floor(time / DAY)
+const rest = { guesses: [], answer: 'crane' }
 const won = (no: number, n: number, day: number): FinishedGame => ({
   no,
   status: 'won',
   n,
   finishedAt: day * DAY + no,
+  ...rest,
 })
 const lost = (no: number, day: number): FinishedGame => ({
   no,
   status: 'lost',
   n: 6,
   finishedAt: day * DAY + no,
+  ...rest,
 })
 const stats = (games: FinishedGame[], today = 100, count = 400) =>
   statistics(games, { count, today, dayNumber })

@@ -9,8 +9,9 @@ import {
   type Pack,
   statusOf,
   type WordList,
+  wordsLeft,
 } from '@games/core'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Menu } from '../app/menu.tsx'
 import { PackProblem, Problem } from '../app/problem.tsx'
@@ -201,6 +202,7 @@ function Puzzle({ no, answer, pack, words }: Props) {
           answer={answer}
           guesses={guesses}
           hard={hard}
+          words={words}
           next={nextUnplayed(finishedGames(games, pack), pack.count, no)}
           finishedCount={finishedGames(games, pack).length}
         />
@@ -255,11 +257,13 @@ interface ResultProps {
   answer: string
   guesses: readonly string[]
   hard: boolean
+  words: WordList | undefined
   next: number | null
 }
 
-function Result({ state, finishedCount, no, answer, guesses, hard, next }: ResultProps) {
+function Result({ state, finishedCount, no, answer, guesses, hard, words, next }: ResultProps) {
   const [shared, setShared] = useState('')
+  const left = useMemo(() => words && wordsLeft(guesses, answer, words), [guesses, answer, words])
   const older = OLDER_ANSWERS.get(no)
   const account = useAccount()
   const { palette } = useSettings()
@@ -293,8 +297,10 @@ function Result({ state, finishedCount, no, answer, guesses, hard, next }: Resul
       <p className={`${controls.message} ${styles.copied}`} role="status">
         {shared}
       </p>
+      {/* Without commas inside the numbers, which would look like the ones between them. */}
+      {left && <p className={styles.quiet}>Words left after each guess: {left.join(', ')}</p>}
       {older && (
-        <p className={styles.older}>Some players had to find {older.toUpperCase()} that day.</p>
+        <p className={styles.quiet}>Some players had to find {older.toUpperCase()} that day.</p>
       )}
       <div className={styles.links}>
         <FriendsResults no={no} answer={answer} />

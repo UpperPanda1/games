@@ -1,4 +1,13 @@
-import { dayOf, type FinishedGame, MAX_GUESSES, type Statistics, statistics } from '@games/core'
+import {
+  byRepeatedLetter,
+  dayOf,
+  ENOUGH_TO_JUDGE,
+  type FinishedGame,
+  MAX_GUESSES,
+  openings,
+  type Statistics,
+  statistics,
+} from '@games/core'
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { PackProblem } from '../app/problem.tsx'
@@ -8,6 +17,7 @@ import { useGames } from '../lib/games.ts'
 import { usePack } from '../lib/queries.ts'
 import controls from '../ui/controls.module.css'
 import styles from './stats.module.css'
+import { Trend } from './trend.tsx'
 
 export function StatsPage() {
   const pack = usePack()
@@ -47,6 +57,9 @@ function Results({ finished, count }: { finished: FinishedGame[]; count: number 
     <>
       <Figures stats={stats} />
       <Spread stats={stats} />
+      <Trend finished={finished} />
+      <FirstWords finished={finished} />
+      <RepeatedLetters finished={finished} />
       <Years stats={stats} />
       <Recent finished={finished} />
     </>
@@ -115,6 +128,69 @@ function Spread({ stats: { spread, played, won } }: { stats: Statistics }) {
           </li>
         ))}
       </ol>
+    </section>
+  )
+}
+
+function FirstWords({ finished }: { finished: FinishedGame[] }) {
+  const words = useMemo(() => openings(finished), [finished])
+  if (words.length === 0) return null
+  return (
+    <section aria-labelledby="first-words">
+      <h2 id="first-words">First words</h2>
+      <p className={styles.note}>Words you began {ENOUGH_TO_JUDGE} or more games with.</p>
+      <table className={styles.table}>
+        <thead>
+          <tr>
+            <th scope="col">Word</th>
+            <th scope="col">Games</th>
+            <th scope="col">Average</th>
+          </tr>
+        </thead>
+        <tbody>
+          {words.map(({ word, times, average }) => (
+            <tr key={word}>
+              <th scope="row">{word.toUpperCase()}</th>
+              <td>{times.toLocaleString('en')}</td>
+              <td>{average.toFixed(2)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+function RepeatedLetters({ finished }: { finished: FinishedGame[] }) {
+  const { repeated, others } = useMemo(() => byRepeatedLetter(finished), [finished])
+  if (Math.min(repeated.played, others.played) < ENOUGH_TO_JUDGE) return null
+  const rows = [
+    { name: 'A letter twice or more', ...repeated },
+    { name: 'Five different letters', ...others },
+  ]
+  return (
+    <section aria-labelledby="repeated">
+      <h2 id="repeated">Repeated letters</h2>
+      <table className={styles.table}>
+        <thead>
+          <tr>
+            <th scope="col">Answer</th>
+            <th scope="col">Games</th>
+            <th scope="col">Solved</th>
+            <th scope="col">Average</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ name, played, won, average }) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              <td>{played.toLocaleString('en')}</td>
+              <td>{Math.round((100 * won) / played)}%</td>
+              <td>{average?.toFixed(2)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </section>
   )
 }
