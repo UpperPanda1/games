@@ -27,6 +27,7 @@ import { Board, spokenGuess } from '../ui/board.tsx'
 import controls from '../ui/controls.module.css'
 import { Keyboard, keepFocus } from '../ui/keyboard.tsx'
 import { useGuessEntry } from '../ui/use-guess-entry.ts'
+import { Zoom } from '../ui/zoom.tsx'
 import { FriendsResults } from './friends-results.tsx'
 import styles from './play.module.css'
 import { shareText } from './share-text.ts'
@@ -142,6 +143,7 @@ function Puzzle({ no, answer, pack, words }: Props) {
           <p>{longDate(dayOf(no))}</p>
         </div>
         <div className={styles.side}>
+          <Zoom />
           <button
             type="button"
             className={styles.hard}

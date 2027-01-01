@@ -10,6 +10,8 @@ export const OPTIONS = {
   contrast: ['normal', 'high'],
   keyboard: ['normal', 'large'],
   hard: ['off', 'on'],
+  /** Of the board and the keyboard on a desktop, in percent. See ui/zoom.tsx. */
+  zoom: ['100', '110', '125', '150', '175', '200'],
 } as const
 
 type Option = keyof typeof OPTIONS
@@ -36,6 +38,7 @@ function load(): Settings {
     contrast: pick('contrast'),
     keyboard: pick('keyboard'),
     hard: pick('hard'),
+    zoom: pick('zoom'),
   }
 }
 

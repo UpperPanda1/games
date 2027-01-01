@@ -2,7 +2,7 @@
   display: grid;
   gap: 6px;
   width: 100%;
-  max-width: 584px;
+  max-width: calc(584px * var(--zoom));
   margin-inline: auto;
   user-select: none;
   -webkit-user-select: none;
@@ -16,13 +16,13 @@
 
 .key {
   flex: 1 1 0;
-  max-width: 54px;
+  max-width: calc(54px * var(--zoom));
   height: var(--key);
   padding: 0;
   border: 2px solid transparent;
   border-radius: var(--corner-tile);
   background: var(--raised);
-  font-size: var(--size-20);
+  font-size: calc(var(--size-20) * var(--zoom));
   font-weight: 600;
   text-transform: uppercase;
   cursor: pointer;
@@ -36,8 +36,8 @@
 .wide {
   composes: key;
   flex-grow: 1.6;
-  max-width: 84px;
-  font-size: var(--size-14);
+  max-width: calc(84px * var(--zoom));
+  font-size: calc(var(--size-14) * var(--zoom));
   text-transform: none;
 }
 
@@ -60,7 +60,7 @@
 
 .wide svg {
   display: block;
-  width: 24px;
-  height: 24px;
+  width: calc(24px * var(--zoom));
+  height: calc(24px * var(--zoom));
   margin: auto;
 }

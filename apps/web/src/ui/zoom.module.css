@@ -1,0 +1,40 @@
+.zoom {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  border: 1px solid var(--control);
+  border-radius: var(--corner-button);
+  font-size: var(--size-14);
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.zoom button:hover {
+  background: var(--raised);
+}
+
+.zoom button:disabled {
+  background: transparent;
+  color: var(--control);
+  cursor: default;
+}
+
+.zoom svg {
+  width: 18px;
+  height: 18px;
+}
+
+.zoom span {
+  min-width: 2.5rem;
+  text-align: center;
+}

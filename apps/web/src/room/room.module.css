@@ -2,7 +2,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  max-width: 960px;
+  max-width: calc(360px + 600px * var(--zoom));
   margin-inline: auto;
   padding: 0 var(--space-16) var(--space-8);
 }

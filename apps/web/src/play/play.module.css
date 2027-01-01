@@ -7,7 +7,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  max-width: 600px;
+  max-width: calc(600px * var(--zoom));
   margin-inline: auto;
   padding: 0 var(--space-8) var(--space-4);
 }
@@ -19,7 +19,8 @@
   min-height: var(--row);
 }
 
-.top :is(a, button) {
+.top a,
+.hard {
   min-height: var(--row);
 }
 
@@ -56,6 +57,9 @@
 }
 
 .side {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
   justify-self: end;
 }
 

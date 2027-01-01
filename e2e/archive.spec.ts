@@ -72,6 +72,45 @@ test('board and keyboard use the window, whatever its size', async ({ page }, in
   }
 })
 
+// How far the game can grow on a desktop, in percent. A laptop has no room to spare.
+const ZOOMS = [
+  { width: 1280, height: 800, largest: null },
+  { width: 1920, height: 950, largest: 110 },
+  { width: 2560, height: 1315, largest: 175 },
+  { width: 3840, height: 2030, largest: 200 },
+]
+
+test('zooming makes the game larger, and nothing else, without scrolling', async ({
+  page,
+}, info) => {
+  await openPuzzle(page, 1062)
+  const zoom = page.getByRole('group', { name: 'Zoom' })
+  await expect(zoom).toHaveCount(0)
+  test.skip(info.project.name !== 'desktop', 'A phone has no such buttons')
+  const larger = page.getByRole('button', { name: 'Zoom in' })
+  for (const { width, height, largest } of ZOOMS) {
+    await test.step(`${width} by ${height}`, async () => {
+      await page.setViewportSize({ width, height })
+      if (largest === null) return expect(zoom).toHaveCount(0)
+      const bar = await page.getByRole('banner').boundingBox()
+      while (await larger.isEnabled()) {
+        await larger.click()
+        const { tile } = await checkFit(page)
+        expect(tile).toBeCloseTo(0.72 * parseInt((await zoom.textContent()) ?? '', 10), 0)
+      }
+      await expect(zoom).toHaveText(`${largest}%`)
+      expect(await page.getByRole('banner').boundingBox()).toEqual(bar)
+    })
+  }
+  // Typing still goes to the board, and the choice waits for a window with enough room.
+  await guess(page, 'crane')
+  await page.setViewportSize({ width: 2560, height: 1315 })
+  await checkFit(page)
+  await checkScreen(page, info, 'game-zoomed')
+  await page.reload()
+  await expect(zoom).toHaveText('175%')
+})
+
 test('the result fits in the place of the keyboard', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'Sets the sizes itself')
   await page.goto('/')

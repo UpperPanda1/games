@@ -12,6 +12,7 @@ import { Board, spokenGuess } from '../ui/board.tsx'
 import controls from '../ui/controls.module.css'
 import { Keyboard } from '../ui/keyboard.tsx'
 import { useGuessEntry } from '../ui/use-guess-entry.ts'
+import { Zoom } from '../ui/zoom.tsx'
 import { Clock } from './clock.tsx'
 import styles from './room.module.css'
 import type { LiveRoom } from './use-room.ts'
@@ -32,6 +33,7 @@ export function Round({ view, phase, offset, lost, send, notice }: Props) {
       <div className={styles.status}>
         <Clock className={styles.clock} until={phase.until} offset={offset} />
         {view.config.hard && <p className={styles.muted}>Hard mode</p>}
+        <Zoom />
       </div>
       <ul className={styles.others} aria-label="Other players">
         {view.others.map((board) => (

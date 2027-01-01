@@ -44,8 +44,10 @@
   --on-near: #0f1113;
   /* What the large keyboard adds to every key. */
   --key-extra: 0px;
+  /* How much larger than usual a player on a desktop wants the game. Set by ui/zoom.tsx. */
+  --zoom: 1;
   /* The height of a key. The board takes what the keys leave, see --around where it is used. */
-  --key: calc(clamp(54px, 8dvh, 72px) + var(--key-extra));
+  --key: calc(clamp(54px, 8dvh, 72px * var(--zoom)) + var(--key-extra));
 }
 
 /* A phone is narrow, which limits the board, so the keys can take more of the height. */
