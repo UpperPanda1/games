@@ -50,6 +50,17 @@ async function checkFitRoom(page: Page): Promise<number> {
   return (await board.boundingBox())?.width ?? 0
 }
 
+/** The same screen once more in light mode, without leaving the room for the settings. */
+async function light(page: Page, look: () => Promise<void>) {
+  const paint = (theme: string) =>
+    page.evaluate((to) => {
+      document.documentElement.dataset.theme = to
+    }, theme)
+  await paint('light')
+  await look()
+  await paint('dark')
+}
+
 async function create(page: Page, name: string) {
   await page.setExtraHTTPHeaders(elsewhere())
   await page.goto('/2048/rooms')
@@ -79,6 +90,7 @@ test('a game without a clock: playing, watching, leaving and coming back', async
   await enter(ben, url, 'Benedetta-Maximilian')
   await expect(ana.getByText('Benedetta-Maximilian')).toBeVisible()
   await checkScreen(ana, info, '2048-room-lobby')
+  await light(ana, () => checkScreen(ana, info, '2048-room-lobby-light'))
   await ana.getByRole('button', { name: 'Start' }).click()
   const board = ana.getByRole('group', { name: 'Board', exact: true })
   await expect(board).toBeVisible()
@@ -100,6 +112,7 @@ test('a game without a clock: playing, watching, leaving and coming back', async
   })
   await cleo.getByRole('button', { name: /^Ana/ }).click()
   await checkScreen(cleo, info, '2048-room-watching')
+  await light(cleo, () => checkScreen(cleo, info, '2048-room-watching-light'))
 
   await ana.reload()
   await expect(board).toBeVisible()
@@ -121,6 +134,7 @@ test('a game without a clock: playing, watching, leaving and coming back', async
   await ben.getByRole('button', { name: 'Give up' }).click()
   await expect(ana.getByRole('heading', { name: 'Ana wins' })).toBeVisible()
   await checkScreen(ana, info, '2048-room-results')
+  await light(ana, () => checkScreen(ana, info, '2048-room-results-light'))
   await expect(ana.getByText('Waiting for one more player')).toBeHidden()
   await ana.getByRole('button', { name: 'Play again' }).click()
   await expect(cleo.getByText('Score', { exact: true })).toBeVisible()

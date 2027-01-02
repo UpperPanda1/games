@@ -17,7 +17,12 @@ interface Props {
 export function Others({ boards, players, you, chosen, onChoose }: Props) {
   const most = Math.max(...boards.map(({ score }) => score))
   return (
-    <ul className={styles.others} aria-label={onChoose ? 'Boards to watch' : 'Other players'}>
+    <ul
+      className={styles.others}
+      aria-label={onChoose ? 'Boards to watch' : 'Other players'}
+      // With seven others the row scrolls, and there the arrow keys are for that.
+      {...(!onChoose && { tabIndex: 0, 'data-own-keys': true })}
+    >
       {boards.map((board) => {
         const player = players.find(({ seat }) => seat === board.seat)
         const name = board.seat === you ? 'You' : (player?.name ?? '')
