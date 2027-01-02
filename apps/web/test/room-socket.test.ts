@@ -100,11 +100,18 @@ describe('openRoom', () => {
 
   it('notices a dead connection that never closed', () => {
     FakeSocket.last.open()
+    FakeSocket.last.receive({ type: 'view' })
     vi.advanceTimersByTime(50_000)
     expect(FakeSocket.last.sent.at(-1)).toBe('ping')
     FakeSocket.last.receive('pong')
     vi.advanceTimersByTime(50_000)
     expect(FakeSocket.all).toHaveLength(1)
+    vi.advanceTimersByTime(10_000)
+    expect(states.at(-1)).toBe('lost')
+  })
+
+  it('notices soon that a new connection is never answered', () => {
+    FakeSocket.last.open()
     vi.advanceTimersByTime(10_000)
     expect(states.at(-1)).toBe('lost')
   })

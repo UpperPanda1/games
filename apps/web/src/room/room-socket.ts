@@ -60,6 +60,7 @@ export function openRoom<In extends { type: string }, Out>(
 
     mine.addEventListener('open', () => {
       mine.send(JSON.stringify({ type: 'hello', ...who }))
+      silence = setTimeout(lost, PONG_WITHIN)
       check = (within) => {
         clearTimeout(silence)
         mine.send('ping')
