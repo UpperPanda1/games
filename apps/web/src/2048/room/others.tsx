@@ -15,12 +15,15 @@ interface Props {
 
 /** Everyone else's board, small. Those who watch choose one of them. */
 export function Others({ boards, players, you, chosen, onChoose }: Props) {
+  const most = Math.max(...boards.map(({ score }) => score))
   return (
     <ul className={styles.others} aria-label={onChoose ? 'Boards to watch' : 'Other players'}>
       {boards.map((board) => {
         const player = players.find(({ seat }) => seat === board.seat)
         const name = board.seat === you ? 'You' : (player?.name ?? '')
-        const note = stateText(board) || (player?.here === false ? 'away' : '')
+        const leads = boards.length > 1 && board.score === most && most > 0
+        const note =
+          stateText(board) || (player?.here === false && 'away') || (leads && 'leads') || ''
         const inside = (
           <>
             <MiniBoard cells={board.cells} />

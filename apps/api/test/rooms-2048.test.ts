@@ -205,6 +205,15 @@ describe('a room of 2048', () => {
     await cleo.seen(({ players }) => players[2]?.watching === true)
   })
 
+  it('looks for silent phones during a long round, without moving the alarm each time', async () => {
+    const { code, ana } = await started({ mode: 'time', minutes: 60, rounds: 1 })
+    const alarm = () => runInDurableObject(stubOf(code), (_, ctx) => ctx.storage.getAlarm())
+    const set = await alarm()
+    expect(set).toBeLessThanOrEqual(Date.now() + 5 * 60_000)
+    await move(ana, 5)
+    expect(await alarm()).toBe(set)
+  })
+
   it('ends a time game with what was still on its way', async () => {
     const { code, ana, ben } = await started(TIME)
     await move(ana, 10)
@@ -289,10 +298,14 @@ describe('players with an account', () => {
     expect(await board.json()).toMatchObject({ you: { rooms: 1 } })
   })
 
-  it('leave no name in a room after the account is deleted', async () => {
+  it.each(['away', 'left'])('leave no name behind when the account is deleted, %s', async (how) => {
     const [ana, ben] = [await person('Ana'), await person('Ben')]
-    const { code } = await started(LONG, [ana.browser, ben.browser])
+    const { code, ...tabs } = await started(LONG, [ana.browser, ben.browser])
     await vi.waitFor(async () => expect((await circleOf(ben.browser)).open).toHaveLength(1))
+    if (how === 'left') {
+      tabs.ben.send({ type: 'leave' })
+      await vi.waitFor(async () => expect((await circleOf(ben.browser)).open).toEqual([]))
+    }
     const gone = await request('/api/me', {
       method: 'DELETE',
       headers: { cookie: ben.browser.cookie },
@@ -328,7 +341,7 @@ describe('players with an account', () => {
   it('do not find a game that has expired, and the night job removes it', async () => {
     const ana = await person('Ana')
     await env.DB.prepare(
-      'INSERT INTO open_2048 VALUES (?, \'OLDGAME\', \'{"mode":"long","end":"all"}\', 2, 0, ?)',
+      'INSERT INTO open_2048 VALUES (?, \'OLDGAME\', \'{"mode":"long","end":"all"}\', 2, 0, ?, 0)',
     )
       .bind(ana.id, Date.now() - 1)
       .run()
@@ -336,6 +349,16 @@ describe('players with an account', () => {
     await cleanUp(env.DB, Date.now())
     const left = "SELECT count(*) AS n FROM open_2048 WHERE code = 'OLDGAME'"
     expect(await env.DB.prepare(left).first('n')).toBe(0)
+  })
+
+  it('still see their friends when a room is of a kind that is not known any more', async () => {
+    const ana = await person('Ana')
+    await env.DB.prepare(
+      `INSERT INTO open_2048 VALUES (?, 'NEWGAME', '{"mode":"new"}', 2, 0, ?, 0)`,
+    )
+      .bind(ana.id, Date.now() + 1000)
+      .run()
+    expect((await circleOf(ana.browser)).open).toEqual([])
   })
 
   it('cost few rows to look up', async () => {

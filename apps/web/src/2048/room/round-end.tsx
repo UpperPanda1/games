@@ -10,10 +10,12 @@ import type { CSSProperties } from 'react'
 import { Seconds } from '../../room/clock.tsx'
 import shared from '../../room/room.module.css'
 import controls from '../../ui/controls.module.css'
+import { Dialog } from '../../ui/dialog.tsx'
 import { Board2048 } from '../board.tsx'
 import { points } from '../spoken.ts'
 import { tilesOf } from '../tiles.ts'
 import styles from './room.module.css'
+import { useMayEnd } from './use-may-end.ts'
 import { stateText } from './words.ts'
 
 interface Props {
@@ -129,11 +131,12 @@ function headline(
 }
 
 function Next({
-  view: { host, you, enough },
+  view: { host, you, enough, mayEndFrom },
   until,
   offset,
   send,
 }: Pick<Props, 'view' | 'offset' | 'send'> & { until: number }) {
+  const mayEnd = useMayEnd(mayEndFrom, offset)
   return (
     <div className={shared.share}>
       <span className={shared.muted}>
@@ -145,10 +148,27 @@ function Next({
           'The next round begins when two players are here'
         )}
       </span>
-      {host === you && (
+      {host === you && enough && (
         <button type="button" className={controls.button} onClick={() => send({ type: 'next' })}>
-          {enough ? 'Go on now' : 'End the game'}
+          Go on now
         </button>
+      )}
+      {mayEnd && (
+        <Dialog button="End the game" className={controls.button} title="End the game?">
+          <p>It ends here for everyone, and does not count for the leaderboard.</p>
+          <form method="dialog" className={styles.choice}>
+            <button
+              type="submit"
+              className={controls.danger}
+              onClick={() => send({ type: 'next' })}
+            >
+              End it for everyone
+            </button>
+            <button type="submit" className={controls.button}>
+              Keep waiting
+            </button>
+          </form>
+        </Dialog>
       )}
     </div>
   )

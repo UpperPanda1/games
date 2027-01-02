@@ -520,8 +520,9 @@ describe('what someone sees', () => {
     expect(ana.others).toMatchObject([{ seat: 1, id: null, last: null }])
     expect(ana.others[0]?.cells).toEqual(sim.board('Ben').cells)
     const cleo = sim.view('Cleo')
-    expect(cleo.others.map(({ seat }) => seat)).toEqual([1, 0])
-    expect(cleo.others[0]).toMatchObject({
+    // By seat and not by score, or the list would change under the finger.
+    expect(cleo.others.map(({ seat }) => seat)).toEqual([0, 1])
+    expect(cleo.others[1]).toMatchObject({
       id: sim.board('Ben').id,
       last: sim.board('Ben').last,
     })
@@ -597,13 +598,17 @@ describe('what the database hears', () => {
     expect(openGame2048(sim.state)).toBeNull()
     sim.start('Ana')
     sim.wait(3 * SEC)
-    const open = { accounts: ['ana', 'ben'], config: ALL, players: 3, decided: false, until: 0 }
+    const accounts = ['ana', 'ben'].map((id) => ({ id, gone: false }))
+    const open = { accounts, config: ALL, players: 3, decided: false, until: 0 }
     expect(openGame2048(sim.state)).toEqual(open)
     for (const name of ['Ana', 'Ben', 'Guest']) sim.drop(name)
     expect(openGame2048(sim.state)?.until).toBe(sim.now + 7 * DAY)
     sim.join('Ana')
     sim.leave('Ben')
-    expect(openGame2048(sim.state)).toMatchObject({ accounts: ['ana'], players: 2 })
+    expect(openGame2048(sim.state)).toMatchObject({
+      accounts: [accounts[0], { id: 'ben', gone: true }],
+      players: 2,
+    })
     expect(openGame2048(playing(TIME).state)).toBeNull()
   })
 
@@ -628,5 +633,104 @@ describe('what the database hears', () => {
     sim.send({ type: 'forget', account: 'ben' })
     expect(JSON.stringify(sim.state)).not.toMatch(/ben/i)
     expect(sim.state.boards[0]?.[1]?.state).toBe('quit')
+  })
+})
+
+describe('what a second reader found', () => {
+  it('leaves the room to a present host when the first one is gone, not to a newcomer', () => {
+    const sim = room(ALL, ['Ana', 'Ben', 'Cleo'])
+    sim.watch('Ana')
+    sim.start()
+    sim.wait(3 * SEC)
+    sim.drop('Ana')
+    sim.wait(3 * MIN)
+    expect(sim.state).toMatchObject({ host: 1, owner: 1 })
+    sim.join('Dora')
+    sim.drop('Dora')
+    sim.join('Dora')
+    expect(sim.state).toMatchObject({ host: 1, owner: 1 })
+  })
+
+  it('protects a finished board from a stand-in until the results', () => {
+    const sim = playing(ALL)
+    sim.untilStuck('Ana')
+    sim.drop('Ana')
+    sim.wait(MIN)
+    expect(sim.send({ type: 'remove', seat: 1, who: 0 })).toBe('not-now')
+    sim.untilStuck('Ben')
+    expect(sim.send({ type: 'remove', seat: 1, who: 0 })).toBeNull()
+  })
+
+  it('lets only the first host stop waiting between rounds at once', () => {
+    const sim = playing({ ...MOVES, rounds: 3 })
+    sim.untilStuck('Ana')
+    sim.untilStuck('Ben')
+    sim.drop('Ana')
+    sim.wait(HOUR)
+    expect(sim.send({ type: 'next', seat: 1 })).toBe('not-now')
+    sim.wait(DAY)
+    expect(sim.view('Ben').mayEndFrom).toBeLessThanOrEqual(sim.now)
+    expect(sim.send({ type: 'next', seat: 1 })).toBeNull()
+    expect(sim.phase).toBe('results')
+  })
+
+  it('says the same about the next round as it does, when a line blinks', () => {
+    const sim = playing(TIME)
+    sim.wait(MIN + 3 * SEC)
+    sim.drop('Ben')
+    expect(sim.view('Ana')).toMatchObject({ enough: true, mayEndFrom: null })
+    sim.wait(10 * SEC)
+    expect(sim.phase).toBe('playing')
+  })
+
+  it('gives the place of someone who left to a watcher', () => {
+    const sim = playing(
+      TIME,
+      Array.from({ length: 9 }, (_, i) => `P${i}`),
+    )
+    expect(sim.view('P8').full).toBe(true)
+    sim.leave('P7')
+    expect(sim.view('P8').full).toBe(false)
+    expect(sim.watch('P8', false)).toBeNull()
+  })
+
+  it('lets someone watch who comes back to find the place taken', () => {
+    const names = Array.from({ length: 8 }, (_, i) => `P${i}`)
+    const sim = playing({ ...TIME, rounds: 1 }, names)
+    sim.wait(MIN + 3 * SEC)
+    expect(sim.phase).toBe('results')
+    sim.drop('P7')
+    sim.wait(2 * MIN)
+    sim.join('New')
+    sim.join('P7')
+    const watching = (name: string) =>
+      sim.state.players.find((player) => player.name === name)?.watching
+    expect([watching('New'), watching('P7')]).toEqual([false, true])
+  })
+
+  it('has no winner who gave up the last round, whatever they won before', () => {
+    const sim = room({ ...MOVES, rounds: 3 }, [])
+    sim.signIn('Ana')
+    sim.signIn('Ben')
+    sim.start('Ana')
+    sim.wait(3 * SEC)
+    for (let round = 0; round < 2; round++) {
+      sim.untilStuck('Ana')
+      sim.leave('Ben')
+      sim.wait(3 * SEC)
+      sim.signIn('Ben')
+      sim.wait(10 * SEC)
+    }
+    sim.earn('Ben', 20)
+    sim.leave('Ana')
+    sim.wait(3 * SEC)
+    expect(sim.view('Ben').table.map(({ seat, place, wins }) => [seat, place, wins])).toEqual([
+      [1, 1, 1],
+      [0, 2, 2],
+    ])
+    expect(sim.tallies.at(-1)).toEqual([
+      { account: 'ana', won: false },
+      { account: 'ben', won: true },
+    ])
   })
 })

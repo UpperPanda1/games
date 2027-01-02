@@ -11,7 +11,7 @@ interface Props {
     you: number
     host: number | null
     locked: boolean
-    players: (PlayerView & { watching?: boolean })[]
+    players: (PlayerView & { watching?: boolean; left?: boolean })[]
   }
   send(message: { type: 'lock'; locked: boolean } | { type: 'remove'; who: number }): boolean
 }
@@ -69,12 +69,12 @@ function AddFriend({ username, name }: { username: string; name: string }) {
 
 function Person({ player, view, send }: Props & { player: Props['view']['players'][number] }) {
   const [sure, setSure] = useState(false)
-  const { seat, name, username, here, watching } = player
+  const { seat, name, username, here, away, watching, left } = player
   const notes = [
     seat === view.you && 'you',
     seat === view.host && 'host',
     watching && 'watching',
-    !here && 'connection lost',
+    left ? 'left' : !here && (away ? 'away' : 'connection lost'),
   ].filter(Boolean)
   const removable = view.host === view.you && seat !== view.you
   return (

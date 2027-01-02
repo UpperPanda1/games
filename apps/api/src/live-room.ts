@@ -218,12 +218,22 @@ export abstract class LiveRoom<
       this.ctx.storage.kv.put(STATE, state)
       for (const socket of this.ctx.getWebSockets()) this.show(socket, state, now)
     }
-    const set = await this.ctx.storage.getAlarm()
-    const next = this.nextAlarm(state, now)
-    // One that is already set is early enough, so that not every message has to move it.
-    const early = next === null && set !== null && set > now && set <= now + LOOK_EVERY
-    if (!early && set !== next) await this.ctx.storage.setAlarm(next ?? now + LOOK_EVERY)
+    await this.wakeLater(state, now)
     return changed
+  }
+
+  /** Sets the alarm for the next thing that is due, or for a look at silent phones before that. */
+  private async wakeLater(state: S, now: number): Promise<void> {
+    const due = this.nextAlarm(state, now)
+    const look = now + LOOK_EVERY
+    const set = await this.ctx.storage.getAlarm()
+    const someone = this.ctx.getWebSockets().some((socket) => seatOf(socket) !== null)
+    if (due !== null && (due <= look || !someone)) {
+      if (set !== due) await this.ctx.storage.setAlarm(due)
+      return
+    }
+    // One that is already set is early enough, so that not every message has to move it.
+    if (set === null || set <= now || set > look) await this.ctx.storage.setAlarm(look)
   }
 
   /** Tells the database what friends may know, and whatever else the game has to report. */

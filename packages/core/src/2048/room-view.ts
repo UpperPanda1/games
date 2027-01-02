@@ -2,6 +2,8 @@ import { connected, isAway, MIN_PLAYERS, type PeopleEvent } from '../room-people
 import type { PlayerView, RoomEnd } from '../room-view.ts'
 import {
   boardsNow,
+  enoughToGoOn,
+  isFull,
   mayEndFrom,
   type RoomBoard2048,
   type RoomConfig2048,
@@ -48,6 +50,8 @@ export interface BoardView2048 {
 
 export interface PlayerView2048 extends PlayerView {
   watching: boolean
+  /** Said goodbye, and is not expected back. */
+  left: boolean
 }
 
 export interface TableRow2048 {
@@ -76,15 +80,17 @@ export interface RoomView2048 {
   players: PlayerView2048[]
   /** Your board in this round, or null while you watch. */
   board: BoardView2048 | null
-  /** The others, the leader first. */
+  /** The others, by seat while they play, and the winner first after that. */
   others: BoardView2048[]
   table: TableRow2048[]
   /** Every finished round. */
   rounds: RoundView2048[]
-  /** From when on you may end this round as it stands. Null if you cannot, or need not. */
+  /** From when on you may end this round, or the game between two. Null if you cannot. */
   mayEndFrom: number | null
   /** Whether enough people are there for the next round. */
   enough: boolean
+  /** Whether all eight places to play are taken. */
+  full: boolean
 }
 
 /** What one person may know right now. The only place that decides it, as `viewFor` for words. */
@@ -128,6 +134,7 @@ export function viewFor2048(state: RoomState2048, you: number, now: number): Roo
       here: player.goneAt === null,
       away: isAway(player, now),
       watching: player.watching,
+      left: player.goneAt === 0,
     })),
     board: mine ? show(you, mine) : null,
     others: state.players
@@ -135,14 +142,21 @@ export function viewFor2048(state: RoomState2048, you: number, now: number): Roo
         const board = shown[seat]
         return board && seat !== you ? [show(seat, board)] : []
       })
-      .toSorted((a, b) => Number(b.won) - Number(a.won) || b.score - a.score || a.seat - b.seat),
+      .toSorted((a, b) =>
+        // A list that is watched must not change under the finger.
+        live ? a.seat - b.seat : Number(b.won) - Number(a.won) || b.score - a.score,
+      ),
     table: standings(state),
     rounds: finished(state).map((boards) => ({
       scores: Object.fromEntries(Object.entries(boards).map(([seat, { score }]) => [seat, score])),
       winners: winnersOf(boards, config),
     })),
-    mayEndFrom: you === host ? mayEndFrom(state) : null,
-    enough: connected(state).filter((player) => !player.watching).length >= MIN_PLAYERS,
+    mayEndFrom: you === host ? mayEndFrom(state, now) : null,
+    enough:
+      phase.name === 'reveal'
+        ? enoughToGoOn(state, now)
+        : connected(state).filter((player) => !player.watching).length >= MIN_PLAYERS,
+    full: isFull(state, now),
   }
 }
 
@@ -167,7 +181,11 @@ function winnersOf(boards: Record<number, RoomBoard2048>, config: RoomConfig2048
 const compare = (a: readonly number[], b: readonly number[]): number =>
   a.map((value, i) => value - (b[i] ?? 0)).find((difference) => difference !== 0) ?? 0
 
-/** Most rounds won, then the most points. */
+/** Whether someone was still in the game at its last round. */
+const stayed = (state: RoomState2048, seat: number) =>
+  (lastOf(state)[seat]?.state ?? 'quit') !== 'quit'
+
+/** Those who stayed to the end, then by rounds won, then by points. */
 function standings(state: RoomState2048): TableRow2048[] {
   const rounds = finished(state)
   const all = state.boards
@@ -180,10 +198,18 @@ function standings(state: RoomState2048): TableRow2048[] {
       wins: won.filter((winner) => winner === seat).length,
       total: rounds.reduce((sum, boards) => sum + (boards[seat]?.score ?? 0), 0),
     }))
-    .toSorted((a, b) => b.wins - a.wins || b.total - a.total)
+    .toSorted(
+      (a, b) =>
+        Number(stayed(state, b.seat)) - Number(stayed(state, a.seat)) ||
+        b.wins - a.wins ||
+        b.total - a.total,
+    )
   rows.forEach((row, i) => {
     const above = rows[i - 1]
-    const same = above && above.wins === row.wins && above.total === row.total
+    const same =
+      above?.wins === row.wins &&
+      above.total === row.total &&
+      stayed(state, above.seat) === stayed(state, row.seat)
     row.place = same ? above.place : i + 1
   })
   return rows
@@ -203,8 +229,7 @@ export function tally2048(
   const rows = state.players.flatMap(({ seat, account }) => {
     if (!account || !state.boards.some((boards) => (boards[seat]?.n ?? 0) > 0)) return []
     const row = table.find((other) => other.seat === seat)
-    const quit = lastOf(state)[seat]?.state === 'quit'
-    return [{ account: account.id, won: row?.place === 1 && row.wins > 0 && !quit }]
+    return [{ account: account.id, won: row?.place === 1 && row.wins > 0 && stayed(state, seat) }]
   })
   return rows.length < 2 ? [] : rows
 }

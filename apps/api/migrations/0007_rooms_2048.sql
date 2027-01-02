@@ -9,6 +9,8 @@ CREATE TABLE open_2048 (
   decided INTEGER NOT NULL CHECK (decided IN (0, 1)),
   -- When the room is gone at the latest, in milliseconds.
   until INTEGER NOT NULL,
+  -- Left for good. Kept only to find the room if the account is deleted.
+  gone INTEGER NOT NULL CHECK (gone IN (0, 1)),
   PRIMARY KEY (user_id, code)
 ) WITHOUT ROWID;
 CREATE INDEX open_2048_code ON open_2048 (code);

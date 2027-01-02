@@ -195,7 +195,10 @@ export function clearSeats<P extends RoomPlayer>(
   )
   if (kept.length === state.players.length) return
   state.players = kept
-  if (!kept.some((p) => p.seat === state.owner)) state.owner = null
+  if (kept.some((p) => p.seat === state.owner)) return
+  // Whoever is in charge by now takes over, and not the next one who comes in.
+  const host = kept.find((p) => p.seat === state.host)
+  state.owner = host?.goneAt === null ? host.seat : null
 }
 
 /** Returns true when the role moved. The first host keeps the claim to it and gets it on return. */

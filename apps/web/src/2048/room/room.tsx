@@ -3,6 +3,7 @@ import {
   isPatient,
   MAX_PLAYERS,
   ROOM_PROTOCOL_2048,
+  type RoomEnd,
   type RoomProblem2048,
   type RoomView2048,
   roundsOf,
@@ -12,9 +13,10 @@ import { useNavigate } from 'react-router'
 import { useAccount } from '../../lib/account.ts'
 import { dropRoom, noteRoom } from '../../lib/open-rooms.ts'
 import { problemText } from '../../lib/problem-text.ts'
+import { useSettings } from '../../lib/settings.ts'
 import { Seconds } from '../../room/clock.tsx'
 import { Ended, RoomEntry } from '../../room/entry.tsx'
-import { Invite } from '../../room/invite.tsx'
+import { CopyLink, Invite } from '../../room/invite.tsx'
 import { People } from '../../room/people.tsx'
 import shared from '../../room/room.module.css'
 import { useRoom } from '../../room/use-room.ts'
@@ -34,12 +36,15 @@ export function Room2048Page() {
   )
 }
 
-/** As --around and the column beside the board in room.module.css. */
-const largest = (width: number, height: number) =>
-  largestStep((zoom) => 124 + 4.6 * zoom <= height && 280 + 4.6 * zoom <= width)
+/** As --around, --pad and the column beside the board in room.module.css. */
+const largestBeside = (pad: number) => (width: number, height: number) =>
+  largestStep((zoom) => 124 + pad + 4.6 * zoom <= height && 280 + 4.6 * zoom <= width)
+const LARGEST = { off: largestBeside(0), on: largestBeside(56) }
 
 function LiveRoom2048({ code, name }: { code: string; name: string }) {
   const navigate = useNavigate()
+  const { pad } = useSettings()
+  const [leaving, setLeaving] = useState(false)
   const [notice, setNotice] = useState('')
   const [refusals, setRefusals] = useState(0)
   const room = useRoom<RoomView2048, ClientMessage2048, RoomProblem2048>(
@@ -54,9 +59,10 @@ function LiveRoom2048({ code, name }: { code: string; name: string }) {
     },
   )
   const { view, offset, lost, ended, send } = room
-  useNoted(code, view, ended !== null)
+  useNoted(code, view, ended)
 
-  if (ended && ended !== 'left') return <Ended reason={ended} />
+  // Whoever presses "Leave" is on the way to another page.
+  if (ended && !leaving) return <Ended reason={ended} />
   if (!view) {
     return (
       <main className={shared.wait}>
@@ -68,12 +74,18 @@ function LiveRoom2048({ code, name }: { code: string; name: string }) {
 
   const { phase, config } = view
   const leave = () => {
+    setLeaving(true)
     send({ type: 'leave' })
     dropRoom(code)
     navigate('/2048/rooms')
   }
   const live = phase.name === 'playing' || phase.name === 'closing'
   const rounds = roundsOf(config)
+  const patient = isPatient(config)
+  const open = live && view.board?.state === 'open'
+  const plays = view.board !== null || view.table.some(({ seat }) => seat === view.you)
+  // Also with a board that is done, because the game and its results are still to come.
+  const asks = open || (patient && plays && (live || phase.name === 'reveal'))
   const round = 'round' in phase && rounds > 1 ? `, round ${phase.round + 1} of ${rounds}` : ''
   return (
     <main className={live ? styles.playing : shared.page}>
@@ -89,16 +101,19 @@ function LiveRoom2048({ code, name }: { code: string; name: string }) {
           <span className={shared.muted}>{round}</span>
         </h1>
         <div className={shared.ways}>
-          {live && <Zoom setting="zoom2048" largest={largest} />}
+          {live && <Zoom setting="zoom2048" largest={LARGEST[pad]} />}
           {/* In the lobby the same list is on the page. */}
           {phase.name !== 'lobby' && (
             <Dialog button="Players" className={shared.quiet} title={`Players in room ${code}`}>
               <Everyone view={view} send={send} />
+              <div className={shared.lock}>
+                <CopyLink code={code} />
+              </div>
               <p className={shared.hint}>{configText(config)}</p>
             </Dialog>
           )}
-          {live && view.board?.state === 'open' ? (
-            <LeaveGame patient={isPatient(config)} onLeave={leave} />
+          {asks ? (
+            <LeaveGame patient={patient} open={open} onLeave={leave} />
           ) : (
             <button type="button" className={shared.quiet} onClick={leave}>
               Leave
@@ -139,32 +154,40 @@ function LiveRoom2048({ code, name }: { code: string; name: string }) {
 }
 
 /** Keeps the list of a guest's open games. The server does it for accounts. */
-function useNoted(code: string, view: RoomView2048 | null, ended: boolean) {
+function useNoted(code: string, view: RoomView2048 | null, ended: RoomEnd | null) {
   const guest = useAccount() === null
   const open =
-    !ended &&
     view !== null &&
     isPatient(view.config) &&
     view.phase.name !== 'lobby' &&
     view.phase.name !== 'results' &&
     (view.board !== null || view.table.some(({ seat }) => seat === view.you))
   const text = view ? configText(view.config) : ''
-  const known = view !== null || ended
+  // Another tab, a newer version or a locked door say nothing about the game itself.
+  const gone = ended === 'gone' || ended === 'removed' || ended === 'left'
+  const known = gone || (view !== null && ended === null)
   useEffect(() => {
     if (!known) return
-    if (open && guest) noteRoom(code, text)
+    if (open && guest && !gone) noteRoom(code, text)
     else dropRoom(code)
-  }, [known, open, guest, code, text])
+  }, [known, gone, open, guest, code, text])
 }
 
 /** In the middle of a game it takes a second look, because a board that was given up is over. */
-function LeaveGame({ patient, onLeave }: { patient: boolean; onLeave(): void }) {
+interface LeaveProps {
+  patient: boolean
+  /** Whether the own board can still be played. */
+  open: boolean
+  onLeave(): void
+}
+
+function LeaveGame({ patient, open, onLeave }: LeaveProps) {
   const navigate = useNavigate()
   return (
     <Dialog button="Leave" className={shared.quiet} title="Leave the game?">
       <p>
         {patient
-          ? 'Your board stays as it is, and the page Rooms leads back to it. The room is kept for 7 days after the last visit.'
+          ? `${open ? 'Your board stays as it is' : 'The others play on'}, and the page Rooms leads back here. The room is kept for 7 days after the last visit.`
           : 'Your board ends as it stands and cannot win any more.'}
       </p>
       <form method="dialog" className={styles.choice}>
@@ -178,7 +201,7 @@ function LeaveGame({ patient, onLeave }: { patient: boolean; onLeave(): void }) 
           </button>
         )}
         <button type="submit" className={controls.danger} onClick={onLeave}>
-          {patient ? 'Give up' : 'Leave the game'}
+          {patient ? (open ? 'Give up' : 'Leave for good') : 'Leave the game'}
         </button>
         {!patient && (
           <button type="submit" className={controls.button}>
@@ -186,7 +209,13 @@ function LeaveGame({ patient, onLeave }: { patient: boolean; onLeave(): void }) 
           </button>
         )}
       </form>
-      {patient && <p className={shared.hint}>Giving up ends your board. It cannot win any more.</p>}
+      {patient && (
+        <p className={shared.hint}>
+          {open
+            ? 'Giving up ends your board. It cannot win any more.'
+            : 'Leaving for good takes the game off your list.'}
+        </p>
+      )}
     </Dialog>
   )
 }
@@ -199,7 +228,6 @@ interface PartProps {
 /** The list of people, and the choice to play or to watch. */
 function Everyone({ view, send }: PartProps) {
   const me = view.players.find(({ seat }) => seat === view.you)
-  const places = view.players.filter(({ watching }) => !watching).length
   return (
     <>
       <People view={view} send={send} />
@@ -209,14 +237,14 @@ function Everyone({ view, send }: PartProps) {
             type="button"
             className={controls.button}
             aria-pressed={me.watching}
-            disabled={me.watching && places >= MAX_PLAYERS}
+            disabled={me.watching && view.full}
             onClick={() => send({ type: 'watch', on: !me.watching })}
           >
             {me.watching ? 'Play along' : 'Only watch'}
           </button>
           <p className={shared.muted}>
             {me.watching
-              ? places >= MAX_PLAYERS
+              ? view.full
                 ? 'You watch. All eight places are taken.'
                 : 'You watch. Playing starts with the next round.'
               : 'You play in every new round.'}
@@ -230,7 +258,7 @@ function Everyone({ view, send }: PartProps) {
 function Lobby2048({ code, view, send }: PartProps & { code: string }) {
   const { config, players, host, you, enough } = view
   const hostName = players.find((player) => player.seat === host)?.name ?? 'the host'
-  const playing = players.filter(({ watching }) => !watching).length
+  const playing = players.filter(({ watching, left }) => !watching && !left).length
   return (
     <div className={shared.lobby}>
       <Invite code={code} locked={view.locked} />

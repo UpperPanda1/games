@@ -24,6 +24,7 @@ import {
   type RoomPlayer,
   remove,
   replaceHost,
+  seatFor,
 } from '../room-people.ts'
 import {
   canMove2048,
@@ -165,7 +166,7 @@ function apply(state: RoomState2048, event: RoomEvent2048, now: number): RoomPro
     case 'next':
       return next(state, event.seat, now)
     case 'end': {
-      const from = event.seat === state.host ? mayEndFrom(state) : null
+      const from = event.seat === state.host ? mayEndFrom(state, now) : null
       if (from === null || now < from || state.phase.name !== 'playing') return NOT_NOW
       endRound(state, state.phase.round, now)
       return null
@@ -203,25 +204,34 @@ const hasPlayed = ({ boards }: RoomState2048, seat: number) => boards.some((roun
 function playersNow(state: RoomState2048, now: number): Player2048[] {
   const inGame = state.phase.name !== 'results'
   return state.players.filter(
-    (p) => !p.watching && (!isAway(p, now) || (inGame && hasPlayed(state, p.seat))),
+    (p) =>
+      !p.watching && p.goneAt !== 0 && (!isAway(p, now) || (inGame && hasPlayed(state, p.seat))),
   )
 }
+
+/** Whether all eight places are taken, for anyone but `seat`. */
+export const isFull = (state: RoomState2048, now: number, seat?: number): boolean =>
+  playersNow(state, now).filter((player) => player.seat !== seat).length >= MAX_PLAYERS
 
 function join(
   state: RoomState2048,
   event: Extract<RoomEvent2048, { type: 'join' }>,
   now: number,
 ): PeopleProblem | null {
-  const full = playersNow(state, now).length >= MAX_PLAYERS
   const inGame = state.phase.name !== 'lobby' && state.phase.name !== 'results'
   const stood = state.phase.name === 'reveal' && now > state.phase.until
   const problem = admit(state, event, now, {
     fits: (others) =>
       others.filter((p) => !isAway(p, now) || (inGame && hasPlayed(state, p.seat))).length <
       MAX_PEOPLE_2048,
-    make: (player) => ({ ...player, watching: full }),
+    make: (player) => ({ ...player, watching: false }),
   })
   if (problem) return problem
+  const player = state.players.find((p) => p.seat === seatFor(state, event))
+  // Someone may have taken the place while this one was away. A board of this game keeps it.
+  if (player && !(inGame && hasPlayed(state, player.seat)) && isFull(state, now, player.seat)) {
+    player.watching = true
+  }
   // A game that stood still gives those who come back a moment to look.
   if (stood && state.phase.name === 'reveal') state.phase.until = now + REVEAL
   return null
@@ -234,9 +244,7 @@ function watch(
 ): PeopleProblem | null {
   const player = state.players.find((p) => p.seat === seat)
   if (!player) return NOT_NOW
-  if (!on && player.watching && playersNow(state, now).length >= MAX_PLAYERS) {
-    return { kind: 'full' }
-  }
+  if (!on && player.watching && isFull(state, now)) return { kind: 'full' }
   player.watching = on
   return null
 }
@@ -246,7 +254,8 @@ function removePlayer(
   event: { seat: number; who: number },
 ): PeopleProblem | null {
   // Or a stand-in for the host could win by sending the others away while they sleep.
-  const guarded = isPatient(state.config) && openBoard(state, event.who) !== undefined
+  const over = state.phase.name === 'results'
+  const guarded = isPatient(state.config) && !over && hasPlayed(state, event.who)
   if (guarded && event.seat !== state.owner) return NOT_NOW
   const problem = remove(state, event)
   if (!problem) for (const round of state.boards) delete round[event.who]
@@ -323,11 +332,16 @@ function moves(
 function next(state: RoomState2048, seat: number, now: number): PeopleProblem | null {
   if (state.phase.name !== 'reveal' || seat !== state.host) return NOT_NOW
   if (enoughToGoOn(state, now)) state.phase.until = now
-  else state.phase = { name: 'results', cutShort: true }
+  else {
+    const from = mayEndFrom(state, now)
+    if (from === null || now < from) return NOT_NOW
+    state.phase = { name: 'results', cutShort: true }
+  }
   return null
 }
 
-function enoughToGoOn(state: RoomState2048, now: number): boolean {
+/** Whether two are there to play the next round. */
+export function enoughToGoOn(state: RoomState2048, now: number): boolean {
   const there = state.players.filter(
     (p) => !p.watching && (isPatient(state.config) ? p.goneAt === null : !isAway(p, now)),
   )
@@ -335,11 +349,16 @@ function enoughToGoOn(state: RoomState2048, now: number): boolean {
 }
 
 /**
- * From when on the host may end this round as it stands, or null if it ends by itself. It goes by
- * the last move and not by the connection, or a forgotten tab would hold everyone up.
+ * From when on the host may end what is under way, or null if it ends by itself. A round goes by
+ * its last move and not by the connection, or a forgotten tab would hold everyone up. Between two
+ * rounds it is the game that ends, because nobody is there to play the next one.
  */
-export function mayEndFrom(state: RoomState2048): number | null {
+export function mayEndFrom(state: RoomState2048, now: number): number | null {
   const { phase, config, host, owner } = state
+  if (phase.name === 'reveal') {
+    if (!isPatient(config) || enoughToGoOn(state, now)) return null
+    return phase.until + (host === owner ? 0 : LONG_IDLE)
+  }
   if (phase.name !== 'playing' || phase.until !== null) return null
   const open = Object.values(state.boards[phase.round] ?? {}).filter((b) => b.state === 'open')
   const idle = config.mode === 'long' || host !== owner ? LONG_IDLE : IDLE
@@ -461,8 +480,11 @@ export function presence2048(state: RoomState2048, now: number): Presence {
 
 /** A game without a clock, for the list of those who can come back to it. */
 export interface OpenGame2048 {
-  /** Ids of the accounts that play in it and have not left. */
-  accounts: string[]
+  /**
+   * The accounts that have played in it. Those who left for good are `gone`: the game is no longer
+   * theirs to see, but the room has to be found if the account is deleted.
+   */
+  accounts: { id: string; gone: boolean }[]
   config: RoomConfig2048
   players: number
   decided: boolean
@@ -473,13 +495,15 @@ export interface OpenGame2048 {
 export function openGame2048(state: RoomState2048): OpenGame2048 | null {
   const { config, phase } = state
   if (!isPatient(config) || phase.name === 'closed' || state.boards.length === 0) return null
-  const players = state.players.filter((p) => p.goneAt !== 0 && hasPlayed(state, p.seat))
-  const accounts = players.flatMap(({ account }) => (account ? [account.id] : []))
+  const all = state.players.filter((p) => hasPlayed(state, p.seat))
+  const accounts = all.flatMap(({ account, goneAt }) =>
+    account ? [{ id: account.id, gone: goneAt === 0 }] : [],
+  )
   if (accounts.length === 0) return null
   return {
     accounts,
     config,
-    players: players.length,
+    players: all.filter(({ goneAt }) => goneAt !== 0).length,
     decided: phase.name === 'results',
     until: closesAt(state) ?? 0,
   }

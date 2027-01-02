@@ -317,6 +317,43 @@ describe('leaving and coming back', () => {
     expect(await screen.findByRole('group', { name: 'Board' })).toBeTruthy()
   })
 
+  it('sends the last moves on the way out', async () => {
+    const router = await started()
+    move(1)
+    await waitFor(() => expect(room.board(0).n).toBe(1))
+    move(12)
+    expect(room.board(0).n).toBe(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Come back later' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/2048/rooms'))
+    await waitFor(() => expect(room.board(0).n).toBe(13))
+  })
+
+  it('asks as well when only the own board is done', async () => {
+    await started()
+    room.play(0)
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave' }))
+    expect(screen.getByRole('button', { name: 'Come back later' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Leave for good' })).toBeTruthy()
+  })
+
+  it.each(['elsewhere', 'old', 'locked'] as const)(
+    'keeps a guest\'s game on the list after "%s"',
+    async (reason) => {
+      await started()
+      act(() => room.tell({ type: 'end', reason }))
+      expect(openRooms()).toHaveLength(1)
+      act(() => room.tell({ type: 'end', reason: 'gone' }))
+      expect(openRooms()).toHaveLength(0)
+    },
+  )
+
+  it('does not go on with a board whose account was deleted elsewhere', async () => {
+    await started()
+    act(() => room.tell({ type: 'end', reason: 'left' }))
+    expect(screen.getByRole('heading', { name: 'You left the room' })).toBeTruthy()
+  })
+
   it('gives up for good', async () => {
     const router = await started()
     fireEvent.click(screen.getByRole('button', { name: 'Leave' }))

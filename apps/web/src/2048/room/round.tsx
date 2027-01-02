@@ -1,13 +1,13 @@
 import {
   type BoardView2048,
   type ClientMessage2048,
-  MAX_PLAYERS,
   type RoomConfig2048,
   type RoomPhase2048,
   type RoomView2048,
+  roundsOf,
   tileNumber,
 } from '@games/core'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Clock } from '../../room/clock.tsx'
 import controls from '../../ui/controls.module.css'
 import { Board2048 } from '../board.tsx'
@@ -16,6 +16,7 @@ import { points, spokenTurn } from '../spoken.ts'
 import { useMoves } from '../use-moves.ts'
 import { Others } from './others.tsx'
 import styles from './room.module.css'
+import { useMayEnd } from './use-may-end.ts'
 import { usePlayback } from './use-playback.ts'
 import { useRoomBoard } from './use-room-board.ts'
 import { stateText } from './words.ts'
@@ -94,8 +95,8 @@ function lineOf(
   lost: boolean,
 ): string {
   if (phase.name === 'closing' || timeUp) return 'The round is over. Counting'
-  if (lost) return 'Play on. Your moves are sent once you are connected again'
-  return playing ? '' : 'Your board is done'
+  if (!playing) return 'Your board is done'
+  return lost ? 'Play on. Your moves are sent once you are connected again' : ''
 }
 
 /** What the round is about: the time, the moves that are left, or the tile to make. */
@@ -155,7 +156,7 @@ function Watching({ view, phase, offset, send, own }: Props & { own: BoardView20
   // The own one comes last, to look at it once more.
   const boards = own ? [...view.others, own] : view.others
   // Whoever leads when the watching begins. Jumping to each new leader would be hard to follow.
-  const [chosen, setChosen] = useState(view.others[0]?.seat)
+  const [chosen, setChosen] = useState(() => leaderOf(view.others)?.seat)
   const shown = boards.find(({ seat }) => seat === chosen) ?? boards[0]
   const until = phase.name === 'playing' ? phase.until : null
   const player = view.players.find(({ seat }) => seat === shown?.seat)
@@ -186,13 +187,20 @@ function Watching({ view, phase, offset, send, own }: Props & { own: BoardView20
   )
 }
 
+/** Whoever has the most points, or nobody before there are any. */
+const leaderOf = (boards: readonly BoardView2048[]) =>
+  boards.reduce<BoardView2048 | undefined>(
+    (best, next) => (next.score > (best?.score ?? 0) ? next : best),
+    undefined,
+  )
+
 function Watched({ board }: { board: BoardView2048 }) {
   const { grid, tiles } = usePlayback(board)
   return <Board2048 cells={grid.cells} tiles={tiles} />
 }
 
 function watchLine(
-  { you, players }: RoomView2048,
+  { you, players, config, full }: RoomView2048,
   phase: Props['phase'],
   own: BoardView2048 | null,
 ): string {
@@ -202,25 +210,14 @@ function watchLine(
     return `You: ${state}, ${points(own.score)} points. The others play on`
   }
   const me = players.find(({ seat }) => seat === you)
-  if (!me?.watching) return 'You are watching, and play from the next round'
-  const playing = players.filter(({ watching }) => !watching).length
-  return playing >= MAX_PLAYERS
-    ? 'You are watching. All eight places are taken'
-    : 'You are watching'
+  const last = phase.round + 1 >= roundsOf(config)
+  if (!me?.watching) return `You are watching, and play from the next ${last ? 'game' : 'round'}`
+  return full ? 'You are watching. All eight places are taken' : 'You are watching'
 }
 
 /** For the host, once nobody has moved for so long that the others need not wait any more. */
 function EndRound({ view, offset, send }: Pick<Props, 'view' | 'offset' | 'send'>) {
-  const from = view.mayEndFrom
-  const [, look] = useState(0)
-  useEffect(() => {
-    if (from === null) return
-    // Longer than a timer can be. The next view asks again.
-    const wait = Math.min(Math.max(0, from - Date.now() - offset), 2 ** 31 - 1)
-    const timer = setTimeout(() => look((n) => n + 1), wait)
-    return () => clearTimeout(timer)
-  }, [from, offset])
-  if (from === null || Date.now() + offset < from) return null
+  if (!useMayEnd(view.mayEndFrom, offset)) return null
   return (
     <button type="button" className={controls.button} onClick={() => send({ type: 'end' })}>
       End the round
@@ -233,10 +230,7 @@ function News({ view: { board, others, players, you } }: { view: RoomView2048 })
   const nameOf = (seat: number) =>
     seat === you ? 'You' : (players.find((player) => player.seat === seat)?.name ?? '')
   const boards = board ? [board, ...others] : others
-  const leader = boards.reduce<BoardView2048 | undefined>(
-    (best, next) => (next.score > (best?.score ?? 0) ? next : best),
-    undefined,
-  )
+  const leader = leaderOf(boards)
   const done = others.filter(({ state }) => state !== 'open')
   return (
     <>

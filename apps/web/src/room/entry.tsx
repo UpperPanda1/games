@@ -53,7 +53,7 @@ export function RoomEntry({ game, children }: Props) {
 const ENDINGS: Record<RoomEnd, { title: string; text: string }> = {
   gone: {
     title: 'This room is closed',
-    text: 'The code may be mistyped. A room closes when the last person has left.',
+    text: 'The code may be mistyped. A room closes some time after the last person has gone.',
   },
   full: { title: 'Room is full', text: 'Nobody else fits in at the moment.' },
   locked: {

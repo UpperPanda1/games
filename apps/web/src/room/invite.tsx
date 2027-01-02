@@ -4,11 +4,9 @@ import controls from '../ui/controls.module.css'
 import { roomPath } from './code.ts'
 import styles from './room.module.css'
 
-/** The code and the link of a room, for sending to others. */
-export function Invite({ code, locked }: { code: string; locked: boolean }) {
+/** Copies the link of a room, for sending to others. */
+export function CopyLink({ code }: { code: string }) {
   const [copied, setCopied] = useState('')
-  const circle = useCircle().data
-  const seen = circle?.showRooms && circle.friends.length > 0
   const link = window.location.origin + roomPath(code)
 
   const copy = async () => {
@@ -21,6 +19,20 @@ export function Invite({ code, locked }: { code: string; locked: boolean }) {
   }
 
   return (
+    <>
+      <button type="button" className={controls.button} onClick={copy}>
+        Copy link
+      </button>
+      <span role="status">{copied}</span>
+    </>
+  )
+}
+
+/** The code and the link of a room. */
+export function Invite({ code, locked }: { code: string; locked: boolean }) {
+  const circle = useCircle().data
+  const seen = circle?.showRooms && circle.friends.length > 0
+  return (
     <section aria-labelledby="invite" className={controls.panel} data-accent="right">
       <h2 id="invite">Invite people</h2>
       <div className={styles.share}>
@@ -30,10 +42,7 @@ export function Invite({ code, locked }: { code: string; locked: boolean }) {
             <span key={i}>{letter}</span>
           ))}
         </span>
-        <button type="button" className={controls.button} onClick={copy}>
-          Copy link
-        </button>
-        <span role="status">{copied}</span>
+        <CopyLink code={code} />
       </div>
       {seen && (
         <p className={styles.hint}>

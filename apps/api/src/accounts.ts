@@ -268,6 +268,11 @@ accounts.get('/me/export', signedIn, async (c) => {
   )
     .bind(account.id)
     .first()
+  const { results: open2048 } = await c.env.DB.prepare(
+    'SELECT code, config, decided = 1 AS decided FROM open_2048 WHERE user_id = ? AND gone = 0',
+  )
+    .bind(account.id)
+    .all()
   const people = (state: string) =>
     wishes.filter((wish) => wish.state === state).map(({ email }) => usernameOf(email))
   c.header('content-disposition', 'attachment; filename="my-games.json"')
@@ -279,6 +284,7 @@ accounts.get('/me/export', signedIn, async (c) => {
     games: results,
     games2048,
     rooms2048,
+    openRooms2048: open2048,
   })
 })
 

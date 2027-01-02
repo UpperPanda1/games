@@ -14,7 +14,7 @@ export async function saveOpenGame(
   const gone = db
     .prepare(
       `DELETE FROM open_2048
-       WHERE code = ?1 AND user_id NOT IN (SELECT value FROM json_each(?2))`,
+       WHERE code = ?1 AND user_id NOT IN (SELECT value ->> 'id' FROM json_each(?2))`,
     )
     .bind(code, accounts)
   if (!game) {
@@ -26,11 +26,12 @@ export async function saveOpenGame(
     gone,
     db
       .prepare(
-        `INSERT INTO open_2048 (user_id, code, config, players, decided, until)
-         SELECT user.id, ?1, ?3, ?4, ?5, ?6 FROM user
-         WHERE id IN (SELECT value FROM json_each(?2))
+        `INSERT INTO open_2048 (user_id, code, config, players, decided, until, gone)
+         SELECT user.id, ?1, ?3, ?4, ?5, ?6, value ->> 'gone'
+         FROM json_each(?2) JOIN user ON user.id = value ->> 'id'
+         WHERE true
          ON CONFLICT DO UPDATE SET config = excluded.config, players = excluded.players,
-           decided = excluded.decided, until = excluded.until`,
+           decided = excluded.decided, until = excluded.until, gone = excluded.gone`,
       )
       .bind(
         code,
@@ -47,9 +48,9 @@ export async function saveOpenGame(
 export const READ_OPEN = `
 SELECT code, config, players, decided, (
   SELECT json_group_array(name) FROM open_2048 other JOIN user ON user.id = other.user_id
-  WHERE other.code = mine.code AND other.user_id <> ?1
+  WHERE other.code = mine.code AND other.user_id <> ?1 AND other.gone = 0
 ) AS names
-FROM open_2048 mine WHERE user_id = ?1 AND until > ?2
+FROM open_2048 mine WHERE user_id = ?1 AND until > ?2 AND gone = 0
 ORDER BY decided, until DESC LIMIT 20`
 
 interface Row {
@@ -61,13 +62,12 @@ interface Row {
 }
 
 export const openOf = (rows: readonly unknown[]): Open2048[] =>
-  (rows as Row[]).map(({ code, config, players, decided, names }) => ({
-    code,
-    config: roomConfig2048.parse(JSON.parse(config)),
-    players,
-    decided: decided === 1,
-    names: JSON.parse(names),
-  }))
+  (rows as Row[]).flatMap(({ code, config, players, decided, names }) => {
+    // A row can be older than the release, and must not take the whole page down.
+    const known = roomConfig2048.safeParse(JSON.parse(config)).data
+    if (!known) return []
+    return [{ code, config: known, players, decided: decided === 1, names: JSON.parse(names) }]
+  })
 
 /** Adds one finished game to the figures of everyone in it. */
 export async function saveTally2048(

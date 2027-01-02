@@ -5,7 +5,7 @@ import {
   LOT_2048,
   type RoomView2048,
 } from '@games/core'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { adopt, isDone, keepWaiting, moveOwn, nextLot, openOwn, settleOwn } from './own-board.ts'
 
 const SECOND = 1000
@@ -47,11 +47,11 @@ export function useRoomBoard(options: Options) {
   const done = board.state !== 'open' || isDone(own.grid, view.config)
   const playing = open && !timeUp && !done
 
-  const flush = useEffectEvent(() => {
-    const lot = lost || board.state !== 'open' ? null : nextLot(own)
+  const flush = useEffectEvent((last = false) => {
+    const lot = lost || board.state !== 'open' ? null : nextLot(own, last)
     if (!lot || !send({ type: 'moves', round, ...lot })) return
     sentAt.current = Date.now()
-    setOwn((now) => ({ ...now, sent: lot.moves.length }))
+    setOwn((now) => ({ ...now, sent: now.sent + lot.moves.length }))
   })
 
   const { waiting, sent } = own
@@ -62,7 +62,7 @@ export function useRoomBoard(options: Options) {
   useEffect(() => {
     if (waiting === '' || sent > 0 || lost) return
     const wait = urgent ? 0 : Math.max(0, sentAt.current + every - Date.now())
-    const timer = setTimeout(flush, wait)
+    const timer = setTimeout(() => flush(), wait)
     return () => clearTimeout(timer)
   }, [waiting, sent, lost, urgent, every])
 
@@ -75,15 +75,19 @@ export function useRoomBoard(options: Options) {
 
   useEffect(() => {
     const onHide = () => {
-      if (document.visibilityState === 'hidden') flush()
+      if (document.visibilityState === 'hidden') flush(true)
     }
+    const onLeave = () => flush(true)
     document.addEventListener('visibilitychange', onHide)
-    window.addEventListener('pagehide', flush)
+    window.addEventListener('pagehide', onLeave)
     return () => {
       document.removeEventListener('visibilitychange', onHide)
-      window.removeEventListener('pagehide', flush)
+      window.removeEventListener('pagehide', onLeave)
     }
   }, [])
+
+  // On the way to another page of the site. The connection closes in an effect, which is later.
+  useLayoutEffect(() => () => flush(true), [])
 
   return {
     ...own,

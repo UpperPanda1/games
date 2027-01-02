@@ -55,7 +55,8 @@ export function settleOwn(own: OwnBoard, seen: BoardView2048): OwnBoard {
   const rest = restAfter(own.id, own.confirmed, own.waiting, seen)
   if (rest === null) return adopt(seen)
   // The tiles stay, or a slide that is under way would jump.
-  return { ...own, confirmed: gridOf(seen), waiting: rest, sent: 0, seen }
+  const sent = Math.max(0, own.sent - (seen.n - own.confirmed.n))
+  return { ...own, confirmed: gridOf(seen), waiting: rest, sent, seen }
 }
 
 /** The moves that are left once `from` has come to `to`, or null if it never does. */
@@ -91,31 +92,49 @@ export function moveOwn(own: OwnBoard, direction: Direction): OwnBoard | null {
   }
 }
 
-/** The next moves to send, or null while there are none or some are still on their way. */
-export function nextLot({ confirmed, waiting, sent }: OwnBoard) {
-  if (waiting === '' || sent > 0) return null
-  return { from: confirmed.n, score: confirmed.score, moves: waiting.slice(0, LOT_2048) }
+/**
+ * The next moves to send, or null if there are none. While some are on their way the rest waits
+ * for the answer, unless this is the `last` chance. One connection keeps them in order.
+ */
+export function nextLot({ id, confirmed, waiting, sent }: OwnBoard, last = false) {
+  const moves = waiting.slice(sent, sent + LOT_2048)
+  if (moves === '' || (sent > 0 && !last)) return null
+  const { n, score } = play2048(id, confirmed, waiting.slice(0, sent))
+  return { from: n, score, moves }
 }
 
-const KEY = 'room-2048'
+/** Each board has an entry of its own, since someone can be in several games. */
+const KEY = 'room-2048:'
+/** A room is gone by then. */
+const KEPT = 8 * 86_400_000
 
 /** Keeps the waiting moves for a tab that is closed without a connection. */
 export function keepWaiting({ id, confirmed, waiting }: OwnBoard): void {
   try {
-    if (waiting === '') localStorage.removeItem(KEY)
-    else localStorage.setItem(KEY, JSON.stringify({ id, confirmed, waiting }))
+    if (waiting === '') localStorage.removeItem(KEY + id)
+    else localStorage.setItem(KEY + id, JSON.stringify({ confirmed, waiting, at: Date.now() }))
   } catch {
     // The moves are then only in this tab.
+  }
+}
+
+/** Removes what belongs to rooms that are long gone. */
+function sweep(now: number): void {
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith(KEY)) continue
+    const at = /"at":(\d+)\}$/.exec(localStorage.getItem(key) ?? '')?.[1]
+    if (!at || Number(at) < now - KEPT) localStorage.removeItem(key)
   }
 }
 
 /** The board of a page that has just opened, with moves that an earlier one could not send. */
 export function openOwn(seen: BoardView2048): OwnBoard {
   try {
-    const kept: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    const { id, confirmed, waiting } = Object(kept)
-    if (id === seen.id && seen.state === 'open' && /^[urdl]+$/.test(waiting)) {
-      const rest = restAfter(id, confirmed, waiting, seen)
+    sweep(Date.now())
+    const kept: unknown = JSON.parse(localStorage.getItem(KEY + seen.id) ?? 'null')
+    const { confirmed, waiting } = Object(kept)
+    if (seen.id && seen.state === 'open' && /^[urdl]+$/.test(waiting)) {
+      const rest = restAfter(seen.id, confirmed, waiting, seen)
       if (rest !== null) return adopt(seen, rest)
     }
   } catch {

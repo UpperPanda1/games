@@ -85,10 +85,31 @@ describe('the own board', () => {
     expect(localStorage.length).toBe(0)
   })
 
+  it('keeps the moves of several games apart, until their rooms are gone', () => {
+    keepWaiting(play(adopt(viewOf(at(10))), MOVES.slice(10, 12)))
+    const other = viewOf(start2048(idOf(2)), { id: idOf(2) })
+    keepWaiting(openOwn(other))
+    expect(openOwn(viewOf(at(10))).waiting).toBe(MOVES.slice(10, 12))
+    const old = JSON.parse(localStorage.getItem(`room-2048:${ID}`) ?? '{}')
+    localStorage.setItem(`room-2048:${ID}`, JSON.stringify({ ...old, at: 1000 }))
+    openOwn(other)
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('sends the rest behind a lot that is on its way, when there is no later', () => {
+    const own = { ...play(adopt(viewOf(at(0))), MOVES.slice(0, 20)), sent: 8 }
+    expect(nextLot(own)).toBeNull()
+    expect(nextLot(own, true)).toEqual({ from: 8, score: at(8).score, moves: MOVES.slice(8, 20) })
+    // The first answer must not send the second lot again.
+    const settled = settleOwn({ ...own, sent: 20 }, viewOf(at(8)))
+    expect(settled).toMatchObject({ sent: 12, waiting: MOVES.slice(8, 20) })
+    expect(settleOwn(settled, viewOf(at(20)))).toMatchObject({ sent: 0, waiting: '' })
+  })
+
   it.each(['{', 'null', '{"id":5}', `{"id":"${ID}","waiting":"u"}`])(
     'is not hurt by %s in the storage',
     (text) => {
-      localStorage.setItem('room-2048', text)
+      localStorage.setItem(`room-2048:${ID}`, text)
       expect(openOwn(viewOf(at(10)))).toMatchObject({ waiting: '', grid: at(10) })
     },
   )

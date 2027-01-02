@@ -64,6 +64,8 @@
 
 /* One row that moves sideways, above the area for swipes. */
 .others {
+  /* Or the hidden text in the cards would make the page as wide as all of them. */
+  position: relative;
   display: flex;
   gap: var(--space-8);
   align-self: stretch;

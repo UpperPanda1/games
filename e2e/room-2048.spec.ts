@@ -87,7 +87,7 @@ test('a game without a clock: playing, watching, leaving and coming back', async
   const cleo = await (await browser.newContext({ viewport: ana.viewportSize() })).newPage()
   await enter(cleo, url.replace('/2048/r/', '/r/'), 'Cleo')
   await expect(cleo).toHaveURL(url)
-  await expect(cleo.getByText('You are watching, and play from the next round')).toBeVisible()
+  await expect(cleo.getByText('You are watching, and play from the next game')).toBeVisible()
 
   for (const key of [...KEYS, ...KEYS, ...KEYS]) await ana.keyboard.press(key)
   await checkFitRoom(ana)
