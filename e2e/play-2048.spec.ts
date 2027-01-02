@@ -113,6 +113,37 @@ test('a swipe moves the tiles and not the page', async ({ page }) => {
   expect(action).toBe('pinch-zoom')
 })
 
+test('a real finger moves the tiles, slowly and with a flick', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'needs a touch screen that can be steered')
+  await keep(page, [{ n: 2, most: 30 }])
+  await page.goto('/2048')
+  const box = (await board(page).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', dx = 0, dy = 0) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx, y: y + dy }],
+    })
+  const count = () =>
+    page.evaluate(() => {
+      const key = Object.keys(localStorage).find((k) => k.startsWith('2048:')) ?? ''
+      return JSON.parse(localStorage.getItem(key) ?? '{}').n as number
+    })
+  const all = movesOf(2, 40).slice(30)
+  const ways = { u: [0, -1], r: [1, 0], d: [0, 1], l: [-1, 0] } as const
+  for (const [i, move] of [...all].entries()) {
+    const [dx, dy] = ways[move as Direction]
+    await touch('touchStart')
+    // Every second one is a flick: the browser hears of one step only.
+    const steps = i % 2 === 0 ? [10, 20, 30, 60, 90] : [70]
+    for (const far of steps) await touch('touchMove', dx * far, dy * far)
+    await touch('touchEnd')
+    await expect.poll(count, `after ${move}, number ${i + 1}`).toBe(31 + i)
+  }
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
+
 test('tiles slide without script, and jump when that is asked for', async ({ page }) => {
   await keep(page, [{ n: 2, most: 30 }])
   await page.goto('/2048')

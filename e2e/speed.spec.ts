@@ -330,24 +330,26 @@ test('nothing runs while nobody plays', async ({ page }) => {
   report('idle, 2048', await idle(page, cdp, 8))
 })
 
-/** Two people in a room, the second one without a page. */
-async function roomFor(page: Page, mode: string) {
+/** A room with others in it, who have a connection but no page. */
+async function roomFor(page: Page, mode: string, others = ['Ben']) {
   await page.setExtraHTTPHeaders(elsewhere())
   await page.goto('/2048/rooms')
   await page.getByLabel('Your name').fill('Ana')
   await page.getByText(mode, { exact: true }).click()
   await page.getByRole('button', { name: 'Create room' }).click()
   await expect(page.getByRole('heading', { name: 'Invite people' })).toBeVisible()
-  await page.evaluate(async () => {
+  await page.evaluate((names) => {
     const code = location.pathname.split('/').at(-1)
-    const socket = new WebSocket(
-      `${location.origin.replace('http', 'ws')}/api/rooms/${code}/socket`,
-    )
-    socket.onopen = () =>
-      socket.send(
-        JSON.stringify({ type: 'hello', v: 2048, token: crypto.randomUUID(), name: 'Ben' }),
-      )
-  })
+    const url = `${location.origin.replace('http', 'ws')}/api/rooms/${code}/socket`
+    for (const name of names) {
+      const socket = new WebSocket(url)
+      socket.onopen = () =>
+        socket.send(JSON.stringify({ type: 'hello', v: 2048, token: crypto.randomUUID(), name }))
+    }
+  }, others)
+  await expect(
+    page.getByRole('heading', { name: `Players, ${others.length + 1} of 8` }),
+  ).toBeVisible()
   await page.getByRole('button', { name: 'Start' }).click()
   await expect(board(page)).toBeVisible()
 }
@@ -359,6 +361,27 @@ for (const mode of ['Best score in time', 'Long game'])
     const cdp = await slowPhone(page)
     report(`idle, room, ${mode}`, await idle(page, cdp, 24))
   })
+
+test('a move in a full room is as quick as alone', async ({ page }) => {
+  await roomFor(page, 'Long game', ['Ben', 'Cleo', 'Dario', 'Ela', 'Finn', 'Greta', 'Hanna'])
+  await slowPhone(page)
+  const times = await page.evaluate(
+    async (keys) => {
+      const times: number[] = []
+      for (let i = 0; i < 60; i++) {
+        const key = keys[i % 2] ?? ''
+        const start = performance.now()
+        window.dispatchEvent(new KeyboardEvent('keydown', { key }))
+        await Promise.resolve()
+        times.push(performance.now() - start)
+        await new Promise((done) => setTimeout(done, 50))
+      }
+      return times
+    },
+    ['ArrowLeft', 'ArrowDown'],
+  )
+  report('a move among eight', spread(times))
+})
 
 for (const path of ['/', '/words', '/2048'])
   test(`first visit over a slow network: ${path}`, async ({ page }) => {

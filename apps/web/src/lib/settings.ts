@@ -59,6 +59,10 @@ export function applySettings() {
   const { theme, palette, near, contrast, keyboard, motion, pad } = settings
   const looks = { theme, palette, near, contrast, keyboard, motion, pad }
   Object.assign(document.documentElement.dataset, looks)
+  // The bar of the browser, or of the phone around the installed app, goes with the page.
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', getComputedStyle(document.body).backgroundColor)
 }
 
 export function changeSettings(change: Partial<Settings>) {
@@ -73,6 +77,7 @@ export function changeSettings(change: Partial<Settings>) {
   for (const listener of listeners) listener()
 }
 
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applySettings)
 window.addEventListener('storage', ({ key }) => {
   if (key !== KEY && key !== null) return
   settings = load()

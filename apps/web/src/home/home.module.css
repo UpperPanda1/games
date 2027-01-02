@@ -33,6 +33,8 @@
   line-height: 1.2;
   text-decoration: none;
   touch-action: manipulation;
+  /* It has a look of its own while it is pressed. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 .game:focus-visible {

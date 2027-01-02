@@ -79,6 +79,11 @@ for (const settings of [
     )
     await page.goto('/')
     await checkScreen(page, info, `home-${Object.values(settings).join('-')}`)
+    const [bar, paper] = await page.evaluate(() => [
+      document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+      getComputedStyle(document.body).backgroundColor,
+    ])
+    expect(bar).toBe(paper)
   })
 
 test('old links go on working, and the way back leaves the site', async ({ page }) => {
