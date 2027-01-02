@@ -54,6 +54,11 @@
   gap: var(--space-8);
 }
 
+/* A highest tile is a longer name than a number of guesses. */
+.wide li {
+  grid-template-columns: 4rem 1fr;
+}
+
 .track {
   display: flex;
   align-items: center;
@@ -121,8 +126,38 @@
   vector-effect: non-scaling-stroke;
 }
 
+.plot polyline[data-quiet] {
+  stroke: var(--control);
+  stroke-width: 1px;
+}
+
+/* Names the lines of a chart that has more than one. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-16);
+  margin-bottom: var(--space-8);
+  font-size: var(--size-14);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.legend li::before {
+  width: 16px;
+  border-top: 2px solid var(--right);
+  content: "";
+}
+
+.legend li[data-quiet]::before {
+  border-color: var(--control);
+}
+
 /* Where the player is now. */
-.plot::after {
+.plot[data-now]::after {
   position: absolute;
   top: calc(100% * var(--from-top));
   right: 0;

@@ -1,4 +1,9 @@
-const PATHS = { left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7' }
+const PATHS = {
+  left: 'M15 5l-7 7 7 7',
+  right: 'M9 5l7 7-7 7',
+  up: 'M5 15l7-7 7 7',
+  down: 'M5 9l7 7 7-7',
+}
 
 /** Only next to a word that says where it leads. */
 export function Arrow({ to }: { to: keyof typeof PATHS }) {

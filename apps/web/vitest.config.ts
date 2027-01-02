@@ -7,6 +7,7 @@ export default defineProject({
     name: 'web',
     environment: 'happy-dom',
     setupFiles: ['test/setup.ts'],
-    css: { modules: { classNameStrategy: 'non-scoped' } },
+    // Styles are empty in tests, except for the tokens, whose colors are checked.
+    css: { include: [/theme\.css/], modules: { classNameStrategy: 'non-scoped' } },
   },
 })

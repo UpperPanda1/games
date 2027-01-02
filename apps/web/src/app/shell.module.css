@@ -15,13 +15,6 @@
   padding: 0 var(--space-16);
 }
 
-.name {
-  margin-right: auto;
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
 .bar nav {
   display: flex;
   gap: var(--space-12);
@@ -132,7 +125,8 @@
     inset: auto 0 0;
     z-index: 1;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
     gap: 0;
     padding-bottom: env(safe-area-inset-bottom);
     border-top: 1px solid var(--line);
@@ -153,9 +147,9 @@
   }
 }
 
-/* A game needs the whole phone, and has its own way back. */
+/* A game with a keyboard needs the whole phone, and has its own way back. */
 @media (max-width: 639px), (max-height: 760px) {
-  .playing .bar,
+  .playing[data-game="words"] .bar,
   .playing .foot {
     display: none;
   }
@@ -163,4 +157,11 @@
 
 .playing .foot {
   display: none;
+}
+
+/* The board of 2048 leaves room for the bars, except on a phone that lies on its side. */
+@media (max-height: 480px) {
+  .playing .bar {
+    display: none;
+  }
 }

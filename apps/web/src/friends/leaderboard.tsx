@@ -1,16 +1,7 @@
 import { type Circle, ENOUGH_GAMES, type Friend, figure, type Ranking, rank } from '@games/core'
-import { useState } from 'react'
-import controls from '../ui/controls.module.css'
-import styles from './friends.module.css'
+import { Board, type Column } from './board.tsx'
 
-interface Column {
-  by: Ranking
-  label: string
-  note: string
-  show(value: number, person: Friend): string
-}
-
-const COLUMNS: readonly Column[] = [
+const COLUMNS: readonly [Column<Ranking, Friend>, ...Column<Ranking, Friend>[]] = [
   {
     by: 'week',
     label: 'This week',
@@ -49,65 +40,17 @@ const COLUMNS: readonly Column[] = [
   },
 ]
 
-/** Everyone with every figure. The heading of a column ranks by it. */
 export function Leaderboard({ circle: { you, friends } }: { circle: Circle }) {
-  const [by, setBy] = useState<Ranking>('week')
-  const people = [you, ...friends]
   return (
-    <section className={controls.panel} aria-labelledby="board">
-      <h2 id="board">Leaderboard</h2>
-      <div className={styles.scroll}>
-        <table className={styles.board} aria-labelledby="board">
-          <thead>
-            <tr>
-              <th scope="col">
-                <span className="sr-only">Place</span>
-              </th>
-              <th scope="col">Player</th>
-              {COLUMNS.map((column) => (
-                <th
-                  key={column.by}
-                  scope="col"
-                  aria-sort={
-                    column.by !== by ? undefined : by === 'average' ? 'ascending' : 'descending'
-                  }
-                >
-                  <button type="button" onClick={() => setBy(column.by)}>
-                    {column.label}
-                  </button>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rank(by, people).map(({ person, place }) => (
-              <tr key={person.username} data-you={person === you || undefined}>
-                <td>
-                  {place !== null && (
-                    <span className={styles.place} data-place={place}>
-                      {place}
-                    </span>
-                  )}
-                </td>
-                <th scope="row">{person === you ? 'You' : person.name}</th>
-                {COLUMNS.map((column) => {
-                  const value = figure(column.by, person)
-                  return (
-                    <td key={column.by} data-chosen={column.by === by || undefined}>
-                      {value === null ? '–' : column.show(value, person)}
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className={styles.note} role="status">
-        {COLUMNS.find((column) => column.by === by)?.note}
-        {people.some(({ played }) => played < ENOUGH_GAMES) &&
-          ` A dash means fewer than ${ENOUGH_GAMES} finished puzzles.`}
-      </p>
-    </section>
+    <Board<Ranking, Friend>
+      columns={COLUMNS}
+      you={you}
+      friends={friends}
+      figure={figure}
+      rank={rank}
+      lowWins="average"
+      enough={ENOUGH_GAMES}
+      games="puzzles"
+    />
   )
 }

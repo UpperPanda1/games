@@ -1,14 +1,16 @@
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { useAccount } from '../lib/account.ts'
 import { Dialog } from '../ui/dialog.tsx'
+import { GAMES, switchTo, useGame } from './games.ts'
 import styles from './menu.module.css'
-import { SECTIONS } from './sections.ts'
 
 /** Leads to every part of the site from a game on a phone, where the bars are hidden. */
 export function Menu() {
   const account = useAccount()
+  const { pathname } = useLocation()
+  const { game, at } = useGame()
   const links = [
-    ...SECTIONS,
+    ...game.sections,
     { name: 'Settings', to: '/settings' },
     { name: account && !account.ended ? 'Account' : 'Sign in', to: '/account' },
     { name: 'About this site', to: '/about' },
@@ -24,11 +26,26 @@ export function Menu() {
         </svg>
       }
     >
+      <nav aria-label="Games">
+        <ul className={styles.games}>
+          {GAMES.map((other) => (
+            <li key={other.name}>
+              <Link
+                className={styles.game}
+                to={other === game ? at('/') : switchTo(other, pathname)}
+                aria-current={other === game || undefined}
+              >
+                {other.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
       <nav aria-label="Menu">
         <ul className={styles.links}>
           {links.map(({ name, to }) => (
             <li key={to}>
-              <Link to={to}>{name}</Link>
+              <Link to={at(to)}>{name}</Link>
             </li>
           ))}
         </ul>

@@ -8,7 +8,7 @@ import {
   type Statistics,
   statistics,
 } from '@games/core'
-import { type CSSProperties, type ReactNode, useMemo, useState } from 'react'
+import { type CSSProperties, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { PackProblem } from '../app/problem.tsx'
 import { localDayNumber, longDate } from '../lib/dates.ts'
@@ -16,6 +16,7 @@ import { finishedGames } from '../lib/finished-games.ts'
 import { useGames } from '../lib/games.ts'
 import { usePack } from '../lib/queries.ts'
 import controls from '../ui/controls.module.css'
+import { Figure } from './figure.tsx'
 import styles from './stats.module.css'
 import { Trend } from './trend.tsx'
 
@@ -85,18 +86,6 @@ function Figures({ stats }: { stats: Statistics }) {
         {months.completed}
       </Figure>
     </dl>
-  )
-}
-
-function Figure({ name, note, children }: { name: string; note?: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt>{name}</dt>
-      <dd>
-        {children}
-        {note && <small>{note}</small>}
-      </dd>
-    </div>
   )
 }
 

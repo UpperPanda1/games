@@ -1,7 +1,7 @@
 import type { Me } from '@games/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { currentAccount, setAccount } from './account.ts'
-import { forgetAccount } from './games.ts'
+import { forgetEverything } from './all-games.ts'
 import { RequestError, request } from './queries.ts'
 
 const ME = ['me']
@@ -33,7 +33,7 @@ export function useForget() {
   const client = useQueryClient()
   return (which: 'sent' | 'all') => {
     void client.cancelQueries({ queryKey: ME })
-    forgetAccount(which)
+    forgetEverything(which)
     return client.resetQueries({ queryKey: ME })
   }
 }
@@ -50,7 +50,7 @@ function remember(me: Me): Me {
   const known = currentAccount()
   if (me.account) {
     // Someone else used this browser before, and their session is over.
-    if (known && known.id !== me.account.id) forgetAccount('sent')
+    if (known && known.id !== me.account.id) forgetEverything('sent')
     setAccount(me.account)
   }
   // Signing out clears the note itself. If it is still there, the session has run out.

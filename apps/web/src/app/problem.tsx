@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link } from 'react-router'
 import type { PackState } from '../lib/queries.ts'
 import controls from '../ui/controls.module.css'
+import { useGame, WORDS } from './games.ts'
 import styles from './problem.module.css'
 
 interface Props {
@@ -12,7 +13,8 @@ interface Props {
 
 /** A whole screen that could not be shown: what happened, and the ways on. */
 export function Problem({ title, children, retry }: Props) {
-  const { pathname } = useLocation()
+  const { game, path, at } = useGame()
+  const start = game === WORDS ? '/archive' : '/'
   return (
     <main className={styles.problem}>
       <title>{title}</title>
@@ -24,9 +26,9 @@ export function Problem({ title, children, retry }: Props) {
             Try again
           </button>
         )}
-        {pathname !== '/archive' && (
-          <Link className={retry ? controls.button : controls.primary} to="/archive">
-            Go to the archive
+        {path !== start && (
+          <Link className={retry ? controls.button : controls.primary} to={at(start)}>
+            {game === WORDS ? 'Go to the archive' : 'Go to the game'}
           </Link>
         )}
       </div>

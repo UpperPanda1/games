@@ -37,6 +37,16 @@ export function useCircle({ live = false } = {}) {
   })
 }
 
+/** Something else about the player and the friends. Asked again after any change among them. */
+export function useOwn<T>(path: string, key: readonly string[]) {
+  const id = useAccount()?.id
+  return useQuery({
+    queryKey: [...keyOf(id), ...key],
+    queryFn: ({ signal }) => fetchOwn<T>(path, { signal }),
+    staleTime: LOOK_EVERY,
+  })
+}
+
 export type FriendChange =
   { add: string } | { decline: string } | { remove: string } | { showRooms: boolean }
 
@@ -63,6 +73,11 @@ export function useFriendChange() {
       // An older answer that is still on its way must not replace this one.
       void client.cancelQueries({ queryKey: keyOf(id) })
       client.setQueryData(keyOf(id), took(circle))
+      // Everything else about friends has a longer key that begins with this one.
+      void client.invalidateQueries({
+        queryKey: keyOf(id),
+        predicate: ({ queryKey }) => queryKey.length > keyOf(id).length,
+      })
     },
   })
 }

@@ -1,4 +1,5 @@
 import { decodeGames, encodeGames, SYNC_LIMIT } from '@games/core'
+import { gameAt, WORDS } from '../app/games.ts'
 import { PAST } from '../site.ts'
 import { createSync } from './create-sync.ts'
 import {
@@ -14,7 +15,7 @@ const unsent = () => [...currentGames()].filter(([, { sent }]) => !sent)
 
 const words = createSync<number, SavedGame>({
   path: `/api/sync/${PAST}`,
-  active: () => true,
+  active: () => gameAt(window.location.pathname) === WORDS,
   batch: (except) =>
     new Map(
       unsent()

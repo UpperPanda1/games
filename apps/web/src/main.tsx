@@ -9,9 +9,11 @@ import { routes } from './app/routes.tsx'
 import { createQueryClient } from './lib/queries.ts'
 import { applySettings } from './lib/settings.ts'
 import { startSync } from './lib/sync.ts'
+import { startSync2048 } from './lib/sync-2048.ts'
 
 applySettings()
 startSync()
+startSync2048()
 
 const root = document.getElementById('root')
 if (root) {

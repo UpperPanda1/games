@@ -12,6 +12,12 @@ export const OPTIONS = {
   hard: ['off', 'on'],
   /** Of the board and the keyboard on a desktop, in percent. See ui/zoom.tsx. */
   zoom: ['100', '110', '125', '150', '175', '200'],
+  /** The same for the board of 2048, where a step means another size. */
+  zoom2048: ['100', '110', '125', '150', '175', '200'],
+  /** Whether the tiles of 2048 slide. The choice of the device for less motion counts too. */
+  motion: ['on', 'off'],
+  /** Four buttons under the board of 2048, for those who cannot or do not want to swipe. */
+  pad: ['off', 'on'],
 } as const
 
 type Option = keyof typeof OPTIONS
@@ -39,6 +45,9 @@ function load(): Settings {
     keyboard: pick('keyboard'),
     hard: pick('hard'),
     zoom: pick('zoom'),
+    zoom2048: pick('zoom2048'),
+    motion: pick('motion'),
+    pad: pick('pad'),
   }
 }
 
@@ -47,8 +56,9 @@ const listeners = new Set<() => void>()
 
 /** Puts the choices about looks on the page, where theme.css reads them. */
 export function applySettings() {
-  const { theme, palette, near, contrast, keyboard } = settings
-  Object.assign(document.documentElement.dataset, { theme, palette, near, contrast, keyboard })
+  const { theme, palette, near, contrast, keyboard, motion, pad } = settings
+  const looks = { theme, palette, near, contrast, keyboard, motion, pad }
+  Object.assign(document.documentElement.dataset, looks)
 }
 
 export function changeSettings(change: Partial<Settings>) {

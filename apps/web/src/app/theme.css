@@ -50,6 +50,33 @@
   --key: calc(clamp(54px, 8dvh, 72px * var(--zoom)) + var(--key-extra));
 }
 
+/* The tiles of 2048, from 2 to 1024: gray, yellow, green. The tile of 2048 and those after it
+   have the color of the text. A test holds 4.5 to 1 between each tile and its number. */
+:root {
+  --tile-1: light-dark(#e4e4de, #2e343a);
+  --on-tile-1: light-dark(#0f1113, #ffffff);
+  --tile-2: light-dark(#cfcfc6, #434b53);
+  --on-tile-2: light-dark(#0f1113, #ffffff);
+  --tile-3: light-dark(#e9dfae, #62592c);
+  --on-tile-3: light-dark(#0f1113, #ffffff);
+  --tile-4: light-dark(#d9c469, #94832f);
+  --on-tile-4: #0f1113;
+  --tile-5: #b59f3b;
+  --on-tile-5: #0f1113;
+  --tile-6: light-dark(#94a845, #d6c062);
+  --on-tile-6: #0f1113;
+  --tile-7: light-dark(#7fae5c, #adc06b);
+  --on-tile-7: #0f1113;
+  --tile-8: light-dark(#6a9e57, #7fae5c);
+  --on-tile-8: #0f1113;
+  --tile-9: #538d4e;
+  --on-tile-9: #0f1113;
+  --tile-10: #2f6b3c;
+  --on-tile-10: #ffffff;
+  --tile-11: var(--text);
+  --on-tile-11: var(--bg);
+}
+
 /* A phone is narrow, which limits the board, so the keys can take more of the height. */
 @media (max-width: 639px) {
   :root {
@@ -72,6 +99,29 @@
   --on-near: light-dark(#ffffff, #0f1113);
   --absent: light-dark(#d9dbdd, #2a2f35);
   --on-absent: light-dark(#454b53, #aeb6bf);
+}
+
+:root[data-palette="blue"] {
+  --tile-1: light-dark(#e4e4de, #2e343a);
+  --on-tile-1: light-dark(#0f1113, #ffffff);
+  --tile-2: light-dark(#cfcfc6, #434b53);
+  --on-tile-2: light-dark(#0f1113, #ffffff);
+  --tile-3: light-dark(#cfe3f6, #2b4c69);
+  --on-tile-3: light-dark(#0f1113, #ffffff);
+  --tile-4: light-dark(#9cc7ee, #2f668f);
+  --on-tile-4: light-dark(#0f1113, #ffffff);
+  --tile-5: light-dark(#5aa0e0, #4590cf);
+  --on-tile-5: #0f1113;
+  --tile-6: light-dark(#1767b0, #5aa9f0);
+  --on-tile-6: light-dark(#ffffff, #0f1113);
+  --tile-7: light-dark(#0f4a80, #9fcdf6);
+  --on-tile-7: light-dark(#ffffff, #0f1113);
+  --tile-8: #f5d2a6;
+  --on-tile-8: #0f1113;
+  --tile-9: #f0a24a;
+  --on-tile-9: #0f1113;
+  --tile-10: light-dark(#8f4c00, #a85a0c);
+  --on-tile-10: #ffffff;
 }
 
 /* After the color schemes, because it changes how each of them fills a tile. */

@@ -1,6 +1,8 @@
 import { type Circle, cleanUsername, type Friend, usernameProblem } from '@games/core'
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { Leaderboard2048 } from '../2048/leaderboard.tsx'
+import { GAME_2048, type Game, useGame } from '../app/games.ts'
 import { useAccount } from '../lib/account.ts'
 import { useCircle, useFriendChange } from '../lib/friends.ts'
 import controls from '../ui/controls.module.css'
@@ -55,8 +57,24 @@ function News({ news }: { news: { text: string } | null }) {
   )
 }
 
+const ROOM_POINT = "Join a friend's live room with one tap"
+/** What friends are good for, in each game. */
+const POINTS: Record<Game['base'], readonly string[]> = {
+  '': [
+    'Compare everyone on one board: this week, averages, streaks, rooms',
+    ROOM_POINT,
+    'See how they did on a puzzle once you have finished it',
+  ],
+  '/2048': [
+    'Compare everyone on one board: this week, best scores, highest tiles, averages',
+    'The same friends in both games, added only once',
+    `${ROOM_POINT}, for now with words`,
+  ],
+}
+
 function SignedOut({ invited }: { invited: string }) {
-  const back = invited ? `/friends?add=${encodeURIComponent(invited)}` : '/friends'
+  const { at, game } = useGame()
+  const back = at(invited ? `/friends?add=${encodeURIComponent(invited)}` : '/friends')
   return (
     <main className={styles.page}>
       <title>Friends</title>
@@ -64,11 +82,11 @@ function SignedOut({ invited }: { invited: string }) {
       <section className={controls.panel} data-accent="right">
         <h2>{invited ? `${invited} wants to be friends` : 'Play with people you know'}</h2>
         <ul className={styles.points}>
-          <li>Compare everyone on one board: this week, averages, streaks, rooms</li>
-          <li>Join a friend's live room with one tap</li>
-          <li>See how they did on a puzzle once you have finished it</li>
+          {POINTS[game.base].map((point) => (
+            <li key={point}>{point}</li>
+          ))}
         </ul>
-        <Link className={controls.primary} to="/account" state={{ back }}>
+        <Link className={controls.primary} to={at('/account')} state={{ back }}>
           Sign in or create an account
         </Link>
       </section>
@@ -79,7 +97,8 @@ function SignedOut({ invited }: { invited: string }) {
 /** The link brings someone here with this username filled in. */
 function CopyLink({ username }: { username: string }) {
   const [copied, setCopied] = useState('')
-  const link = `${window.location.origin}/friends?add=${encodeURIComponent(username)}`
+  const { at } = useGame()
+  const link = `${window.location.origin}${at('/friends')}?add=${encodeURIComponent(username)}`
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link)
@@ -140,6 +159,7 @@ function outcome({ friends }: Circle, username: string): string {
 }
 
 function Everything({ tell }: { tell: Tell }) {
+  const { game } = useGame()
   const { data, error, refetch } = useCircle({ live: true })
   if (!data) {
     if (!error) return <p className={styles.muted}>Loading your friends</p>
@@ -162,7 +182,8 @@ function Everything({ tell }: { tell: Tell }) {
       )}
       <Requests circle={data} tell={tell} />
       <FriendRooms circle={data} />
-      {data.friends.length > 0 && <Leaderboard circle={data} />}
+      {data.friends.length > 0 &&
+        (game === GAME_2048 ? <Leaderboard2048 /> : <Leaderboard circle={data} />)}
       <div className={styles.columns}>
         <List circle={data} tell={tell} />
         <div className={styles.column}>

@@ -1,0 +1,62 @@
+.switcher {
+  position: relative;
+  margin-right: auto;
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.name svg {
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+}
+
+.name:hover svg {
+  color: var(--text);
+}
+
+.name[aria-expanded="true"] svg {
+  rotate: 180deg;
+}
+
+.games {
+  position: absolute;
+  top: 100%;
+  left: calc(-1 * var(--space-8));
+  z-index: 2;
+  min-width: 12rem;
+  padding: var(--space-4);
+  border: 1px solid var(--control);
+  border-radius: var(--corner-panel);
+  background: var(--surface);
+}
+
+.games a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-12);
+  border-left: 3px solid transparent;
+  text-decoration: none;
+}
+
+.games a:hover {
+  background: var(--raised);
+}
+
+/* Bold and with an edge, so that it does not depend on color alone. */
+.games a[aria-current] {
+  border-color: var(--right);
+  font-weight: 700;
+}

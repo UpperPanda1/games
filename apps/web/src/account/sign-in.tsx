@@ -1,7 +1,7 @@
 import { type Me, passwordProblem, usernameProblem } from '@games/core'
 import { useMutation } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
-import { Link } from 'react-router'
+import { GameLink } from '../app/game-link.tsx'
 import { useRemember } from '../lib/me.ts'
 import { keyFrom } from '../lib/password.ts'
 import { request } from '../lib/queries.ts'
@@ -138,7 +138,7 @@ export function SignIn({ me: { open, human }, creating, onSwitch, known }: Props
         </button>
       </p>
       <p className={styles.muted}>
-        <Link to="/privacy">What is stored</Link>
+        <GameLink to="/privacy">What is stored</GameLink>
       </p>
     </form>
   )

@@ -1,5 +1,5 @@
-import { Link } from 'react-router'
 import styles from '../about/about.module.css'
+import { GameLink } from '../app/game-link.tsx'
 
 export function Privacy() {
   return (
@@ -28,7 +28,12 @@ export function Privacy() {
             nobody can read it here
           </li>
           <li>
-            Your games: the puzzle, your guesses, whether hard mode was on, and when you finished
+            Your word games: the puzzle, your guesses, whether hard mode was on, and when you
+            finished
+          </li>
+          <li>
+            Your games of 2048: score, highest tile, number of moves and the time of the last one.
+            The moves themselves only until a game has ended
           </li>
           <li>
             Your friends, the requests you sent or turned down, and how many games in rooms you have
@@ -46,8 +51,8 @@ export function Privacy() {
         <p>
           Someone is your friend once both of you have said yes. Friends see your name and username,
           your figures on the leaderboards, your guesses in finished puzzles, and the room you are
-          in. You can hide the room on the <Link to="/friends">friends page</Link>, and end a
-          friendship at any time. Someone you ask sees your name and username.
+          in. You can hide the room on the <GameLink to="/friends">friends page</GameLink>, and end
+          a friendship at any time. Someone you ask sees your name and username.
         </p>
       </section>
       <section>
@@ -82,9 +87,9 @@ export function Privacy() {
         <h2>Your choices</h2>
         <p>
           You can download everything or delete your account on the{' '}
-          <Link to="/account">account page</Link>. Deleting removes it from the live database at
-          once. Backups are overwritten within 30 days. For anything else,{' '}
-          <Link to="/about#report">write to us</Link>.
+          <GameLink to="/account">account page</GameLink>. Deleting removes it from the live
+          database at once. Backups are overwritten within 30 days. For anything else,{' '}
+          <GameLink to="/about#report">write to us</GameLink>.
         </p>
       </section>
     </main>

@@ -37,3 +37,21 @@
     display: grid;
   }
 }
+
+/* Both games side by side, with the open one marked as a chosen option is. */
+.games {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: var(--space-8);
+}
+
+.game {
+  composes: button from "../ui/controls.module.css";
+  width: 100%;
+}
+
+.game[aria-current] {
+  border-color: var(--right);
+  box-shadow: inset 0 0 0 1px var(--right);
+}

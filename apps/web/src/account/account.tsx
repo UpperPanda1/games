@@ -2,13 +2,13 @@ import { type Account, LONGEST_NAME, type Me, passwordProblem } from '@games/cor
 import { useMutation } from '@tanstack/react-query'
 import { type FormEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
+import { GameLink } from '../app/game-link.tsx'
 import { Problem } from '../app/problem.tsx'
 import { useAccount } from '../lib/account.ts'
-import { addGuestGames, guestGames, useGames } from '../lib/games.ts'
+import { addAllGuestGames, countGuestGames, syncAll, useUnsent } from '../lib/all-games.ts'
 import { noteEnd, useForget, useMe, useRemember } from '../lib/me.ts'
 import { keyFrom } from '../lib/password.ts'
 import { request } from '../lib/queries.ts'
-import { syncGames } from '../lib/sync.ts'
 import controls from '../ui/controls.module.css'
 import { ErrorText } from '../ui/error-text.tsx'
 import styles from './account.module.css'
@@ -80,7 +80,7 @@ function Heading({ children, shown }: HeadingProps) {
 /** Stands above the sign-in when the session is over, for whatever reason. */
 function Ended({ username }: { username: string }) {
   const forget = useForget()
-  const unsaved = [...useGames().values()].filter(({ sent }) => !sent).length
+  const unsaved = useUnsent()
   return (
     <div className={styles.notice}>
       <p>
@@ -119,7 +119,7 @@ function Signed({ account, shown }: { account: Account; shown: RefObject<number>
         <p className={styles.muted}>Signed in as {account.username}</p>
         <Saved />
       </div>
-      {typeof back === 'string' && back.startsWith('/friends') && (
+      {typeof back === 'string' && /^(\/2048)?\/friends/.test(back) && (
         <div>
           <Link className={controls.primary} to={back}>
             Go on to your friends
@@ -134,7 +134,7 @@ function Signed({ account, shown }: { account: Account; shown: RefObject<number>
         <h2>Your data</h2>
         <p>
           Download your account and all games as one file, or delete them.{' '}
-          <Link to="/privacy">What is stored</Link>
+          <GameLink to="/privacy">What is stored</GameLink>
         </p>
         <div className={styles.row}>
           <a className={controls.button} href="/api/me/export" download>
@@ -149,11 +149,10 @@ function Signed({ account, shown }: { account: Account; shown: RefObject<number>
 
 /** Whether the server has everything that is on this device. */
 function Saved() {
-  const all = useGames()
-  const waiting = [...all.values()].filter(({ sent }) => !sent).length
+  const waiting = useUnsent()
   const save = useMutation({
     mutationFn: async () => {
-      if (!(await syncGames())) throw new Error('That did not work. They stay here until it does')
+      if (!(await syncAll())) throw new Error('That did not work. They stay here until it does')
     },
   })
   return (
@@ -185,7 +184,7 @@ interface GuestProps {
 
 function GuestGames({ added, onAdded }: GuestProps) {
   // Read again after they were added.
-  const count = useMemo(() => guestGames().size, [added])
+  const count = useMemo(() => countGuestGames(), [added])
   if (count === 0) {
     if (!added) return null
     const { known } = added
@@ -209,8 +208,8 @@ function GuestGames({ added, onAdded }: GuestProps) {
           type="button"
           className={controls.primary}
           onClick={() => {
-            onAdded(addGuestGames())
-            syncGames()
+            onAdded(addAllGuestGames())
+            syncAll()
           }}
         >
           Add {games(count)}
@@ -336,10 +335,10 @@ function ChangePassword({ username }: { username: string }) {
 
 function SignOut() {
   const forget = useForget()
-  const unsaved = [...useGames().values()].filter(({ sent }) => !sent).length
+  const unsaved = useUnsent()
   const leave = useMutation({
     mutationFn: async (everywhere: boolean) => {
-      await syncGames()
+      await syncAll()
       await request('/api/sign-out', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },

@@ -18,22 +18,32 @@ export function largestZoom(width: number, height: number): number {
     // In a room, 260 px beside the keyboard are for the other players.
     return 187 + 6 * (0.72 * zoom + 5) + keys <= height && 6 * zoom + 260 <= width
   }
-  return STEPS.findLast(fits) ?? 100
+  return largestStep(fits)
 }
 
-const room = () =>
-  window.matchMedia(DESKTOP).matches ? largestZoom(window.innerWidth, window.innerHeight) : 100
+export const largestStep = (fits: (zoom: number) => boolean): number => STEPS.findLast(fits) ?? 100
+
+interface Props {
+  /** Each game has its own, because the same step means another size there. */
+  setting?: 'zoom' | 'zoom2048'
+  /** The largest step for a window of this size, in percent. */
+  largest?(width: number, height: number): number
+}
+
+/** The largest of the steps that fits, where a zoom is of use at all. */
+const room = (largest: NonNullable<Props['largest']>) =>
+  window.matchMedia(DESKTOP).matches ? largest(window.innerWidth, window.innerHeight) : 100
 
 function onResize(listener: () => void) {
   window.addEventListener('resize', listener)
   return () => window.removeEventListener('resize', listener)
 }
 
-/** Makes the board and the keyboard larger, and nothing else. theme.css reads `--zoom`. */
-export function Zoom() {
-  const largest = useSyncExternalStore(onResize, room)
+/** Makes the game larger, and nothing else. theme.css reads `--zoom`. */
+export function Zoom({ setting = 'zoom', largest: largestIn = largestZoom }: Props) {
+  const largest = useSyncExternalStore(onResize, () => room(largestIn))
   // A smaller window only holds the choice back, so it returns with the space.
-  const now = Math.min(Number(useSettings().zoom), largest)
+  const now = Math.min(Number(useSettings()[setting]), largest)
   useLayoutEffect(() => {
     const { style } = document.documentElement
     style.setProperty('--zoom', String(now / 100))
@@ -44,7 +54,7 @@ export function Zoom() {
   const at = STEPS.indexOf(now)
   const to = (step: number) => {
     const zoom = OPTIONS.zoom[at + step]
-    if (zoom) changeSettings({ zoom })
+    if (zoom) changeSettings({ [setting]: zoom })
   }
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields, which these are not

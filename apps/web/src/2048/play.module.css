@@ -1,0 +1,163 @@
+/* The board takes what the rows above it and the bars of the site leave, up to 460 px times the
+   zoom. --around lists every pixel of the height that is not board: the bar at the top (56), the
+   scores (52), the line (40), the gaps (24) and some air. Change a height here and it has to
+   follow, and so does largestZoom2048 in play.tsx. */
+.page {
+  --around: 184px;
+  --pad: 0px;
+  --side: max(200px, min(460px * var(--zoom), 100vw - 32px, 100dvh - var(--around) - var(--pad)));
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-8) var(--space-16);
+}
+
+:root[data-pad="on"] .page {
+  --pad: 56px;
+}
+
+/* As wide as the usual board, so that the zoom buttons stay where they are when it grows. */
+.info {
+  width: 100%;
+  max-width: 460px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 52px;
+}
+
+.menu {
+  display: none;
+}
+
+.scores {
+  display: flex;
+  flex: 1;
+  gap: var(--space-24);
+}
+
+.scores dt {
+  color: var(--muted);
+  font-size: var(--size-14);
+  line-height: 1.2;
+}
+
+.scores dd {
+  font-size: var(--size-20);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  min-height: 40px;
+  color: var(--muted);
+  font-size: var(--size-14);
+  line-height: 1.2;
+}
+
+/* Everything from here down takes swipes. Two fingers still enlarge the page. */
+.field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  padding-top: var(--space-8);
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Always there for the Tab key and for screen readers, and shown to all by a setting. */
+.pad {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-8);
+  width: var(--side);
+  margin-top: var(--space-12);
+}
+
+.pad button {
+  padding: 0;
+}
+
+:root:not([data-pad="on"]) .pad:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.quiet {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: var(--space-16);
+  color: var(--muted);
+  font-size: var(--size-14);
+}
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+/* The sections of the site sit at the bottom here. */
+@media (max-width: 639px) {
+  .page {
+    --around: calc(240px + env(safe-area-inset-bottom));
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+}
+
+/* A phone on its side: no bars, and the scores beside the board. */
+@media (max-height: 480px) {
+  .page {
+    --around: 24px;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: center;
+    gap: var(--space-24);
+    padding-bottom: var(--space-8);
+  }
+  .info {
+    max-width: 200px;
+  }
+  .top {
+    flex-wrap: wrap;
+  }
+  .menu {
+    display: block;
+  }
+  .scores {
+    flex-basis: 100%;
+    order: 1;
+  }
+  .line {
+    flex-wrap: wrap;
+  }
+  .field {
+    flex: 0 1 auto;
+    padding-top: 0;
+  }
+}

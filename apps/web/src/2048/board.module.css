@@ -1,0 +1,168 @@
+/* --side comes from play.module.css. Everything else follows from it. */
+.board {
+  --gap: calc(var(--side) * 0.022);
+  --cell: calc((var(--side) - 3 * var(--gap)) / 4);
+  position: relative;
+  display: grid;
+  gap: var(--gap);
+  width: var(--side);
+  height: var(--side);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(4, var(--cell));
+  gap: var(--gap);
+}
+
+.cell {
+  border: 2px solid var(--line);
+  border-radius: var(--corner-button);
+}
+
+.tiles {
+  position: absolute;
+  inset: 0;
+}
+
+/* Two elements for each tile, one that slides and one that grows. Both change only what the
+   graphics card can do alone, so a move costs no layout. */
+.place {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--cell);
+  height: var(--cell);
+  translate: calc(var(--column) * (100% + var(--gap))) calc(var(--row) * (100% + var(--gap)));
+  transition: translate 100ms ease-in-out;
+}
+
+.tile {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--corner-button);
+  font-size: calc(var(--cell) * 0.46);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tile[data-digits="3"] {
+  font-size: calc(var(--cell) * 0.4);
+}
+
+.tile[data-digits="4"] {
+  font-size: calc(var(--cell) * 0.32);
+}
+
+.tile[data-digits="5"] {
+  font-size: calc(var(--cell) * 0.26);
+}
+
+.tile[data-digits="6"] {
+  font-size: calc(var(--cell) * 0.22);
+}
+
+.tile[data-level="1"] {
+  background: var(--tile-1);
+  color: var(--on-tile-1);
+}
+
+.tile[data-level="2"] {
+  background: var(--tile-2);
+  color: var(--on-tile-2);
+}
+
+.tile[data-level="3"] {
+  background: var(--tile-3);
+  color: var(--on-tile-3);
+}
+
+.tile[data-level="4"] {
+  background: var(--tile-4);
+  color: var(--on-tile-4);
+}
+
+.tile[data-level="5"] {
+  background: var(--tile-5);
+  color: var(--on-tile-5);
+}
+
+.tile[data-level="6"] {
+  background: var(--tile-6);
+  color: var(--on-tile-6);
+}
+
+.tile[data-level="7"] {
+  background: var(--tile-7);
+  color: var(--on-tile-7);
+}
+
+.tile[data-level="8"] {
+  background: var(--tile-8);
+  color: var(--on-tile-8);
+}
+
+.tile[data-level="9"] {
+  background: var(--tile-9);
+  color: var(--on-tile-9);
+}
+
+.tile[data-level="10"] {
+  background: var(--tile-10);
+  color: var(--on-tile-10);
+}
+
+.tile[data-level="11"] {
+  background: var(--tile-11);
+  color: var(--on-tile-11);
+}
+
+/* Both wait until the others have arrived. The two tiles below stay in sight until then. */
+.tile[data-state="made"] {
+  animation: made 120ms ease-out 100ms backwards;
+}
+
+.tile[data-state="new"] {
+  animation: new 120ms ease-out 100ms backwards;
+}
+
+@keyframes made {
+  from {
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
+  }
+  50% {
+    scale: 1.08;
+  }
+}
+
+@keyframes new {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+/* theme.css stops animations for everyone who asks for less motion, but not transitions. */
+:root[data-motion="off"] .place {
+  transition: none;
+}
+
+:root[data-motion="off"] .tile {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .place {
+    transition: none;
+  }
+}
+
+:root[data-contrast="high"] .tile {
+  box-shadow: inset 0 0 0 2px var(--text);
+}

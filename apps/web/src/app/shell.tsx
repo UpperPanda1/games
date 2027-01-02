@@ -1,11 +1,13 @@
-import type { MouseEvent } from 'react'
+import { type MouseEvent, useEffect } from 'react'
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { useAccount } from '../lib/account.ts'
 import { useWaiting } from '../lib/requests.ts'
+import { wakeWords } from '../lib/sync.ts'
+import { wake2048 } from '../lib/sync-2048.ts'
 import { updates, useUpdateReady } from '../lib/updates.ts'
-import { SITE_NAME } from '../site.ts'
-import { SECTIONS } from './sections.ts'
+import { GAME_2048, notePlayed, useGame } from './games.ts'
 import styles from './shell.module.css'
+import { Switcher } from './switcher.tsx'
 
 /** Without the browser's own jump, which would add an entry that the router cannot go back over. */
 function skip(event: MouseEvent) {
@@ -18,22 +20,29 @@ export function Shell() {
   const account = useAccount()
   const waiting = useWaiting()
   const updateReady = useUpdateReady()
-  const playing = /^\/(play|r)\//.test(pathname)
+  const { game, path, at } = useGame()
+  const playing = game.playing.test(path)
   /** Carries the visible underline too. */
-  const here = (own: RegExp) => (own.test(pathname) ? 'page' : undefined)
+  const here = (own: RegExp) => (own.test(path) ? 'page' : undefined)
+
+  useEffect(() => notePlayed(pathname), [pathname])
+  // The other game may have been played elsewhere since.
+  useEffect(() => (game === GAME_2048 ? wake2048 : wakeWords)(), [game])
+
   return (
-    <div className={playing ? `${styles.shell} ${styles.playing}` : styles.shell}>
+    <div
+      className={playing ? `${styles.shell} ${styles.playing}` : styles.shell}
+      data-game={game === GAME_2048 ? '2048' : 'words'}
+    >
       {/* biome-ignore lint/a11y/useValidAnchor: it does lead to a place on the page */}
       <a className={styles.skip} href="#content" onClick={skip}>
         Skip to content
       </a>
       <header className={styles.bar}>
-        <Link className={styles.name} to="/">
-          {SITE_NAME}
-        </Link>
+        <Switcher />
         <nav aria-label="Main">
-          {SECTIONS.map(({ name, to, own }) => (
-            <Link key={to} className={styles.link} to={to} aria-current={here(own)}>
+          {game.sections.map(({ name, to, own }) => (
+            <Link key={to} className={styles.link} to={at(to)} aria-current={here(own)}>
               {name}
               {to === '/friends' && waiting > 0 && (
                 <span className={styles.count}>
@@ -44,12 +53,12 @@ export function Shell() {
             </Link>
           ))}
         </nav>
-        <Link className={styles.link} to="/settings" aria-current={here(/^\/settings$/)}>
+        <Link className={styles.link} to={at('/settings')} aria-current={here(/^\/settings$/)}>
           Settings
         </Link>
         <Link
           className={`${styles.link} ${styles.account}`}
-          to="/account"
+          to={at('/account')}
           aria-current={here(/^\/account$/)}
         >
           {account && !account.ended ? 'Account' : 'Sign in'}
@@ -69,8 +78,10 @@ export function Shell() {
         <Outlet />
       </div>
       <footer className={styles.foot}>
-        Unofficial, and not linked to The New York Times, which owns the Wordle name.{' '}
-        <Link to="/about">About this site</Link> <Link to="/privacy">Privacy</Link>
+        {game === GAME_2048
+          ? 'After the open game 2048 by Gabriele Cirulli.'
+          : 'Unofficial, and not linked to The New York Times, which owns the Wordle name.'}{' '}
+        <Link to={at('/about')}>About this site</Link> <Link to={at('/privacy')}>Privacy</Link>
       </footer>
       <ScrollRestoration />
     </div>
