@@ -1,3 +1,6 @@
+export * from './2048/rules.ts'
+export * from './2048/stats.ts'
+export * from './2048/sync.ts'
 export * from './account.ts'
 export * from './admin.ts'
 export * from './analysis.ts'

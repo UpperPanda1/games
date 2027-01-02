@@ -1,0 +1,157 @@
+/**
+ * The rules of 2048. A cell holds a level: 0 for empty, 1 for a tile of 2, 2 for 4, 11 for 2048.
+ * Every new tile follows from the number of the game, so whoever has the number and the moves
+ * comes to the same board. The server judges games that way.
+ */
+export const DIRECTIONS = ['u', 'r', 'd', 'l'] as const
+export type Direction = (typeof DIRECTIONS)[number]
+
+const SIDE = 4
+const CELLS = SIDE * SIDE
+/** The level of the tile that gives the game its name. */
+export const GOAL_2048 = 11
+/** A game is over after this many, so that checking one stays below the server's time limit. */
+export const MOST_MOVES_2048 = 20_000
+
+export interface Position2048 {
+  cells: Uint8Array
+  score: number
+  /** One letter for each move so far. */
+  moves: string
+}
+
+export interface Step2048 {
+  position: Position2048
+  gained: number
+  /** Where the tile of each cell went. */
+  to: Uint8Array
+  /** The cell of the new tile. */
+  added: number
+}
+
+/** The cells of each row or column, starting at the edge that the tiles move to. */
+const LINES: Record<Direction, Uint8Array> = {
+  u: lines((line, i) => i * SIDE + line),
+  d: lines((line, i) => (SIDE - 1 - i) * SIDE + line),
+  l: lines((line, i) => line * SIDE + i),
+  r: lines((line, i) => line * SIDE + SIDE - 1 - i),
+}
+
+function lines(cell: (line: number, i: number) => number): Uint8Array {
+  return Uint8Array.from({ length: CELLS }, (_, k) => cell(Math.floor(k / SIDE), k % SIDE))
+}
+
+/** Moves and joins the tiles in place. Returns the points, or -1 if nothing could move. */
+function slide(cells: Uint8Array, direction: Direction, to?: Uint8Array): number {
+  const line = LINES[direction]
+  let gained = 0
+  let moved = false
+  for (let start = 0; start < CELLS; start += SIDE) {
+    let free = start
+    /** The level of the last tile, unless it was just made. */
+    let open = 0
+    for (let i = start; i < start + SIDE; i++) {
+      const from = line[i] ?? 0
+      const level = cells[from] ?? 0
+      if (level === 0) continue
+      const joins = level === open
+      const target = line[joins ? free - 1 : free] ?? 0
+      if (to) to[from] = target
+      if (joins) {
+        gained += 2 ** (level + 1)
+        open = 0
+      } else {
+        free++
+        open = level
+      }
+      if (target === from) continue
+      cells[from] = 0
+      cells[target] = joins ? level + 1 : level
+      moved = true
+    }
+  }
+  return moved ? gained : -1
+}
+
+type Seed = readonly [number, number]
+
+const seedOf = (id: string): Seed => [
+  Number.parseInt(id.slice(0, 8), 16) | 0,
+  Number.parseInt(id.slice(8), 16) | 0,
+]
+
+/** An even spread of 32-bit numbers, one for each `n`. Changing it would void every saved game. */
+function scatter(a: number, b: number, n: number): number {
+  let x = a ^ Math.imul(n + 1, 0x9e3779b1)
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) ^ b
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35)
+  return (x ^ (x >>> 16)) >>> 0
+}
+
+/** Puts tile `n` of the game on an empty cell, of which there has to be one. Returns the cell. */
+function addTile(cells: Uint8Array, [a, b]: Seed, n: number): number {
+  let empty = 0
+  for (let cell = 0; cell < CELLS; cell++) if (cells[cell] === 0) empty++
+  let skip = scatter(a, b, n) % empty
+  for (let cell = 0; cell < CELLS; cell++) {
+    if (cells[cell] !== 0 || skip-- > 0) continue
+    cells[cell] = scatter(b, a, n) % 10 === 0 ? 2 : 1
+    return cell
+  }
+  return -1
+}
+
+/** Tiles that are there before the first move. */
+const FIRST = 2
+
+/** One move, or null if it would change nothing. */
+export function move2048(id: string, before: Position2048, direction: Direction): Step2048 | null {
+  const cells = before.cells.slice()
+  const to = new Uint8Array(CELLS)
+  const gained = slide(cells, direction, to)
+  if (gained < 0) return null
+  const added = addTile(cells, seedOf(id), before.moves.length + FIRST)
+  const position = { cells, score: before.score + gained, moves: before.moves + direction }
+  return { position, gained, to, added }
+}
+
+/** The board after these moves. Stops before the first that is not possible. */
+export function replay2048(id: string, moves: string): Position2048 {
+  const seed = seedOf(id)
+  const cells = new Uint8Array(CELLS)
+  for (let n = 0; n < FIRST; n++) addTile(cells, seed, n)
+  let score = 0
+  let n = 0
+  for (const end = Math.min(moves.length, MOST_MOVES_2048); n < end; n++) {
+    const gained = slide(cells, moves[n] as Direction)
+    if (gained < 0) break
+    score += gained
+    addTile(cells, seed, n + FIRST)
+  }
+  return { cells, score, moves: moves.slice(0, n) }
+}
+
+export function canMove2048(cells: Uint8Array): boolean {
+  return cells.some(
+    (level, cell) =>
+      level === 0 ||
+      (cell % SIDE < SIDE - 1 && level === cells[cell + 1]) ||
+      level === cells[cell + SIDE],
+  )
+}
+
+export function isOver2048({ cells, moves }: Position2048): boolean {
+  return moves.length >= MOST_MOVES_2048 || !canMove2048(cells)
+}
+
+export function highestTile(cells: Uint8Array): number {
+  return cells.reduce((best, level) => Math.max(best, level), 0)
+}
+
+/** The number on a tile. */
+export const tileNumber = (level: number): number => 2 ** level
+
+/** As text, because JSON would round a number of 64 bits. `random(max)` is below `max`. */
+export function newGameId(random: (max: number) => number): string {
+  return Array.from({ length: 16 }, () => random(16).toString(16)).join('')
+}

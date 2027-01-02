@@ -11,10 +11,15 @@ export function movingAverage(games: readonly FinishedGame[], size: number): num
   const scores = games
     .toSorted((a, b) => a.finishedAt - b.finishedAt)
     .map(({ status, n }) => (status === 'won' ? n : LOSS_AS_GUESSES))
+  return averagesOf(scores, size)
+}
+
+/** The average of every `size` numbers that follow each other. */
+export function averagesOf(numbers: readonly number[], size: number): number[] {
   const averages: number[] = []
   let sum = 0
-  scores.forEach((score, i) => {
-    sum += score - (scores[i - size] ?? 0)
+  numbers.forEach((number, i) => {
+    sum += number - (numbers[i - size] ?? 0)
     if (i >= size - 1) averages.push(sum / size)
   })
   return averages

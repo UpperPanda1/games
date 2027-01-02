@@ -18,10 +18,12 @@ export interface Tally {
   roomsWon: number
 }
 
-export interface Friend extends Tally {
+export interface Person {
   username: string
   name: string
 }
+
+export interface Friend extends Tally, Person {}
 
 /** A live room that friends are in. */
 export interface FriendRoom {
@@ -86,10 +88,13 @@ export interface Ranked<T> {
 }
 
 /** Best first, and equal figures share a place. Whoever has no figure yet comes last. */
-export function rank<T extends Friend>(board: Ranking, people: readonly T[]): Ranked<T>[] {
-  const lowWins = board === 'average'
+export function rankBy<T extends Person>(
+  people: readonly T[],
+  figureOf: (person: T) => number | null,
+  lowWins = false,
+): Ranked<T>[] {
   const rows = people.map((person) => {
-    const value = figure(board, person)
+    const value = figureOf(person)
     // Nothing done is no first place, even if nobody did more.
     return { person, value, place: null, counts: value !== null && (lowWins || value > 0) }
   })
@@ -103,6 +108,10 @@ export function rank<T extends Friend>(board: Ranking, people: readonly T[]): Ra
     if (value !== rows[i - 1]?.value) place = i + 1
     return { person, value, place: counts ? place : null }
   })
+}
+
+export function rank<T extends Friend>(board: Ranking, people: readonly T[]): Ranked<T>[] {
+  return rankBy(people, (person) => figure(board, person), board === 'average')
 }
 
 /** The most wins in a row, from the results in order: `1` for a win, `0` for a loss. */
