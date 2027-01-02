@@ -2,14 +2,14 @@
 
 For whoever takes over next, a person or a new Claude session. This page says where things stand. [CLAUDE.md](CLAUDE.md) has the rules and the lessons, so read that one before changing code. To start a new Claude session, paste the prompt in [PROMPT.md](PROMPT.md).
 
-Last updated January 2, 2027, after phase 7: rooms for 2048. Update it at the end of every phase.
+Last updated January 2, 2027, after phase 8: the landing page, and 2048 checked. Update it at the end of every phase.
 
 ## In one minute
 
-- **What it is:** a website to play every past Wordle since June 19, 2021, alone or in live rooms, with an account for those who want their games on every device. Beside it, at `/2048`, the game 2048 with the same accounts and friends. Unofficial, no account needed.
-- **What works:** everything in phases 0, 1, 2, 5, 6 and 7, and what the owner asked for since: the puzzle screen, password accounts, host controls, friends and the leaderboard. See the list below.
+- **What it is:** a website to play every past Wordle since June 19, 2021, alone or in live rooms, with an account for those who want their games on every device. It stands at `/words`. At `/2048` is the game 2048 with the same accounts and friends, and a landing page at `/` leads to both. Unofficial, no account needed.
+- **What works:** everything in phases 0, 1, 2, 5, 6, 7 and 8, and what the owner asked for since: the puzzle screen, password accounts, host controls, friends and the leaderboard. See the list below.
 - **Rooms already work,** from the lobby to the rematch. Phase 3 adds to them.
-- **What does not exist yet:** the launch (8), and a few options for word rooms. Past rooms are not wanted. **The site is online** at https://rgames.rsource.workers.dev.
+- **What does not exist yet:** the launch (9), and a few options for word rooms. Past rooms are not wanted. **The site is online** at https://rgames.rsource.workers.dev.
 - **What comes next:** the owner runs `pnpm live:backup`, `pnpm live:migrate` and `pnpm live:release`, and starts "Add puzzle days" once by hand on GitHub. Then the launch, or the rest for rooms.
 
 ```
@@ -24,7 +24,9 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 
 | Part | What it does | Code |
 | --- | --- | --- |
-| First page | Leads to the latest puzzle. A new one shows as soon as the site has it | `apps/web/src/play/latest.tsx` |
+| Landing page | Choose a game: two big icons made of tiles. Asks the server for nothing | `apps/web/src/home` |
+| Addresses | The word game under `/words`, 2048 under `/2048`. Every address from before leads to its page | `apps/web/src/app/routes.tsx`, `games.ts` |
+| First page of the word game | `/words` leads to the latest puzzle. A new one shows as soon as the site has it | `apps/web/src/play/latest.tsx` |
 | Archive | Calendar of every day, filters, jump by number or date, arrow keys | `apps/web/src/archive` |
 | Solo game | Board and keyboard sized to the window, a zoom for large desktop windows, previous, random and next puzzle, hard mode, copy result, words left after each guess, saved after each guess | `apps/web/src/play`, `apps/web/src/ui/zoom.tsx` |
 | Live rooms | Join by code or link, 2 to 8 players, past puzzles or three word levels, 3 to 10 rounds, 1 to 5 minutes each, hard mode, points, reconnecting, late joiners, rematch. The host can remove a player and lock the room. No account needed | `apps/web/src/room`, `apps/api/src/room.ts`, `packages/core/src/room.ts` |
@@ -53,10 +55,10 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 ## Waiting for the owner
 
 - [x] First deploy ([DEPLOYMENT.md](DEPLOYMENT.md))
-- [ ] Release of phases 5, 6 and 7, in this order: `pnpm live:backup`, `pnpm live:migrate` (adds four tables for 2048), `pnpm live:release`. It adds a Durable Object class, so there is no rolling back to the version before it
+- [ ] Release of phases 5 to 8, in this order: `pnpm live:backup`, `pnpm live:migrate` (adds four tables for 2048), `pnpm live:release`. It adds a Durable Object class, so there is no rolling back to the version before it
 - [ ] Check that the repository has the variable `SITE_URL` and the secret `ADMIN_KEY`, then start "Add puzzle days" once by hand under Actions. "Looking after it" in [DEPLOYMENT.md](DEPLOYMENT.md) says how
 - [ ] The check for robots, before many people come. Free, two keys
-- [ ] Site name. "Word archive" is a working title, in `apps/web/src/site.ts`, `index.html` and `manifest.webmanifest`
+- [ ] Site name. "Word archive" is a working title, and since the landing page it names one of two games. The installed app still has it too. It stands in `apps/web/src/site.ts`, `index.html` and `manifest.webmanifest`
 - [ ] Where most players are, which sets the place of the database for good
 - [ ] Whether search engines may list the site
 
@@ -69,7 +71,8 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 - **One game of 2048 on two devices without a connection:** whichever end reaches the server first stays.
 - **Long games use up the free plan fastest.** Four people who play one for an hour without a break write about 2,900 rows of 100,000 a day.
 - **Nobody is told when it is time to come back to a long game.** The list on the page Rooms shows it.
-- **Not tested:** real phones, Safari, Firefox, and a full game with a screen reader. The browser tests use Chromium at 360 and 1280 pixels, with an automatic accessibility check on each screen.
+- **Not tested:** real phones, and a full game with a screen reader. The browser tests use Chromium at 360 and 1280 pixels, and the engines of Safari and Firefox on Linux, with an automatic accessibility check on each screen.
+- **The first visit after the release,** for someone who has the site on the device: a link to `/words/…` or `/2048/…` shows "There is no such page" for some seconds, until the new version has loaded and opens it by itself.
 - **As an installed app on an iPhone,** the last row of keys may touch the bar at the bottom edge. Not seen, only suspected from the code.
 - **Friends are not told anything while the site is closed.** Requests and rooms show when someone opens it. The page asks again every 30 seconds.
 - **Someone removed from a room can return with a cleared browser** and no account. The lock is the answer to that.
@@ -86,11 +89,12 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 | Check | Result on January 2, 2027 |
 | --- | --- |
 | `pnpm check` | Clean |
-| `pnpm test` | 892 tests pass |
-| `pnpm e2e` | All pass in Chromium on GitHub. Some run on desktop only, so phone skips them |
+| `pnpm test` | 930 tests pass |
+| `pnpm e2e` | All pass on GitHub, in Chromium, and in the engines of Safari and Firefox. Some run on desktop only, so phone skips them |
+| Speed of 2048 | Measured with every push on a processor four times slower, see [docs/phase-8.md](docs/phase-8.md). "Speed" under Actions does it alone |
 | `wrangler deploy --dry-run` | Passed at the end of phase 2 |
 
-A fresh reader reviewed each phase and found 14, 13 and 17 flaws, and 8 more when checking the fixes of phase 2. All are fixed, each with a test where one was possible. Phase 5 had twelve, see [docs/phase-5.md](docs/phase-5.md). Phase 6 had 20 in the plan and 14 in the code, see [docs/phase-6.md](docs/phase-6.md). Phase 7 had 20 in each, see [docs/phase-7.md](docs/phase-7.md). The new puzzle screen had nine more and the password accounts twelve, see [docs/phase-3.md](docs/phase-3.md). The others are in [docs/phase-0.md](docs/phase-0.md), [docs/phase-1.md](docs/phase-1.md) and [docs/phase-2.md](docs/phase-2.md).
+A fresh reader reviewed each phase and found 14, 13 and 17 flaws, and 8 more when checking the fixes of phase 2. All are fixed, each with a test where one was possible. Phase 5 had twelve, see [docs/phase-5.md](docs/phase-5.md). Phase 6 had 20 in the plan and 14 in the code, see [docs/phase-6.md](docs/phase-6.md). Phase 7 had 20 in each, see [docs/phase-7.md](docs/phase-7.md). Phase 8 had nine, see [docs/phase-8.md](docs/phase-8.md). The new puzzle screen had nine more and the password accounts twelve, see [docs/phase-3.md](docs/phase-3.md). The others are in [docs/phase-0.md](docs/phase-0.md), [docs/phase-1.md](docs/phase-1.md) and [docs/phase-2.md](docs/phase-2.md).
 
 ## What is left for rooms
 

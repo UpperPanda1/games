@@ -8,7 +8,7 @@ Keep it short, and update it together with [HANDOFF.md](HANDOFF.md) at the end o
 You are taking over a web app in this repository (github.com/UpperPanda1/games, branch main).
 
 TASK
-Prepare phase 8, the launch, as described under NEXT. Plan it and ask me before you build. Then stop and report.
+Prepare phase 9, the launch, as described under NEXT. Plan it and ask me before you build. Then stop and report.
 
 READ FIRST
 1. CLAUDE.md: rules, decisions, layout, commands, lessons. It wins over this prompt.
@@ -18,14 +18,15 @@ READ FIRST
 WHAT I WANT
 - A public site to play every past Wordle since June 19, 2021, easy to browse as an archive. No account needed.
 - A second game, 2048, as a site of its own beside it, with the same accounts and friends. A switch at the top left leads from one to the other.
+- A simple landing page with one big icon for each game, and each game at its own address. As quick as a native app, and easy on the battery.
 - Live rooms: friends get the same words at the same time, from past puzzles or a friendly list of dictionary words that are not too hard.
 - Accounts, with games on every device through the account only.
 - Track record, performance analytics, and one leaderboard that compares all friends.
 - Dark mode first, modern and sleek, intuitive. No decoration that looks AI-made: no gradients, glow, glass, emoji or badges.
 - Hosted on Cloudflare, fast, close to free. Easy to extend.
 
-DONE SO FAR (phases 0 to 7 except for a few room options, tested. The site is online)
-- The site opens on the latest puzzle, as soon as it has one. Archive calendar with filters, solo game with previous, random, next and a zoom on desktops, offline play, settings.
+DONE SO FAR (phases 0 to 8 except for a few room options, tested. The site is online)
+- Landing page at /. The word game at /words opens on the latest puzzle, as soon as it has one. Old addresses lead to the new ones. Archive calendar with filters, solo game with previous, random, next and a zoom on desktops, offline play, settings.
 - Statistics with average over time, first words, repeated letters, and words left after each guess.
 - New days come by themselves from two public lists, every hour, a day late. Today's can be typed in on /admin.
 - Live rooms for 2 to 8 players: code or link, 3 to 10 rounds, time limit, hard mode, scores, reconnecting, rematch, removing a player, locking. Nothing of a room is kept.
@@ -33,10 +34,11 @@ DONE SO FAR (phases 0 to 7 except for a few room options, tested. The site is on
 - Friends: requests, live rooms, one leaderboard with six figures.
 - 2048 at /2048: game with zoom, settings, statistics, its own leaderboard, the same friends. See docs/phase-6.md.
 - Rooms for 2048: race to a tile, best score in time, same number of moves, long game. Watching, joining later rounds, and coming back for 7 days. See docs/phase-7.md.
+- 2048 checked from top to bottom and measured for speed and battery. See docs/phase-8.md.
 - Owner's page at /admin: add or correct a day, switch the puzzles off, read reports.
 
 NEXT
-- Phase 8: launch. See section 12 of docs/plan.md, and "Waiting for the owner" and "Known gaps" in HANDOFF.md.
+- Phase 9: launch. See section 12 of docs/plan.md, and "Waiting for the owner" and "Known gaps" in HANDOFF.md.
 - Left for rooms, only if I ask: the open points of "Phase 3 checklist" in CLAUDE.md.
 - Mine, not yours: every release, the site name, the players' region, the secrets.
 
@@ -49,7 +51,7 @@ KEY FACTS
 
 HOW TO WORK
 1. Run: pnpm install, pnpm check, pnpm test. All must pass before you change anything. pnpm dev opens the site at localhost:5173.
-2. Write a short plan in docs/phase-8.md: steps, decisions with a reason, how each will be checked.
+2. Write a short plan in docs/phase-9.md: steps, decisions with a reason, how each will be checked.
 3. Take small steps. Write the test first, see it fail, then make it pass. Rules go into packages/core, with no platform code there.
 4. Follow the patterns already in the code. Simple and clean, no unrelated edits, comments only for the why.
 5. Look up library APIs, prices and limits in current documentation, not from memory.
