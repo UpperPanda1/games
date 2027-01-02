@@ -1,13 +1,20 @@
-import { type Board2048, type Circle, encodePack, replay2048 } from '@games/core'
+import {
+  type Board2048,
+  type Circle,
+  encodeKept2048,
+  encodePack,
+  replay2048,
+  settle2048,
+} from '@games/core'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../src/app/routes.tsx'
 import { setAccount } from '../src/lib/account.ts'
 import { saveGame } from '../src/lib/games.ts'
-import { ended2048, open2048, save2048 } from '../src/lib/games-2048.ts'
+import { ended2048, open2048, save2048, store2048 } from '../src/lib/games-2048.ts'
 import { createQueryClient } from '../src/lib/queries.ts'
 import { changeSettings } from '../src/lib/settings.ts'
 import { idOf, movesOf, savedOf } from './play-2048.ts'
@@ -16,6 +23,7 @@ const KEYS = { u: 'ArrowUp', r: 'ArrowRight', d: 'ArrowDown', l: 'ArrowLeft' } a
 type Letter = keyof typeof KEYS
 
 let answers: Record<string, unknown>
+afterEach(() => vi.unstubAllGlobals())
 beforeEach(() => {
   setAccount(null)
   window.dispatchEvent(new StorageEvent('storage', { key: null }))
@@ -126,7 +134,12 @@ describe('a game of 2048', () => {
       clientY: 100 + (by[1] ?? 0) * far,
       isPrimary: true,
       button: 0,
+      buttons: 1,
     })
+    // Let go outside the window.
+    fireEvent.pointerDown(area, at(0))
+    fireEvent.pointerMove(area, { ...at(40), buttons: 0 })
+    expect(playing()[1]?.n).toBe(20)
     fireEvent.pointerDown(area, at(0))
     fireEvent.pointerMove(area, at(20))
     expect(playing()[1]?.n).toBe(20)
@@ -204,6 +217,102 @@ describe('a game of 2048', () => {
     expect(screen.getByText('Continued on another device or tab')).toBeTruthy()
   })
 
+  it('keeps the new board when the server answers for the old one', async () => {
+    setAccount({ id: 'ana', name: 'Ana', username: 'ana' })
+    save2048(idOf(3), savedOf(3, movesOf(3, 40), { at: 5 }))
+    save2048(idOf(2), savedOf(2, movesOf(2, 150), { at: 9 }))
+    open()
+    await board()
+    fireEvent.click(screen.getByRole('button', { name: 'New game' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Start a new game' }))
+    const before = await rows()
+    act(() => {
+      store2048('ana', new Map(), { games: '', rev: 1, rewound: true })
+    })
+    expect(await rows()).toEqual(before)
+    expect(screen.getByRole('button', { name: /^Go on with your other game/ })).toBeTruthy()
+  })
+
+  it('takes up a game that arrives from the account after the page has opened', async () => {
+    setAccount({ id: 'ana', name: 'Ana', username: 'ana' })
+    open()
+    await board()
+    const moves = movesOf(2, 40)
+    const game = settle2048({ id: idOf(2), moves, left: false, imported: false, at: 5 }, Date.now())
+    act(() => {
+      store2048('ana', new Map(), {
+        games: encodeKept2048(game ? [game] : []),
+        rev: 1,
+        rewound: false,
+      })
+    })
+    expect(await rows()).toEqual(shown(replay2048(idOf(2), moves).cells))
+  })
+
+  it('goes on in memory when the browser refuses to save', async () => {
+    const moves = movesOf(2, 30)
+    save2048(idOf(2), savedOf(2, moves.slice(0, 20)))
+    open()
+    await board()
+    vi.stubGlobal(
+      'localStorage',
+      new Proxy(localStorage, {
+        get(storage, name) {
+          if (name === 'setItem') {
+            return () => {
+              throw new Error('full')
+            }
+          }
+          const value = Reflect.get(storage, name)
+          return typeof value === 'function' ? value.bind(storage) : value
+        },
+      }),
+    )
+    for (const move of moves.slice(20)) key(KEYS[move as Letter])
+    expect(await rows()).toEqual(shown(replay2048(idOf(2), moves).cells))
+    expect(screen.getByText('This browser is not saving your games')).toBeTruthy()
+  })
+
+  it('does not put away a game that another tab has finished', async () => {
+    const whole = movesOf(1)
+    save2048(idOf(1), savedOf(1, whole.slice(0, 20), { state: 'open' }))
+    open()
+    await board()
+    const text = JSON.parse(localStorage.getItem(`2048:${idOf(1)}`) ?? '')
+    const end = JSON.stringify({ ...text, m: whole, n: whole.length, o: 'over' })
+    localStorage.setItem(`2048:${idOf(1)}`, end)
+    fireEvent.click(screen.getByRole('button', { name: 'New game' }))
+    expect(localStorage.getItem(`2048:${idOf(1)}`)).toBe(end)
+    expect(await rows()).toEqual(shown(replay2048(idOf(1), whole).cells))
+  })
+
+  it('keeps the size of the board when it ends', async () => {
+    const wide = { matches: true, addEventListener() {}, removeEventListener() {} }
+    vi.stubGlobal('matchMedia', () => wide)
+    vi.stubGlobal('innerWidth', 1920)
+    vi.stubGlobal('innerHeight', 1080)
+    changeSettings({ zoom2048: '150' })
+    const moves = movesOf(1)
+    save2048(idOf(1), savedOf(1, moves.slice(0, -1), { state: 'open' }))
+    open()
+    await board()
+    const zoom = () => document.documentElement.style.getPropertyValue('--zoom')
+    expect(zoom()).toBe('1.5')
+    key(KEYS[moves.at(-1) as Letter])
+    await screen.findByText('No moves left')
+    expect(zoom()).toBe('1.5')
+  })
+
+  it('leaves the keys to the switch while it is open', async () => {
+    save2048(idOf(2), savedOf(2, movesOf(2, 20)))
+    open()
+    await board()
+    fireEvent.click(screen.getByRole('button', { name: '2048, switch game' }))
+    const link = screen.getByRole('link', { name: 'Word archive' })
+    for (const name of Object.values(KEYS)) fireEvent.keyDown(link, { key: name })
+    expect(playing()[1]?.n).toBe(20)
+  })
+
   it('offers another open game once this one has ended', async () => {
     const moves = movesOf(1)
     save2048(idOf(2), savedOf(2, movesOf(2, 40), { at: 5 }))
@@ -255,6 +364,15 @@ describe('the switch between the games', () => {
       expect(router.state.location.pathname).toBe(path)
     },
   )
+
+  it('does not lead back into a room that was left', async () => {
+    const router = open('/r/ABCDEF')
+    for (const path of ['/play/past/8', '/r/ABCDEF', '/2048']) {
+      await act(() => router.navigate(path))
+    }
+    await change('2048', 'Word archive')
+    expect(router.state.location.pathname).toBe('/play/past/8')
+  })
 
   it('closes with Escape, and by a click elsewhere', async () => {
     open('/2048/stats')

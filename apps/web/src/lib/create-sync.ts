@@ -9,8 +9,11 @@ export interface Shelf<Key, Game> {
   path: string
   /** Whether the player is in this game now. Another one asks the server only if it has to. */
   active(): boolean
-  /** The next games that the server does not have, except for some. Empty when all are there. */
-  batch(except: ReadonlySet<Key>): ReadonlyMap<Key, Game>
+  /**
+   * The next games that the server does not have, except for some. Empty when all are there.
+   * `tried` were sent in this run already, and wait here because they went on since.
+   */
+  batch(except: ReadonlySet<Key>, tried: ReadonlySet<Key>): ReadonlyMap<Key, Game>
   encode(batch: ReadonlyMap<Key, Game>): string
   /** The change on the server up to which this browser has everything. */
   revision(id: string): number
@@ -70,8 +73,9 @@ export function createSync<Key, Game>(shelf: Shelf<Key, Game>) {
     const { id } = account
     /** Games that the server did not answer for, such as a day it does not have. */
     const unknown = new Set<Key>()
+    const tried = new Set<Key>()
 
-    let batch = shelf.batch(unknown)
+    let batch = shelf.batch(unknown, tried)
     do {
       const since = shelf.revision(id)
       const answer = await exchange(id, since, batch, closing)
@@ -79,8 +83,11 @@ export function createSync<Key, Game>(shelf: Shelf<Key, Game>) {
       if (currentAccount()?.id !== id) return
       const known = new Set(shelf.store(id, batch, { ...answer, rewound: answer.rev < since }))
       if (answer.asked !== undefined) setWaiting(answer.asked)
-      for (const key of batch.keys()) if (!known.has(key)) unknown.add(key)
-      batch = shelf.batch(unknown)
+      for (const key of batch.keys()) {
+        tried.add(key)
+        if (!known.has(key)) unknown.add(key)
+      }
+      batch = shelf.batch(unknown, tried)
     } while (batch.size > 0)
     lastSync = Date.now()
   }

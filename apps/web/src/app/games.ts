@@ -18,6 +18,8 @@ export interface Game {
   sections: readonly Section[]
   /** Addresses of a game in play, which can need the whole window. */
   playing: RegExp
+  /** Those of them that are worth coming back to. A room that was left is not. */
+  lasting: RegExp
 }
 
 const FRIENDS: Section = { name: 'Friends', to: '/friends', own: /^\/friends/ }
@@ -34,6 +36,7 @@ export const WORDS: Game = {
     STATS,
   ],
   playing: /^\/(play|r)\//,
+  lasting: /^\/play\//,
 }
 
 export const GAME_2048: Game = {
@@ -42,6 +45,7 @@ export const GAME_2048: Game = {
   // Rooms of 2048 would be one more line here.
   sections: [{ name: 'Play', to: '/', own: /^\/$/ }, FRIENDS, STATS],
   playing: /^\/$/,
+  lasting: /^\/$/,
 }
 
 export const GAMES = [WORDS, GAME_2048]
@@ -72,7 +76,7 @@ const lastPlayed = new Map<Game, string>()
 
 export function notePlayed(pathname: string): void {
   const game = gameAt(pathname)
-  if (game.playing.test(inside(game, pathname))) lastPlayed.set(game, pathname)
+  if (game.lasting.test(inside(game, pathname))) lastPlayed.set(game, pathname)
 }
 
 /** Where a switch to another game leads: to the same kind of page, or on with the game. */

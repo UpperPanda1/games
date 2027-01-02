@@ -5,12 +5,21 @@
 .page {
   --around: 184px;
   --pad: 0px;
-  --side: max(200px, min(460px * var(--zoom), 100vw - 32px, 100dvh - var(--around) - var(--pad)));
+  --extra: 0px;
+  --side: max(
+    200px,
+    min(460px * var(--zoom), 100vw - 32px, 100dvh - var(--around) - var(--pad) - var(--extra))
+  );
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
   padding: var(--space-8) var(--space-16);
+}
+
+/* One more line below the board, when there is something to offer. */
+.page:has(.more) {
+  --extra: 40px;
 }
 
 :root[data-pad="on"] .page {
@@ -131,7 +140,7 @@
 }
 
 /* A phone on its side: no bars, and the scores beside the board. */
-@media (max-height: 480px) {
+@media (max-height: 480px) and (min-aspect-ratio: 4 / 3) {
   .page {
     --around: 24px;
     flex-direction: row;
@@ -139,6 +148,9 @@
     justify-content: center;
     gap: var(--space-24);
     padding-bottom: var(--space-8);
+  }
+  .page:has(.more) {
+    --extra: 0px;
   }
   .info {
     max-width: 200px;
@@ -159,5 +171,13 @@
   .field {
     flex: 0 1 auto;
     padding-top: 0;
+  }
+  .more {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    justify-content: start;
+    max-width: 50vw;
+    padding-inline: var(--space-16);
   }
 }

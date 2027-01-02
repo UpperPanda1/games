@@ -41,7 +41,7 @@ async function keep(page: Page, games: readonly { n: number; most?: number; less
   }, entries)
 }
 
-const board = (page: Page) => page.getByRole('group', { name: 'Board' })
+const board = (page: Page) => page.getByRole('group', { name: 'Board', exact: true })
 const rows = (page: Page) =>
   board(page)
     .getByRole('img')
@@ -160,6 +160,7 @@ test('the board fits windows of every size', async ({ page }, info) => {
     [390, 664, 340],
     [667, 331, 290],
     [844, 390, 340],
+    [400, 480, 230],
     [768, 1024, 460],
     [1280, 650, 440],
     [1280, 800, 460],

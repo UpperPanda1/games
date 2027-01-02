@@ -35,7 +35,7 @@ export function Switcher() {
   }, [open])
 
   return (
-    <div ref={box} className={styles.switcher}>
+    <div ref={box} className={styles.switcher} data-own-keys={open || undefined}>
       <button
         ref={button}
         type="button"

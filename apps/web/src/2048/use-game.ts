@@ -30,13 +30,16 @@ interface View {
   step: Step2048 | null
   over: boolean
   notice: string
+  /** Stands in for a saved game that may still arrive. Not after the player asked for a new one. */
+  waiting: boolean
 }
 
 const below = (max: number) => (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) % max
 
 function show(id: string, moves: string, notice = ''): View {
   const position = replay2048(id, moves)
-  return { id, position, tiles: tilesOf(position), step: null, over: isOver2048(position), notice }
+  const over = isOver2048(position)
+  return { id, position, tiles: tilesOf(position), step: null, over, notice, waiting: false }
 }
 
 /** Nothing is saved before the first move. */
@@ -54,7 +57,7 @@ export function latestOpen(except?: string): [string, Saved2048] | undefined {
 
 function begin(): View {
   const [id, game] = latestOpen() ?? []
-  return id && game ? show(id, game.moves ?? '') : fresh()
+  return id && game ? show(id, game.moves ?? '') : { ...fresh(), waiting: true }
 }
 
 const ELSEWHERE = 'Continued on another device or tab'
@@ -74,8 +77,10 @@ export function useGame2048() {
   }
 
   const onOutside = useEffectEvent(() => {
-    if (position.moves === '') return setView(begin())
-    const next = over ? null : follow(open2048().get(id) ?? ended2048().get(id))
+    const arrived = view.waiting ? latestOpen() : undefined
+    if (arrived) return setView(begin())
+    const next =
+      over || position.moves === '' ? null : follow(open2048().get(id) ?? ended2048().get(id))
     if (next) setView(next)
     // Draws the offer to go on with another game again.
     else setView((now) => ({ ...now }))
@@ -97,10 +102,16 @@ export function useGame2048() {
     setUnsaved(!kept)
   }
 
+  /** Whether another tab has gone on with this game. Then its copy comes first. */
+  const catchUp = (): boolean => {
+    const elsewhere = position.moves === '' ? null : follow(newer2048(id) ?? undefined)
+    if (elsewhere) setView(elsewhere)
+    return elsewhere !== null
+  }
+
   const move = (direction: Direction) => {
     if (over) return
-    const elsewhere = position.moves === '' ? null : follow(newer2048(id) ?? undefined)
-    if (elsewhere) return setView(elsewhere)
+    if (catchUp()) return
     const step = move2048(id, position, direction)
     if (!step) return
     const ended = isOver2048(step.position)
@@ -111,6 +122,7 @@ export function useGame2048() {
       step,
       over: ended,
       notice: '',
+      waiting: false,
     })
     store(step.position, ended ? 'over' : 'open')
   }
@@ -126,6 +138,7 @@ export function useGame2048() {
     reached: top >= GOAL_2048,
     startNew() {
       if (!over && position.moves !== '') {
+        if (catchUp()) return
         // A false start that the server has never heard of leaves no trace.
         if (top >= WORTH_COUNTING || open2048().get(id)?.known) store(position, 'left')
         else drop2048(id)

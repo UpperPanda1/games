@@ -39,7 +39,7 @@ function onResize(listener: () => void) {
   return () => window.removeEventListener('resize', listener)
 }
 
-/** Makes the game larger, and nothing else. theme.css reads `--zoom`. */
+/** Makes the game larger, and nothing else. theme.css reads `--zoom`. Has to stay on the page. */
 export function Zoom({ setting = 'zoom', largest: largestIn = largestZoom }: Props) {
   const largest = useSyncExternalStore(onResize, () => room(largestIn))
   // A smaller window only holds the choice back, so it returns with the space.

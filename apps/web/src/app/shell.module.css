@@ -149,8 +149,7 @@
 
 /* A game with a keyboard needs the whole phone, and has its own way back. */
 @media (max-width: 639px), (max-height: 760px) {
-  .playing[data-game="words"] .bar,
-  .playing .foot {
+  .playing[data-game="words"] .bar {
     display: none;
   }
 }
@@ -160,7 +159,7 @@
 }
 
 /* The board of 2048 leaves room for the bars, except on a phone that lies on its side. */
-@media (max-height: 480px) {
+@media (max-height: 480px) and (min-aspect-ratio: 4 / 3) {
   .playing .bar {
     display: none;
   }

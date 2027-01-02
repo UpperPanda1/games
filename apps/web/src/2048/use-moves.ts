@@ -21,7 +21,8 @@ export function useMoves(move: (direction: Direction) => void) {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
     const direction = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key]
     const target = event.target instanceof Element ? event.target : null
-    if (!direction || target?.closest('input, select, textarea, dialog')) return
+    if (!direction || target?.closest('input, select, textarea, [data-own-keys]')) return
+    if (document.querySelector('dialog[open]')) return
     // The arrows would scroll a page that is higher than the window.
     event.preventDefault()
     move(direction)
@@ -40,8 +41,13 @@ export function useMoves(move: (direction: Direction) => void) {
       start.current = swipes ? { x: clientX, y: clientY } : null
     },
     /** Acts on the way, not at the end, so that the tiles answer at once. Once for each touch. */
-    onPointerMove({ isPrimary, clientX, clientY }: PointerEvent) {
+    onPointerMove({ isPrimary, buttons, clientX, clientY }: PointerEvent) {
       if (!start.current || !isPrimary) return
+      // A mouse that was let go outside the window comes back with no button pressed.
+      if (buttons === 0) {
+        start.current = null
+        return
+      }
       const x = clientX - start.current.x
       const y = clientY - start.current.y
       if (Math.max(Math.abs(x), Math.abs(y)) < FAR_ENOUGH) return

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Menu } from '../app/menu.tsx'
 import { useAccount } from '../lib/account.ts'
 import { useEnded2048 } from '../lib/games-2048.ts'
+import { useSettings } from '../lib/settings.ts'
 import { updates, useUpdateReady } from '../lib/updates.ts'
 import { Arrow } from '../ui/arrow.tsx'
 import controls from '../ui/controls.module.css'
@@ -24,9 +25,10 @@ const PAD = [
 
 const points = (score: number) => score.toLocaleString('en')
 
-/** The largest zoom at which nothing scrolls: 184 px around a board of 460, see play.module.css. */
-const largestZoom2048 = (width: number, height: number) =>
-  largestStep((zoom) => 184 + 4.6 * zoom <= height && 32 + 4.6 * zoom <= width)
+/** The largest zoom at which nothing scrolls. 184 px are around a board of 460, see --around. */
+const largestBeside = (pad: number) => (width: number, height: number) =>
+  largestStep((zoom) => 184 + pad + 4.6 * zoom <= height && 32 + 4.6 * zoom <= width)
+const LARGEST = { off: largestBeside(0), on: largestBeside(56) }
 
 export function Play2048() {
   // Somebody else has other games.
@@ -39,6 +41,7 @@ function Game() {
   const ended = useEnded2048()
   const swipe = useMoves(game.move)
   const updateReady = useUpdateReady()
+  const largest = LARGEST[useSettings().pad]
 
   let before = 0
   for (const [other, { score }] of ended) if (other !== id && score > before) before = score
@@ -67,11 +70,11 @@ function Game() {
         </div>
         <div className={styles.line}>
           <p role="status">{lineOf(game, position.score > before && before > 0)}</p>
-          {over ? (
+          {over && (
             <CopyResult score={position.score} top={game.top} moves={position.moves.length} />
-          ) : (
-            <Zoom setting="zoom2048" largest={largestZoom2048} />
           )}
+          {/* Also at the end, because the size of the board hangs on it. */}
+          <Zoom setting="zoom2048" largest={largest} />
         </div>
       </div>
       <div className={styles.field} {...swipe}>
@@ -114,7 +117,7 @@ function lineOf({ notice, over, position, unsaved, reached }: Playing, isBest: b
   return reached ? '2048 reached. Keep going' : 'Join equal tiles to reach 2048'
 }
 
-function spokenStep({ step, tiles, position, over }: Playing): string {
+function spokenStep({ step, tiles, position }: Playing): string {
   if (!step) return ''
   const made = tiles.filter(({ state }) => state === 'made').map(({ level }) => tileNumber(level))
   const [row, column] = [Math.floor(step.added / 4) + 1, (step.added % 4) + 1]
@@ -123,7 +126,6 @@ function spokenStep({ step, tiles, position, over }: Playing): string {
     made.length > 0 && `Made ${made.join(' and ')}`,
     `New ${tileNumber(position.cells[step.added] ?? 0)} in row ${row}, column ${column}`,
     `Score ${position.score}`,
-    over && 'No moves left',
   ]
     .filter(Boolean)
     .join('. ')

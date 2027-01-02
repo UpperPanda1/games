@@ -171,9 +171,14 @@ export function useEnded2048(): Games2048 {
   return useSyncExternalStore(onList2048, ended2048)
 }
 
+/** Games whose copy in storage is older than the one in memory, because the browser is full. */
+const refused = new Set<string>()
+
 /** Returns false if the browser refused to keep it. The game goes on in memory either way. */
 export function save2048(id: string, game: Saved2048): boolean {
   const saved = write(prefix() + id, game)
+  if (saved) refused.delete(id)
+  else refused.add(id)
   place([[id, game]])
   if (game.state !== 'open') list.tell()
   return saved
@@ -191,6 +196,7 @@ export function drop2048(id: string): void {
  * hears nothing of the others, so this is asked before each move.
  */
 export function newer2048(id: string): Saved2048 | null {
+  if (refused.has(id)) return null
   const saved = parse(readText(prefix() + id))
   const known = current().open.get(id) ?? current().ended.get(id)
   if (!saved) return null
@@ -232,11 +238,17 @@ export const countUnsent2048 = (): number => unsent().length
 export const hasUnsentEnded2048 = (): boolean =>
   [...current().ended.values()].some(({ sent }) => sent === undefined)
 
-/** Short games first, and a long one alone, so that it can never hold up the others. */
-export function batch2048(except: ReadonlySet<string>): Games2048 {
+/**
+ * Short games first, and a long one alone, so that it can never hold up the others. An open game
+ * goes once in a run. It changes several times a second, so sending it until nothing is new would
+ * not end before the player rests.
+ */
+export function batch2048(except: ReadonlySet<string>, tried: ReadonlySet<string>): Games2048 {
   const batch = new Map<string, Saved2048>()
   let moves = 0
-  const waiting = unsent().filter(([id]) => !except.has(id))
+  const waiting = unsent().filter(
+    ([id, { state }]) => !except.has(id) && !(state === 'open' && tried.has(id)),
+  )
   for (const [id, game] of waiting.sort(([, a], [, b]) => a.n - b.n)) {
     moves += game.n
     if (batch.size > 0 && (batch.size >= SYNC_GAMES_2048 || moves > SYNC_MOVES_2048)) break

@@ -130,7 +130,31 @@ describe('the sync of 2048', () => {
     }
     await sync2048()
     expect(open2048().get(idOf(2))?.moves).toBe(longer)
+    // They wait for the next run, because more may come at any moment.
+    expect(countUnsent2048()).toBe(1)
+    await sync2048()
     expect(sent.map(({ games }) => games[0]?.moves.length)).toEqual([30, 40])
+  })
+
+  it('sends an open game once in a run, however fast it goes on, but its end as well', async () => {
+    setAccount(ANA)
+    save2048(idOf(1), savedOf(1, whole.slice(0, 20), { state: 'open' }))
+    answer = ({ since, games }) => {
+      const n = 20 + 10 * sent.length
+      if (sent.length < 10) save2048(idOf(1), savedOf(1, whole.slice(0, n)))
+      return reply(since + 1, judge(games))
+    }
+    await sync2048()
+    expect(sent).toHaveLength(1)
+    expect(open2048().get(idOf(1))?.n).toBe(30)
+
+    answer = ({ since, games }) => {
+      if (sent.length === 2) save2048(idOf(1), savedOf(1, whole))
+      return reply(since + 1, judge(games))
+    }
+    await sync2048()
+    expect(sent.map(({ games }) => games[0]?.moves.length)).toEqual([20, 30, whole.length])
+    expect(countUnsent2048()).toBe(0)
   })
 
   it('gives way to a better copy from elsewhere', async () => {
@@ -148,7 +172,8 @@ describe('the sync of 2048', () => {
     for (let n = 1; n <= 30; n++) save2048(idOf(n), savedOf(n, movesOf(n)))
     save2048(idOf(99), { ...savedOf(99, movesOf(99)), n: SYNC_MOVES_2048 * 2 })
     const done = new Set<string>()
-    for (let batch = batch2048(done); batch.size > 0; batch = batch2048(done)) {
+    const next = () => batch2048(done, new Set())
+    for (let batch = next(); batch.size > 0; batch = next()) {
       const moves = [...batch.values()].reduce((sum, { n }) => sum + n, 0)
       expect(moves <= SYNC_MOVES_2048 || batch.size === 1).toBe(true)
       for (const id of batch.keys()) done.add(id)
