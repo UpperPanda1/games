@@ -19,9 +19,11 @@ The site opens on the latest puzzle, by the owner's choice of December 31, 2026,
 | `/account` | Sign-in, or the account: saved or not, old games, name, sign-out, download, deletion | Everyone |
 | `/about`, `/privacy` | Sources, unofficial status, contact, policies | Everyone |
 | `/2048` | The game 2048 | Everyone |
+| `/2048/rooms` | Open games, rooms of friends, join or create a room | Everyone |
+| `/2048/r/K7MPQ2Z` | Lobby, rounds, watching and results of one room | Anyone with the link |
 | `/2048/stats`, `/friends`, `/settings`, `/account`, `/about`, `/privacy` | The same pages inside 2048 | As above |
 
-The name of the game at the top left opens a list of both games. Switching stays on the same kind of page, or leads to the game that was open last. Five items carry the navigation of the word archive: Play, Archive, Rooms, Friends and Stats. 2048 has three: Play, Friends and Stats. They sit in a top bar on desktop and a bottom bar on phones. Settings and the account stay at the top right. The number of open friend requests stands next to Friends. On phones both bars hide during play, so the keyboard gets the room, and a menu at the top left of the puzzle leads everywhere, with both games at its top. 2048 keeps the bars, except on a phone that lies on its side.
+The name of the game at the top left opens a list of both games. Switching stays on the same kind of page, or leads to the game that was open last. Five items carry the navigation of the word archive: Play, Archive, Rooms, Friends and Stats. 2048 has four: Play, Rooms, Friends and Stats. They sit in a top bar on desktop and a bottom bar on phones. Settings and the account stay at the top right. The number of open friend requests stands next to Friends. On phones both bars hide during play, so the keyboard gets the room, and a menu at the top left of the puzzle leads everywhere, with both games at its top. 2048 keeps the bars, except in a room and on a phone that lies on its side.
 
 ## Archive
 
@@ -64,6 +66,8 @@ The keyboard sits below the board and is left out of this drawing. The clock and
 | --- | --- | --- |
 | Game result | Under the board: the result, "Copy result", the next unplayed puzzle, words left after each guess, friends' results | Same, in place of the keyboard |
 | Room lobby | One column: code and link, players with the host's controls, settings, "Start" | Same |
+| Room of 2048 | The board on the left. Beside it what the round is about, the own score, and everyone else's board, small | Score and aim, one row of small boards that scrolls sideways, then the own board |
+| Watching 2048 | The same, with one board large. The small ones are buttons that choose it. They keep their places while the round runs | Same |
 | Room reveal | The answer, everyone's full boards side by side, points gained | The answer, then boards stacked, yours first |
 | Room results | Final table, then a grid of rounds by players | Final table, then one row per round that expands |
 | Stats | Six figures, guess spread, average over time, first words, repeated letters, a table by year, latest games. The middle three show once there are enough games | Same order in one column |

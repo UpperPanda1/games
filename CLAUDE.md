@@ -4,16 +4,16 @@ Read this first in every session. It holds the facts, decisions and rules that a
 
 ## What this is
 
-A public website where anyone can play every past Wordle puzzle, keep a record, compare with friends, and play live rooms on past puzzles or dictionary words. Dark mode by default, no account needed to play. Beside it, at `/2048`, stands the game 2048 as a site of its own, with the same accounts and friends.
+A public website where anyone can play every past Wordle puzzle, keep a record, compare with friends, and play live rooms on past puzzles or dictionary words. Dark mode by default, no account needed to play. Beside it, at `/2048`, stands the game 2048 as a site of its own, with the same accounts and friends, and rooms of its own.
 
 It is independent and unofficial. The New York Times owns the Wordle trademark.
 
 ## Current state
 
-- **Phase:** 0, 1, 2, 5 and 6 are built and tested, and phase 3 in part: a fuller puzzle screen, accounts with a username and a password, host controls, and friends with a leaderboard (once phase 4). What is left for rooms is in the checklist below.
-- **Works now:** the site opens on the latest puzzle, which shows as soon as the site has it. The calendar with filters, the solo game with a zoom for desktops, statistics with trend, first words and repeated letters, offline play, settings, live rooms from lobby to rematch, accounts with sync, export and deletion, friends with requests, live rooms and one leaderboard with six figures, the About and privacy pages, and the owner's page at `/admin`. 2048 with zoom, settings, statistics and its own leaderboard, and a switch between the two games. A job on GitHub adds new days every hour. All of it runs locally with `pnpm dev`. The site is online at https://rgames.rsource.workers.dev.
-- **Not there yet:** everything in `docs/phase-5.md` and `docs/phase-6.md` waits for the owner's release. It needs a migration now: `pnpm live:backup`, `pnpm live:migrate`, then `pnpm live:release`. Turnstile has only been tested with a stand-in.
-- **Next:** the owner releases, then phase 7 (launch), rooms for 2048, or what is left for word rooms, as the owner chooses.
+- **Phase:** 0, 1, 2, 5, 6 and 7 are built and tested, and phase 3 in part: a fuller puzzle screen, accounts with a username and a password, host controls, and friends with a leaderboard (once phase 4). What is left for rooms is in the checklist below.
+- **Works now:** the site opens on the latest puzzle, which shows as soon as the site has it. The calendar with filters, the solo game with a zoom for desktops, statistics with trend, first words and repeated letters, offline play, settings, live rooms from lobby to rematch, accounts with sync, export and deletion, friends with requests, live rooms and one leaderboard with six figures, the About and privacy pages, and the owner's page at `/admin`. 2048 with zoom, settings, statistics and its own leaderboard, rooms in four modes with watching and coming back after days, and a switch between the two games. A job on GitHub adds new days every hour. All of it runs locally with `pnpm dev`. The site is online at https://rgames.rsource.workers.dev.
+- **Not there yet:** everything in `docs/phase-5.md`, `docs/phase-6.md` and `docs/phase-7.md` waits for the owner's release. It needs migrations now, before the new code: `pnpm live:backup`, `pnpm live:migrate`, then `pnpm live:release`. Turnstile has only been tested with a stand-in.
+- **Next:** the owner releases, then phase 8 (launch), or what is left for word rooms, as the owner chooses.
 
 Update this section in the same change that finishes a phase or moves the next step.
 
@@ -27,7 +27,7 @@ Update this section in the same change that finishes a phase or moves the next s
 | Where things stand, known gaps, what waits for the owner | `HANDOFF.md` |
 | A ready prompt that starts a new session | `PROMPT.md` |
 | Putting the site online, releases, backups, the off switch | `DEPLOYMENT.md` |
-| What a finished phase decided, measured and left open | `docs/phase-0.md`, `docs/phase-1.md`, `docs/phase-2.md`, `docs/phase-5.md`, `docs/phase-6.md` (2048). `docs/phase-3.md` is under way |
+| What a finished phase decided, measured and left open | `docs/phase-0.md`, `docs/phase-1.md`, `docs/phase-2.md`, `docs/phase-5.md`, `docs/phase-6.md` (2048), `docs/phase-7.md` (its rooms). `docs/phase-3.md` is under way |
 | How the screens look now | the `screens` branch, renewed by every push to `main` |
 
 Read only the section you need. If code and docs disagree, find out which is right, then fix both in one change. When a phase ends, bring `HANDOFF.md` and `PROMPT.md` up to date.
@@ -39,7 +39,7 @@ Read only the section you need. If code and docs disagree, find out which is rig
 3. **Never put "Wordle" or a near spelling in the site name, domain, package names or logo.** Use it only to describe the archive. Never copy the Times' code, artwork, wording or accepted-word list. The tile colors are an exception that the owner chose on December 31, 2026, see "Decisions already made".
 4. **Never send a room's answer, puzzle number or date to a browser before the reveal.** This includes logs, errors and analytics.
 5. **Never trust a score, a status or a time from the browser.** The server works them out from the guesses and its own clock.
-6. **Never decide what a player may see anywhere but in `viewFor`** (`packages/core/src/room-view.ts`). Everything a room sends goes through it.
+6. **Never decide what a player may see anywhere but in `viewFor`** (`packages/core/src/room-view.ts`) and `viewFor2048` (`2048/room-view.ts`). Everything a room sends goes through it.
 7. **Never edit a migration that has been applied.** Add a new one.
 8. **Never skip, delete or loosen a test to get a green run.** Fix the cause, or say why the test is wrong.
 9. **Never run a `live:` command, touch the live database or deploy** unless the owner asked for that exact step.
@@ -70,7 +70,8 @@ For smaller choices, pick the option that fits this file, say which one, and car
 | Pages that are not files | The Worker answers them with `index.html`, and a missing file with 404 (`src/pages.ts`). Cloudflare's own fallback would answer a missing script with a page |
 | Sign-in | A username and a password, nothing else, by the owner's choice of December 31, 2026. No email address, so no reset. Better Auth looks after sessions, and its own routes stay closed. `accounts.ts` holds the site's routes and limits. Guests have no account on the server |
 | First page | `/` leads to the newest puzzle, by the owner's choice. The calendar is at `/archive`, and old links to `/?m=` still work |
-| Room history | None, by the owner's choice. A room is deleted when everyone has gone. Only two numbers for each account remain: games in rooms, and wins |
+| Room history | None, by the owner's choice. A word room and a time game are deleted when everyone has gone. A game of 2048 without a clock stays 7 days after the last visit, its results 1 day. After that only two numbers for each account remain, for each game: games in rooms, and wins |
+| Two kinds of rooms | `Room` and `Room2048` are classes of their own on the shell `LiveRoom`. Codes of 6 letters are word rooms, of 7 are 2048 (`gameOfCode`), so a code alone leads to the right game |
 | Friends | One row in `friends` for what one player wants with another. Both `yes` means friends, `no` turns down for good. Asking and accepting are the same write |
 | Leaderboards | `tallies` holds each player's figures with the `rev` of the games they count. `GET /friends` counts again only when that has moved. Never add to a tally when a game is saved |
 | Rooms of friends | Each room writes who is in it to D1 when that changes. Nobody asks the room objects, because that would wake them |
@@ -80,7 +81,7 @@ For smaller choices, pick the option that fits this file, say which one, and car
 | Sync | Only through an account, by one route for each game: `POST /api/sync/past` (and `/2048`) sends what changed here and returns what changed elsewhere. A revision that rises with every write of a player says what is new, never a time |
 | Solo guesses | Checked in the browser for speed and offline play, then checked again by the server on save |
 | Puzzle source | The database, after the first load. Handed out by `GET /api/packs/:pack`, which checks the on/off switch |
-| Order of work | Archive, accounts, rooms, friends, analytics, 2048, launch |
+| Order of work | Archive, accounts, rooms, friends, analytics, 2048, its rooms, launch |
 | Tile colors | Green `#538d4e`, yellow `#b59f3b` and gray `#3a3a3c` by default, blue and orange as a choice. The owner gave these values. They are close to Wordle's own, so to go back, put `blue` first under `palette` in `settings.ts` |
 | Left out | Chat, ads, badges, coins, native apps, an answer list page |
 
@@ -92,13 +93,13 @@ apps/web              React app, and the build for everything
   src/archive         Calendar and jump box
   src/play            Solo game
   src/stats           Track record of this device, and its trend
-  src/2048            The game 2048: board, input, statistics, leaderboard
+  src/2048            The game 2048: board, input, statistics, leaderboard, and its rooms in room/
   src/about           About page and report form
   src/account         Sign-in and account page
   src/privacy         Privacy page
   src/admin           The owner's page
   src/friends         Friends, rooms, leaderboard
-  src/room            Room screens, and room-socket.ts for reconnecting
+  src/room            Word rooms, and what both kinds share: entry, invitation, people, clock, room-socket.ts
   src/ui              Board, keyboard, zoom, typing, buttons, dialog
   src/lib             Saved games and pack, settings, requests, updates
   sw, precache.ts     Service worker, and the build step that lists its files
@@ -109,10 +110,12 @@ apps/api              Worker: routes and live rooms
   src/board-2048.ts   Leaderboard of 2048
   src/friends.ts      Friends and their figures
   src/room-presence.ts  What a room tells the database
-  src/room.ts         Durable Object shell: storage, sockets, alarm. No rules here
+  src/live-room.ts    Durable Object shell of every room: storage, sockets, alarm. No rules here
+  src/room.ts         Word rooms. room-2048.ts those of 2048
+  src/open-2048.ts    Games without a clock that players can come back to
   migrations          SQL, applied in order
   wrangler.jsonc      Every Cloudflare setting
-packages/core         Pure rules: mark, game, score, dates, stats, analysis, sync, pack, friends, room, room-view, and 2048/
+packages/core         Pure rules: mark, game, score, dates, stats, analysis, sync, pack, friends, room, room-view, room-people (seats and host, for both games), and 2048/
 data                  puzzles.csv, word lists, ATTRIBUTION.md, checks, scripts (add-days.ts runs on GitHub)
 e2e                   Playwright tests
 scripts               Local keys
@@ -180,6 +183,7 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 
 **Rooms**
 
+- This part is about word rooms. Seats, host, lock and removal are the same in 2048 (`room-people.ts`).
 - A room goes at once when everyone has pressed "Leave", one minute after the last connection dropped, or three in the lobby.
 - The account in a room comes from the session, through a header that the Worker sets. It holds the seat before the browser's token does.
 - Someone removed is known by token and account. A lock keeps new people out, never someone with a seat.
@@ -190,6 +194,16 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - A guess is identified by round and index, so sending it twice returns the first reply.
 - The word pool never drops below 200, and holds each word once.
 - `step` first settles everything the clock has made due, then applies the event. So a guess after the deadline is late even if the alarm has not fired.
+
+**Rooms of 2048** (`packages/core/src/2048/room.ts`)
+
+- Modes: race to a tile, best score in time, same number of moves, long game until one or all are stuck. All but the one with a time are "patient": they wait for days.
+- Every board has its own number. It goes to its player and to watchers, never to someone who still plays, and never before its round.
+- The browser plays ahead and sends lots: `from`, `score`, `moves`. The room takes a lot only if both fit its copy. `own-board.ts` compares after each answer, and the room's board counts.
+- A round that the score decides has 2.5 seconds (`closing`) for lots on their way. A race ends at once.
+- Giving up never wins. Whoever did not play the last round to its end ranks below those who did.
+- The host may end a round once no open board has moved for 10 minutes, a day in a long game or for a stand-in. It goes by moves, not by connections. A stand-in cannot remove anyone with a board.
+- `open_2048` lists who can come back. Rows of those who left stay as `gone`, so that deleting an account finds every room with the name.
 
 ## Coding practices
 
@@ -214,7 +228,7 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - CSS modules with the tokens in `docs/design.md`. No raw hex values, font sizes or spacing in components.
 - No gradients, glow, blurred glass, confetti, emoji or decorative icons. Use `controls.panel` for parts that belong together, with `data-accent` on the one that matters now. Tiles are the ornament of this site. See "Keeping it plain" in `docs/design.md`.
 - Color is never the only signal, with one exception that the owner chose: right and near are both solid by default, in green and yellow. The outline in the settings is the way to tell them apart without color, so keep it working.
-- The game fills the window exactly. `--key` in `theme.css` sets the keys, and `--around` in `play.module.css` and `room.module.css` lists every pixel that is not board. Change a height there and `--around` has to follow, or the page scrolls. 2048 has its own in `2048/play.module.css`, and the same number stands in `play.tsx` for its zoom. `--zoom` multiplies only the largest size of tiles, keys and keyboard, so they never outgrow the window. `checkFit` in `e2e/helpers.ts` catches it.
+- The game fills the window exactly. `--key` in `theme.css` sets the keys, and `--around` in `play.module.css` and `room.module.css` lists every pixel that is not board. Change a height there and `--around` has to follow, or the page scrolls. 2048 has its own in `2048/play.module.css`, and the same number stands in `play.tsx` for its zoom. Its rooms have a third one in `2048/room/room.module.css` and `room.tsx`. `--zoom` multiplies only the largest size of tiles, keys and keyboard, so they never outgrow the window. `checkFit` in `e2e/helpers.ts` catches it.
 
 **API and database**
 
@@ -226,7 +240,7 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 
 **Durable Objects**
 
-- `src/room.ts` reads the state, calls `step`, saves, then sends. Save before replying. It keeps nothing in memory between messages.
+- `src/live-room.ts` reads the state, calls `step`, saves, then sends. Save before replying. It keeps nothing in memory between messages.
 - An event that changed nothing must cost no write, but a new connection always gets its first view.
 - Use alarms, never `setTimeout` or `setInterval`, because a running timer stops the room from sleeping and costs money. Alarms can fire twice, so check the state first.
 - Memory can vanish at any time. Rebuild from storage when the object wakes.
@@ -295,7 +309,10 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - **D1 counts rows that a query touches,** those of temporary tables too. Look at `meta.rows_read` in a test (`READ_GAMES`, `READ_CHANGED`), not only at the time. `+column` keeps SQLite from choosing an index by it.
 - **`json_each` has a column `id`.** Joined with another table, write `user.id`, or SQLite calls it ambiguous.
 - **A WebSocket answer cannot take a cookie:** Hono would copy the response and lose the socket. So `accountOf` reads the session without renewing it.
-- **State of an open room:** a room that lives through a release has a state without new fields. `read()` in `room.ts` fills them in. Raise `ROOM_PROTOCOL` when an old tab could not understand the new messages.
+- **State of an open room:** a room that lives through a release has a state without new fields. `read()` in `room.ts` fills them in. A room of 2048 can live through several releases, so a new field there needs the same, and a change to `scatter` or to a mode would break games under way. Raise `ROOM_PROTOCOL` or `ROOM_PROTOCOL_2048` when an old tab could not understand the new messages.
+- **Hidden text in a row that scrolls:** `sr-only` is positioned, so without `position: relative` on the row it makes the whole page wider.
+- **A heading with a role:** `role="status"` on an `h2` takes the heading away. Put it on a box around it.
+- **A new Durable Object class** gets a new tag under `migrations` in `wrangler.jsonc`. A release cannot be rolled back past one.
 - **Previews:** Workers with Durable Objects do not get per-version addresses. Use Cloudflare Previews with the staging database.
 - **Cloudflare Access:** its Worker-level policies block WebSockets. Use a hostname-based one if staging needs protecting.
 - **Word lists:** never edit `easy`, `normal`, `spicy` or `accepted` by hand. Change `blocked.txt` or `allow.txt`, run `data/scripts/build_words.py`, and read the difference.

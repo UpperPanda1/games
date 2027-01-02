@@ -15,7 +15,8 @@ You lose nothing by it. Page files are free and unlimited on Workers too, and a 
 | Worker `games` | The API under `/api`, and pages that are not files | `apps/api/wrangler.jsonc` |
 | Static files | The app, fonts and icons, from `apps/web/dist/client` | made by `pnpm build` |
 | D1 database `games` | Puzzles, the on/off switch, reports, accounts with their games and friends | `apps/api/migrations` |
-| Durable Object `Room` | One for each live room | `apps/api/src/room.ts` |
+| Durable Object `Room` | One for each live room of words | `apps/api/src/room.ts` |
+| Durable Object `Room2048` | One for each live room of 2048 | `apps/api/src/room-2048.ts` |
 | Rate limits | New rooms, reports, sign-in, sync, tries at the owner's key | `apps/api/wrangler.jsonc` |
 | Secret `ADMIN_KEY` | Opens the owner's page at `/admin` | Cloudflare only, never in git |
 | Accounts | Sign-in and saved games. Off until `AUTH_SECRET` is set | "Accounts" below |
@@ -113,7 +114,7 @@ Players with the site open see "A new version is ready" and choose when to reloa
 pnpm --filter @games/web exec wrangler rollback
 ```
 
-That changes the code only, not the data. It does not work past a release that added or renamed a Durable Object class.
+That changes the code only, not the data. It does not work past a release that added or renamed a Durable Object class. The one with rooms for 2048 is such a release.
 
 ## Deploy on every push
 

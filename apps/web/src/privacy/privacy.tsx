@@ -36,6 +36,10 @@ export function Privacy() {
             The moves themselves only until a game has ended
           </li>
           <li>
+            Games of 2048 in rooms that wait for you: the room and its settings, until the room is
+            gone
+          </li>
+          <li>
             Your friends, the requests you sent or turned down, and how many games in rooms you have
             played and won
           </li>
@@ -58,9 +62,15 @@ export function Privacy() {
       <section>
         <h2>In a room</h2>
         <p>
-          The people in the room see your name and your guesses, and those with an account also see
-          your username if you have one. The server erases the room as soon as everyone has left, or
-          a few minutes after the last connection was lost.
+          The people in the room see your name and your guesses or your board, and those with an
+          account also see your username if you have one. The server erases the room as soon as
+          everyone has left, or a few minutes after the last connection was lost.
+        </p>
+        <p>
+          A game of 2048 without a clock stays for 7 days after the last visit, so that you can come
+          back to it, and its results for 1 day. Players with an account find it in their list, with
+          the names of the others. Without an account your browser keeps that list, and moves that
+          could not be sent yet.
         </p>
       </section>
       <section>

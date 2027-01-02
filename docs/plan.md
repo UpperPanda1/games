@@ -295,7 +295,8 @@ Sizes are relative to each other, not dates.
 | 4. Friends and boards (done with phase 3) | M | Requests, weekly, average and room boards | A stranger cannot read anything private through any route |
 | 5. Analytics (done, with the daily job, the leaderboard and the zoom) | M | Average over time, first words, repeated letters, words left | Totals match a recount from raw results |
 | 6. 2048 (done, not released) | M | A second game beside the archive, with a switch, its own screens, and the same accounts and friends. See [phase-6.md](phase-6.md) | The server comes to the same score as the browser, and word players notice nothing but the switch |
-| 7. Launch | M | Domain, load test, accessibility audit, privacy page and terms, light theme polish, optional public board | A stranger can play, sign up, export and delete without help, and the switch-off drill works |
+| 7. Rooms for 2048 (done, not released) | L | Four modes, watching, joining later rounds, games that wait for days. See [phase-7.md](phase-7.md) | A game goes on after a week with every board as it was, and nobody wins by leaving |
+| 8. Launch | M | Domain, load test, accessibility audit, privacy page and terms, light theme polish, optional public board | A stranger can play, sign up, export and delete without help, and the switch-off drill works |
 
 Rooms come before friends because they work for guests. They also set the site apart: the Times already has [friend leaderboards](https://www.today.com/popculture/nyt-multi-game-leaderboard-rcna202155), and no live Wordle rooms were found there. The small room test sits in phase 0 because rooms are the hardest part to get right.
 

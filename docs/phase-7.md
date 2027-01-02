@@ -21,14 +21,14 @@ Each player has a number of their own that the tiles follow from. The same tiles
 
 **Long game, the two endings.** "First player stuck" is the owner's rule. It rewards the one who leads at that moment, so it can pay to fill your own board while ahead, and a friend who is away loses the rest of their game. "Everyone stuck" lets each play to the end, at any time of day. The first is the default, and the form says what each means.
 
-**Several rounds:** most rounds won, then the sum of all scores. Equal in both shares the place. A round without any points has no winner.
+**Several rounds:** most rounds won, then the sum of all scores. Equal in both shares the place. A round without any points has no winner. Whoever did not play the last round to its end ranks below everyone who did.
 
 ## People
 
 - Up to 8 play and up to 16 are in the room. Whoever comes when 8 play, watches.
 - **Joining during a game:** anyone with the link or code, and friends from their list, can come in at any time unless the room is locked. They watch, and play from the next round or the next game.
 - **Only watching** is a choice in the list of players, for as long as wanted. It counts from the next round on.
-- **Everyone sees everyone's board live,** as a small one with name and score. Watchers, and players whose own board is done, also have one of them large. They choose which, and the leader comes first.
+- **Everyone sees everyone's board live,** as a small one with name and score. Watchers, and players whose own board is done, also have one of them large. They choose which. It begins with the leader, and the small ones keep their places.
 - Eight places: whoever came first plays. Someone who wants to play when eight do is told that it is full.
 - The host starts, locks, removes people and goes on to the next round. The role passes on after 30 seconds without a connection, and the first host gets it back, as in word rooms.
 
@@ -47,8 +47,8 @@ Each player has a number of their own that the tiles follow from. The same tiles
 - **Giving up** keeps the score but never wins, and never ends a long game for the others. When only one player has not given up, the round is over and theirs.
 - **While someone is away** nothing happens to their board. The others play on.
 - **Waiting for someone who does not come back:** once no open board has moved for a while, the host can end the round as it stands. That counts from the last move, so a forgotten tab holds nobody up. It is 10 minutes in a race or a game of moves, and 24 hours in a long game. A stand-in for the first host always waits 24 hours.
-- In an undecided game only the first host can remove someone with an open board, so a stand-in cannot win that way. Time games are free of this.
-- **The next round** of a game without a clock starts 10 seconds after the last one, if two players are connected. Otherwise it waits for them, or the host ends the game.
+- In an undecided game only the first host can remove someone with a board, so a stand-in cannot win that way. Time games are free of this. If the first host is gone for good, whoever is in charge then takes the role over.
+- **The next round** of a game without a clock starts 10 seconds after the last one, if two players are connected. Otherwise it waits for them, or the first host ends the game. A stand-in can do that after 24 hours.
 - Watchers who have been gone for 3 minutes lose their place. Players keep it until the game is over.
 
 ## How moves travel
@@ -84,7 +84,7 @@ Writing each move alone would allow about 20 of the first kind. A room that wait
 
 - `room-people.ts`: seats, host, lock, removal, names, taken out of `room.ts` for both games.
 - `2048/rules.ts`: `play2048(id, board, moves)` goes on from cells, score and number of moves.
-- `2048/room.ts`: config, state, `step`, `nextAlarm`, `presence`, `openGame` (who can come back to it), `tally`.
+- `2048/room.ts`: config, state, `step`, `nextAlarm`, `presence`, `openGame2048` (who can come back to it).
 - `2048/room-view.ts`: `viewFor2048`, the only place that decides what someone sees. The number behind a board goes to its player and to watchers, who need it for the animation. Numbers of later rounds never leave the server.
 
 **Server** (`apps/api`)
@@ -145,12 +145,49 @@ Twenty findings. The ones that changed a rule:
 
 Each leaves the site working, tests first.
 
-- [ ] 1. `room-people.ts` out of `room.ts`. The old tests stay as they are
-- [ ] 2. Rules of 2048 rooms: modes, ends, ranking, joining, watching, waiting, ending for the absent, lots that come twice, late, out of order or impossible
-- [ ] 3. View: what a player, a finished player and a watcher get, and that no later number leaves
-- [ ] 4. Shared shell, second class, code by game, routes. Tests: full games, restart in the middle, a room that sleeps and comes back, devices, floods
-- [ ] 5. Database: open games, wins, clean-up, deletion, export
-- [ ] 6. Shared room screens, then Rooms, lobby, game, watching, results
-- [ ] 7. Browser tests and pictures at 360 and 1,280 px: two players and a watcher, connection lost, reload, coming back
-- [ ] 8. About, privacy, all documents
-- [ ] 9. A second reader attacks the finished work
+- [x] 1. `room-people.ts` out of `room.ts`. The old tests stay as they are
+- [x] 2. Rules of 2048 rooms: modes, ends, ranking, joining, watching, waiting, ending for the absent, lots that come twice, late, out of order or impossible
+- [x] 3. View: what a player, a finished player and a watcher get, and that no later number leaves
+- [x] 4. Shared shell, second class, code by game, routes. Tests: full games, restart in the middle, a room that sleeps and comes back, devices, floods
+- [x] 5. Database: open games, wins, clean-up, deletion, export
+- [x] 6. Shared room screens, then Rooms, lobby, game, watching, results
+- [x] 7. Browser tests and pictures at 360 and 1,280 px: two players and a watcher, connection lost, reload, coming back
+- [x] 8. About, privacy, all documents
+- [x] 9. A second reader attacks the finished work
+
+## What the second reader found in the finished work
+
+Twenty points, tried out on a copy. All are fixed, those in the rules and the protocol with a test each.
+
+| Finding | What changed |
+| --- | --- |
+| A newcomer became first host once the real one had been gone for three minutes | The host of the moment takes the role over |
+| A stand-in could remove a leader whose board was done, and win | Nobody with a board can be removed by a stand-in before the results |
+| Opening a second game wiped the unsent moves of the first | Each board has its own entry in the browser |
+| "Leave" after the own board was done dropped the game without a question | It asks, and "Come back later" comes first |
+| A second tab, or a new version, took a guest's game off the list | Only the end of the game does |
+| "Come back later" left the last moves in the browser | They go out on the way |
+| The pause between rounds said one thing and did another when a line blinked | One rule for both |
+| A vanished phone was noticed only at the end of a round, up to an hour later | A look every 5 minutes |
+| The name of a deleted account stayed in rooms that it had left | Those rooms are told as well |
+| Someone who had left still took one of eight places, and someone who came back could be a ninth | Places are counted in one way everywhere, and the page gets the answer from the room |
+| "Ana wins" after she had given up the last round | Those who stayed rank first |
+| A stand-in could end a game of five rounds after 30 seconds | 24 hours, and a question first |
+| No link to copy once a game had begun | In the list of players |
+| The list of boards moved under the finger | By seat |
+| Five texts were not true in every case | Corrected |
+| One unreadable row would have taken the page Friends down | It is skipped |
+
+The browser tests found one more: hidden text in the row of small boards made the page wider than the window.
+
+## How it was checked
+
+- **Rules:** a room on a clock that the test moves, with every mode, each way to end, absence of days, and two readers' cases.
+- **Server:** against a real local Durable Object and database: restarts, a sleeping room, devices, floods, deletion.
+- **Screens:** the real rules behind the real page, without a network. Browser tests on GitHub at 360 and 1,280 px with two players and a watcher, with eight players on nine window sizes, a lost connection and a reload. Each screen has an accessibility check.
+
+## Left open
+
+- Not tried on real phones, in Safari or Firefox, or with a screen reader.
+- Nobody is told when a friend has moved on in a long game.
+- Joining a word room in the middle of a game stays as it was: watching until the next round.

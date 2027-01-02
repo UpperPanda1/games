@@ -110,6 +110,11 @@ function About2048() {
           A game that you put away for a new one counts if it reached a tile of 128. With an
           account, the server plays your moves again and works out the score itself.
         </p>
+        <p>
+          In a <GameLink to="/rooms">room</GameLink> up to eight people play against each other, and
+          others can watch. Games without a clock wait for 7 days, so that you can come back to
+          them.
+        </p>
       </section>
     </>
   )

@@ -2,14 +2,14 @@
 
 For whoever takes over next, a person or a new Claude session. This page says where things stand. [CLAUDE.md](CLAUDE.md) has the rules and the lessons, so read that one before changing code. To start a new Claude session, paste the prompt in [PROMPT.md](PROMPT.md).
 
-Last updated January 2, 2027, after phase 6: 2048 beside the word archive. Update it at the end of every phase.
+Last updated January 2, 2027, after phase 7: rooms for 2048. Update it at the end of every phase.
 
 ## In one minute
 
 - **What it is:** a website to play every past Wordle since June 19, 2021, alone or in live rooms, with an account for those who want their games on every device. Beside it, at `/2048`, the game 2048 with the same accounts and friends. Unofficial, no account needed.
-- **What works:** everything in phases 0, 1, 2, 5 and 6, and what the owner asked for since: the puzzle screen, password accounts, host controls, friends and the leaderboard. See the list below.
+- **What works:** everything in phases 0, 1, 2, 5, 6 and 7, and what the owner asked for since: the puzzle screen, password accounts, host controls, friends and the leaderboard. See the list below.
 - **Rooms already work,** from the lobby to the rematch. Phase 3 adds to them.
-- **What does not exist yet:** the launch (7), rooms for 2048, and a few options for word rooms. Past rooms are not wanted. **The site is online** at https://rgames.rsource.workers.dev.
+- **What does not exist yet:** the launch (8), and a few options for word rooms. Past rooms are not wanted. **The site is online** at https://rgames.rsource.workers.dev.
 - **What comes next:** the owner runs `pnpm live:backup`, `pnpm live:migrate` and `pnpm live:release`, and starts "Add puzzle days" once by hand on GitHub. Then the launch, or the rest for rooms.
 
 ```
@@ -35,6 +35,7 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 | Accounts | Username and password, change of password, name, download, deletion, sign-out on all devices | `apps/web/src/account`, `apps/api/src/accounts.ts`, `auth.ts` |
 | Friends | Requests by username or link, live rooms, one leaderboard with six figures, results of friends on a puzzle | `apps/web/src/friends`, `apps/api/src/friends.ts`, `packages/core/src/friends.ts` |
 | 2048 | Game by key, swipe or button, zoom, statistics, leaderboard, settings. The server plays every game again | `packages/core/src/2048`, `apps/web/src/2048`, `apps/api/src/sync-2048.ts`, `board-2048.ts` |
+| Rooms for 2048 | Race to a tile, best score in time, same number of moves, or a long game. Joining and watching at any time, playing from the next round, up to 8 players and 16 people. Games without a clock stay 7 days and are listed under "Your open games" | `packages/core/src/2048/room.ts`, `apps/web/src/2048/room`, `apps/api/src/room-2048.ts` |
 | Switch between the games | The name at the top left, and the menu on phones. The address alone decides the game | `apps/web/src/app/games.ts`, `switcher.tsx` |
 | Sync | Games of an account on every device, also after playing offline | `packages/core/src/sync.ts`, `apps/api/src/sync.ts`, `apps/web/src/lib/sync.ts`, `games.ts` |
 | About, Privacy | Unofficial statement, how it works, data, credits, report form | `apps/web/src/about`, `apps/web/src/privacy` |
@@ -52,7 +53,7 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 ## Waiting for the owner
 
 - [x] First deploy ([DEPLOYMENT.md](DEPLOYMENT.md))
-- [ ] Release of phases 5 and 6, in this order: `pnpm live:backup`, `pnpm live:migrate` (adds two tables for 2048), `pnpm live:release`
+- [ ] Release of phases 5, 6 and 7, in this order: `pnpm live:backup`, `pnpm live:migrate` (adds four tables for 2048), `pnpm live:release`. It adds a Durable Object class, so there is no rolling back to the version before it
 - [ ] Check that the repository has the variable `SITE_URL` and the secret `ADMIN_KEY`, then start "Add puzzle days" once by hand under Actions. "Looking after it" in [DEPLOYMENT.md](DEPLOYMENT.md) says how
 - [ ] The check for robots, before many people come. Free, two keys
 - [ ] Site name. "Word archive" is a working title, in `apps/web/src/site.ts`, `index.html` and `manifest.webmanifest`
@@ -66,6 +67,8 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 - **2048 cannot tell a person from a program.** A made-up score is impossible, a good solver is not.
 - **A very long game of 2048 comes close to the processor limit.** 1,000 moves take about 2.5 ms on a server that has just started, 20,000 moves (the most there are) about 8 ms, measured on a computer and not on Cloudflare.
 - **One game of 2048 on two devices without a connection:** whichever end reaches the server first stays.
+- **Long games use up the free plan fastest.** Four people who play one for an hour without a break write about 2,900 rows of 100,000 a day.
+- **Nobody is told when it is time to come back to a long game.** The list on the page Rooms shows it.
 - **Not tested:** real phones, Safari, Firefox, and a full game with a screen reader. The browser tests use Chromium at 360 and 1280 pixels, with an automatic accessibility check on each screen.
 - **As an installed app on an iPhone,** the last row of keys may touch the bar at the bottom edge. Not seen, only suspected from the code.
 - **Friends are not told anything while the site is closed.** Requests and rooms show when someone opens it. The page asks again every 30 seconds.
@@ -83,11 +86,11 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 | Check | Result on January 2, 2027 |
 | --- | --- |
 | `pnpm check` | Clean |
-| `pnpm test` | 776 tests pass |
+| `pnpm test` | 892 tests pass |
 | `pnpm e2e` | All pass in Chromium on GitHub. Some run on desktop only, so phone skips them |
 | `wrangler deploy --dry-run` | Passed at the end of phase 2 |
 
-A fresh reader reviewed each phase and found 14, 13 and 17 flaws, and 8 more when checking the fixes of phase 2. All are fixed, each with a test where one was possible. Phase 5 had twelve, see [docs/phase-5.md](docs/phase-5.md). Phase 6 had 20 in the plan and 14 in the code, see [docs/phase-6.md](docs/phase-6.md). The new puzzle screen had nine more and the password accounts twelve, see [docs/phase-3.md](docs/phase-3.md). The others are in [docs/phase-0.md](docs/phase-0.md), [docs/phase-1.md](docs/phase-1.md) and [docs/phase-2.md](docs/phase-2.md).
+A fresh reader reviewed each phase and found 14, 13 and 17 flaws, and 8 more when checking the fixes of phase 2. All are fixed, each with a test where one was possible. Phase 5 had twelve, see [docs/phase-5.md](docs/phase-5.md). Phase 6 had 20 in the plan and 14 in the code, see [docs/phase-6.md](docs/phase-6.md). Phase 7 had 20 in each, see [docs/phase-7.md](docs/phase-7.md). The new puzzle screen had nine more and the password accounts twelve, see [docs/phase-3.md](docs/phase-3.md). The others are in [docs/phase-0.md](docs/phase-0.md), [docs/phase-1.md](docs/phase-1.md) and [docs/phase-2.md](docs/phase-2.md).
 
 ## What is left for rooms
 

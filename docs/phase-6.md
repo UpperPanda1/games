@@ -1,6 +1,6 @@
 # Phase 6: 2048
 
-Asked for by the owner on January 2, 2027. The launch moves to phase 7.
+Asked for by the owner on January 2, 2027. The launch moved on. Rooms for 2048 became phase 7.
 
 1. A second game, 2048, as a site of its own beside the word archive, in the same app and with the same accounts and friends.
 2. A switch between the two at the top left, and in the menu on phones.

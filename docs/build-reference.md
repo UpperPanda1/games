@@ -41,7 +41,7 @@ Test cases, worked out with the same method (R right, N near, dash absent):
 
 ## Database tables
 
-Built: `games_2048`, `tallies_2048` (see [phase-6.md](phase-6.md)), `puzzles`, `packs`, `reports`, `friends`, `players`, `tallies`, `rooms`, `room_players`, and with accounts `user`, `session`, `account` and `verification` (named by Better Auth), `results` and `counts`. **For these the files in `apps/api/migrations` are the truth.** `results` there has `no`, `imported`, `received_at` and `rev` in place of some columns below, and no `profiles` table exists yet, since the name sits in `user`. The username sits in the column `email`, as `ana@name.invalid`, and `verification` is not used.
+Built: `games_2048`, `tallies_2048` (see [phase-6.md](phase-6.md)), `open_2048`, `players_2048` (see [phase-7.md](phase-7.md)), `puzzles`, `packs`, `reports`, `friends`, `players`, `tallies`, `rooms`, `room_players`, and with accounts `user`, `session`, `account` and `verification` (named by Better Auth), `results` and `counts`. **For these the files in `apps/api/migrations` are the truth.** `results` there has `no`, `imported`, `received_at` and `rev` in place of some columns below, and no `profiles` table exists yet, since the name sits in `user`. The username sits in the column `email`, as `ana@name.invalid`, and `verification` is not used.
 
 What friends, leaderboards and rooms use is explained in part 3 of [phase-3.md](phase-3.md). It replaced `friendships`, `user_stats`, `daily_scoring`, `weekly_points`, `room_boards` and `invites` below.
 
@@ -206,14 +206,15 @@ All routes start with `/api`. Every write needs an origin check, and those marke
 | `POST /sync/2048` | The same for 2048, in the forms of `encodeSent2048` and `encodeKept2048`. Up to 100 games and 3,000 moves, or one longer game | Self, 60 a minute with the other sync and 2,000,000 moves a day |
 | `GET /friends/boards/2048` | A `Board2048`: the figures of the player and all friends | Self, with the limit of the friend routes |
 | `GET /puzzles/:pack/:no/stats` | Site average, after 20 finishes | Everyone |
-| `GET /friends` | A `Circle`: friends with all their figures, requests both ways, live rooms. Every change below answers with the same | Self, 60 a minute with all friend routes |
+| `GET /friends` | A `Circle`: friends with all their figures, requests both ways, live rooms, and the player's open games of 2048. Every change below answers with the same | Self, 60 a minute with all friend routes |
 | `POST /friends` | `username`. Asks someone, or says yes to someone who has asked | Self, 100 a day |
 | `POST /friends/:username/decline` | Turns down a request for good | Self |
 | `DELETE /friends/:username` | Ends a friendship, or takes back a request | Self |
 | `PATCH /friends` | `showRooms`: whether friends see the room you are in | Self |
 | `GET /friends/puzzles/:no` | What friends did with one puzzle | Self |
 | `POST /rooms` | Create a room, returns a code | Guest or signed in, limited |
-| `GET /rooms/:code/socket` | Open the live connection | Guest or signed in |
+| `POST /rooms/2048` | The same for 2048, returns a code of seven letters | Guest or signed in, limited |
+| `GET /rooms/:code/socket` | Open the live connection, to either kind of room | Guest or signed in |
 | `POST /reports` | Send the owner a message: page, text up to 1,000 letters | Everyone, 3 a minute, 200 waiting at most |
 | `GET /me/export`, `DELETE /me` | Download, deletion | Self. Deletion needs a sign-in from the last day |
 | `GET /admin` | Next day, days due, on or off, reports. Every change below answers with the same | Owner's key |
@@ -246,6 +247,14 @@ Later: `configure` for the host.
 - **Reconnecting:** wait 0.5, 1, 2, 4, then 8 seconds with a little randomness, or at once when the tab or the network comes back. The browser sends `ping` every 20 seconds, which the platform answers without waking the room.
 - **Nothing secret is sent early.** While a round runs, others are a guess count, and colors once the viewer has finished. The answer, the puzzle number and the letters come with the reveal. Tests check this in the rules and over a real connection.
 - **Versions:** `hello` carries `ROOM_PROTOCOL`. An old tab is asked to reload.
+
+**Rooms of 2048** speak the same way, with types in `packages/core/src/2048/room-view.ts` and a protocol number of their own. In place of `guess` they have:
+
+| From the browser | Means |
+| --- | --- |
+| `moves`: `round`, `from`, `score`, `moves` | Up to 500 moves that go on from this number of moves and this score. Otherwise the answer is `behind` |
+| `watch`: `on` | Only watch, or play, from the next round on |
+| `end` | The host ends a round that nobody moves in any more |
 
 ## Inside the room object
 
