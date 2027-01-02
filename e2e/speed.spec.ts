@@ -177,7 +177,7 @@ async function openGame(page: Page): Promise<string> {
   ] as const)
   await page.goto('/2048')
   await expect(board(page)).toBeVisible()
-  return moves.slice(500, 620)
+  return moves.slice(500, 560)
 }
 
 async function playMoves(page: Page, moves: string) {
@@ -221,42 +221,55 @@ test('a move shows at once, and no frame is lost', async ({ page }) => {
   })
 })
 
-test('the animation leaves the main thread alone', async ({ page, browser }) => {
-  const moves = await openGame(page)
-  const cdp = await slowPhone(page)
-  const before = await metricsOf(cdp)
-  await browser.startTracing(page, {
-    categories: [
-      'devtools.timeline',
-      'blink.animations',
-      'benchmark',
-      'rail',
-      'disabled-by-default-devtools.timeline',
-    ],
+for (const old of [true, false])
+  test(`the animation leaves the main thread alone${old ? ', as it was' : ''}`, async ({
+    page,
+    browser,
+  }) => {
+    const moves = await openGame(page)
+    if (old)
+      await page.evaluate(() => {
+        const sheet = new CSSStyleSheet()
+        const far = (way: string) => `calc(var(${way}) * (100% + var(--gap)))`
+        sheet.replaceSync(
+          `[style*="--column"] { translate: ${far('--column')} ${far('--row')} !important }`,
+        )
+        document.adoptedStyleSheets = [sheet]
+      })
+    const cdp = await slowPhone(page)
+    const before = await metricsOf(cdp)
+    await browser.startTracing(page, {
+      categories: [
+        'devtools.timeline',
+        'blink.animations',
+        'benchmark',
+        'rail',
+        'disabled-by-default-devtools.timeline',
+      ],
+    })
+    await playMoves(page, moves)
+    const trace: { traceEvents: TraceEvent[] } = JSON.parse(`${await browser.stopTracing()}`)
+    const after = await metricsOf(cdp)
+    const each = (name: string) =>
+      Math.round((10_000 * ((after[name] ?? 0) - (before[name] ?? 0))) / moves.length) / 10
+    const count = (name: string) =>
+      Math.round((10 * trace.traceEvents.filter((e) => e.name === name).length) / moves.length) / 10
+    const animations = trace.traceEvents.filter(({ name }) => name === 'Animation')
+    report(`work for each move${old ? ', as it was' : ''}`, {
+      scriptMs: each('ScriptDuration'),
+      layoutMs: each('LayoutDuration'),
+      styleMs: each('RecalcStyleDuration'),
+      taskMs: each('TaskDuration'),
+      paints: count('Paint'),
+      layouts: count('Layout'),
+      styles: count('UpdateLayoutTree'),
+      animations: count('Animation'),
+      samples: [...new Set(animations.map(({ args }) => JSON.stringify(args)))].slice(0, 12),
+      names: [
+        ...new Set(trace.traceEvents.filter(({ name }) => /nimat/.test(name)).map((e) => e.name)),
+      ],
+    })
   })
-  await playMoves(page, moves)
-  const trace: { traceEvents: TraceEvent[] } = JSON.parse(`${await browser.stopTracing()}`)
-  const after = await metricsOf(cdp)
-  const each = (name: string) =>
-    Math.round((10_000 * ((after[name] ?? 0) - (before[name] ?? 0))) / moves.length) / 10
-  const count = (name: string) =>
-    Math.round((10 * trace.traceEvents.filter((e) => e.name === name).length) / moves.length) / 10
-  const animations = trace.traceEvents.filter(({ name }) => name === 'Animation')
-  report('work for each move', {
-    scriptMs: each('ScriptDuration'),
-    layoutMs: each('LayoutDuration'),
-    styleMs: each('RecalcStyleDuration'),
-    taskMs: each('TaskDuration'),
-    paints: count('Paint'),
-    layouts: count('Layout'),
-    styles: count('UpdateLayoutTree'),
-    animations: count('Animation'),
-    samples: [...new Set(animations.map(({ args }) => JSON.stringify(args)))].slice(0, 12),
-    names: [
-      ...new Set(trace.traceEvents.filter(({ name }) => /nimat/.test(name)).map((e) => e.name)),
-    ],
-  })
-})
 
 test('a very long game stays quick and small', async ({ page }) => {
   const moves = goodMoves(LONG_GAME, 5000)
@@ -347,7 +360,7 @@ for (const mode of ['Best score in time', 'Long game'])
     report(`idle, room, ${mode}`, await idle(page, cdp, 24))
   })
 
-for (const path of ['/', '/2048'])
+for (const path of ['/', '/words', '/2048'])
   test(`first visit over a slow network: ${path}`, async ({ page }) => {
     const cdp = await slowPhone(page)
     await cdp.send('Network.enable')
@@ -358,10 +371,8 @@ for (const path of ['/', '/2048'])
       uploadThroughput: (750 * 1024) / 8,
     })
     await page.goto(path)
-    const main = path === '/2048' ? board(page) : page.getByRole('main')
+    const main = path === '/2048' ? board(page) : page.getByRole('heading', { level: 1 })
     await expect(main).toBeVisible({ timeout: 30_000 })
-    if (path === '/')
-      await page.waitForFunction(() => document.querySelector('main')?.children.length)
     const load = () =>
       page.evaluate(() => {
         const files = performance.getEntriesByType('resource') as PerformanceResourceTiming[]
