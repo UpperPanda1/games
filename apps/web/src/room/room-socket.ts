@@ -1,13 +1,11 @@
-import { type ClientMessage, ROOM_PROTOCOL, type ServerMessage } from '@games/core'
-
-export interface RoomConnection {
+export interface RoomConnection<Out> {
   /** Returns false when there is no connection, so that the caller can keep what was typed. */
-  send(message: ClientMessage): boolean
+  send(message: Out): boolean
   close(): void
 }
 
-interface Handlers {
-  message(message: ServerMessage): void
+interface Handlers<In> {
+  message(message: In): void
   state(state: 'open' | 'lost'): void
 }
 
@@ -21,11 +19,11 @@ const PONG_WITHIN_ON_RETURN = 3000
  * A connection to one room that keeps coming back until the room ends it or `close` is called.
  * The first answer to every hello is the full state, so nothing has to be replayed.
  */
-export function openRoom(
+export function openRoom<In extends { type: string }, Out>(
   url: string,
-  who: { token: string; name: string },
-  on: Handlers,
-): RoomConnection {
+  who: { v: number; token: string; name: string },
+  on: Handlers<In>,
+): RoomConnection<Out> {
   let socket: WebSocket
   let tries = 0
   let state: 'open' | 'lost' | null = null
@@ -53,8 +51,7 @@ export function openRoom(
     socket = mine
 
     mine.addEventListener('open', () => {
-      mine.send(JSON.stringify({ type: 'hello', v: ROOM_PROTOCOL, ...who }))
-      setState('open')
+      mine.send(JSON.stringify({ type: 'hello', ...who }))
       check = (within) => {
         clearTimeout(silence)
         mine.send('ping')
@@ -65,8 +62,10 @@ export function openRoom(
     mine.addEventListener('message', ({ data }) => {
       clearTimeout(silence)
       if (data === 'pong') return
-      const message: ServerMessage = JSON.parse(data)
+      const message: In = JSON.parse(data)
       tries = 0
+      // Not before, because only the first answer says where the game stands.
+      setState('open')
       if (message.type === 'end') stop()
       on.message(message)
     })

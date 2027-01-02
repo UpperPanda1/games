@@ -5,25 +5,16 @@ import { useAccount } from '../lib/account.ts'
 import { useEnded2048 } from '../lib/games-2048.ts'
 import { useSettings } from '../lib/settings.ts'
 import { updates, useUpdateReady } from '../lib/updates.ts'
-import { Arrow } from '../ui/arrow.tsx'
 import controls from '../ui/controls.module.css'
 import { Dialog } from '../ui/dialog.tsx'
 import { keepFocus } from '../ui/keyboard.tsx'
 import { largestStep, Zoom } from '../ui/zoom.tsx'
 import { Board2048 } from './board.tsx'
+import { Pad } from './pad.tsx'
 import styles from './play.module.css'
+import { points, spokenTurn } from './spoken.ts'
 import { useGame2048 } from './use-game.ts'
 import { useMoves } from './use-moves.ts'
-
-const WORDS: Record<Direction, string> = { u: 'Up', r: 'Right', d: 'Down', l: 'Left' }
-const PAD = [
-  ['l', 'left'],
-  ['u', 'up'],
-  ['d', 'down'],
-  ['r', 'right'],
-] as const
-
-const points = (score: number) => score.toLocaleString('en')
 
 /** The largest zoom at which nothing scrolls. 184 px are around a board of 460, see --around. */
 const largestBeside = (pad: number) => (width: number, height: number) =>
@@ -79,24 +70,10 @@ function Game() {
       </div>
       <div className={styles.field} {...swipe}>
         <Board2048 cells={position.cells} tiles={game.tiles} />
-        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields, which these are not */}
-        <div className={styles.pad} role="group" aria-label="Move">
-          {PAD.map(([direction, arrow]) => (
-            <button
-              key={direction}
-              type="button"
-              className={controls.button}
-              aria-label={WORDS[direction]}
-              onPointerDown={keepFocus}
-              onClick={() => game.move(direction)}
-            >
-              <Arrow to={arrow} />
-            </button>
-          ))}
-        </div>
+        <Pad move={game.move} />
       </div>
       <p className="sr-only" aria-live="polite">
-        {step && spokenStep(game)}
+        {step && spokenTurn(step, game.tiles, position.moves.at(-1) as Direction)}
       </p>
       <More game={game} updateReady={updateReady && (over || position.moves === '')} />
     </main>
@@ -115,20 +92,6 @@ function lineOf({ notice, over, position, unsaved, reached }: Playing, isBest: b
   }
   if (unsaved) return 'This browser is not saving your games'
   return reached ? '2048 reached. Keep going' : 'Join equal tiles to reach 2048'
-}
-
-function spokenStep({ step, tiles, position }: Playing): string {
-  if (!step) return ''
-  const made = tiles.filter(({ state }) => state === 'made').map(({ level }) => tileNumber(level))
-  const [row, column] = [Math.floor(step.added / 4) + 1, (step.added % 4) + 1]
-  return [
-    WORDS[position.moves.at(-1) as Direction],
-    made.length > 0 && `Made ${made.join(' and ')}`,
-    `New ${tileNumber(position.cells[step.added] ?? 0)} in row ${row}, column ${column}`,
-    `Score ${position.score}`,
-  ]
-    .filter(Boolean)
-    .join('. ')
 }
 
 function NewGame({ game: { matters, over, position, startNew } }: { game: Playing }) {

@@ -1,5 +1,6 @@
 import {
   type BoardView,
+  type ClientMessage,
   keyMarks,
   MAX_GUESSES,
   type RoomPhase,
@@ -14,14 +15,13 @@ import { Keyboard } from '../ui/keyboard.tsx'
 import { useGuessEntry } from '../ui/use-guess-entry.ts'
 import { Clock } from './clock.tsx'
 import styles from './room.module.css'
-import type { LiveRoom } from './use-room.ts'
 
 interface Props {
   view: RoomView
   phase: Extract<RoomPhase, { name: 'playing' }>
   offset: number
   lost: boolean
-  send: LiveRoom['send']
+  send(message: ClientMessage): boolean
   /** The room's last refusal. `count` grows with each one. */
   notice: { text: string; count: number }
 }
@@ -99,7 +99,7 @@ interface OwnProps {
   board: BoardView
   round: number
   lost: boolean
-  send: LiveRoom['send']
+  send(message: ClientMessage): boolean
   notice: Props['notice']
 }
 

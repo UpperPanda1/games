@@ -1,86 +1,30 @@
-import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css'
-import { isRoomCode, type RoomEnd, type RoomPhase } from '@games/core'
-import { type FormEvent, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
-import { Problem } from '../app/problem.tsx'
+import {
+  type ClientMessage,
+  ROOM_PROTOCOL,
+  type RoomPhase,
+  type RoomProblem,
+  type RoomView,
+} from '@games/core'
+import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { problemText } from '../lib/problem-text.ts'
-import { updates } from '../lib/updates.ts'
-import controls from '../ui/controls.module.css'
 import { Dialog } from '../ui/dialog.tsx'
 import { Zoom } from '../ui/zoom.tsx'
 import { Seconds } from './clock.tsx'
+import { Ended, RoomEntry } from './entry.tsx'
 import { Lobby } from './lobby.tsx'
-import { NameField } from './name-field.tsx'
 import { People } from './people.tsx'
-import { savedName, saveName } from './player.ts'
 import { Results } from './results.tsx'
 import { Reveal } from './reveal.tsx'
 import styles from './room.module.css'
-import formStyles from './rooms.module.css'
 import { Round } from './round.tsx'
 import { useRoom } from './use-room.ts'
 
 export function RoomPage() {
-  const code = (useParams().code ?? '').toUpperCase()
-  const [name, setName] = useState(savedName)
-  const [typed, setTyped] = useState('')
-
-  if (!isRoomCode(code)) return <Ended reason="gone" />
-  if (name) return <LiveRoomPage key={code} code={code} name={name} />
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    saveName(typed.trim())
-    setName(typed.trim())
-  }
   return (
-    <main className={formStyles.enter}>
-      <title>{`Room ${code}`}</title>
-      <div>
-        <h1>Join room {code}</h1>
-        <p className={formStyles.note}>No account needed.</p>
-      </div>
-      <form className={formStyles.field} onSubmit={submit}>
-        <NameField value={typed} onChange={setTyped} />
-        <div>
-          <button type="submit" className={controls.primary}>
-            Join
-          </button>
-        </div>
-      </form>
-    </main>
-  )
-}
-
-const ENDINGS: Record<RoomEnd, { title: string; text: string }> = {
-  gone: {
-    title: 'This room is closed',
-    text: 'The code may be mistyped. A room closes when the last person has left.',
-  },
-  full: { title: 'Room is full', text: 'Eight people are in it already.' },
-  locked: {
-    title: 'This room is locked',
-    text: 'The host lets nobody new in at the moment. Ask them to unlock it, then try again.',
-  },
-  removed: {
-    title: 'You are not in this room any more',
-    text: 'The host has removed you.',
-  },
-  elsewhere: {
-    title: 'Open in another tab',
-    text: 'This room is now open in another tab, or on another device with your account.',
-  },
-  old: { title: 'There is a newer version', text: 'Reload the page to go on playing.' },
-  left: { title: 'You left the room', text: 'The link brings you back while the room is open.' },
-}
-
-function Ended({ reason }: { reason: RoomEnd }) {
-  const { title, text } = ENDINGS[reason]
-  const canReturn = reason === 'elsewhere' || reason === 'old' || reason === 'locked'
-  return (
-    <Problem title={title} {...(canReturn && { retry: () => updates.apply() })}>
-      {text}
-    </Problem>
+    <RoomEntry game="words">
+      {(code, name) => <LiveRoomPage key={code} code={code} name={name} />}
+    </RoomEntry>
   )
 }
 
@@ -92,12 +36,17 @@ function stageOf(phase: RoomPhase | undefined): string {
 function LiveRoomPage({ code, name }: { code: string; name: string }) {
   const navigate = useNavigate()
   const [notice, setNotice] = useState({ text: '', count: 0, stage: '' })
-  const room = useRoom(code, name, (problem) => {
-    // Only a second click on a button that already worked gets this answer.
-    if (problem.kind === 'not-now') return
-    const stage = stageOf(room.view?.phase)
-    setNotice((now) => ({ text: problemText(problem), count: now.count + 1, stage }))
-  })
+  const room = useRoom<RoomView, ClientMessage, RoomProblem>(
+    code,
+    name,
+    ROOM_PROTOCOL,
+    (problem) => {
+      // Only a second click on a button that already worked gets this answer.
+      if (problem.kind === 'not-now') return
+      const stage = stageOf(room.view?.phase)
+      setNotice((now) => ({ text: problemText(problem), count: now.count + 1, stage }))
+    },
+  )
   const { view, offset, lost, ended, send } = room
 
   if (ended && ended !== 'left') return <Ended reason={ended} />

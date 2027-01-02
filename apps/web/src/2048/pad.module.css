@@ -1,0 +1,20 @@
+/* Always there for the Tab key and for screen readers, and shown to all by a setting. */
+.pad {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-8);
+  width: var(--side);
+  margin-top: var(--space-12);
+}
+
+.pad button {
+  padding: 0;
+}
+
+:root:not([data-pad="on"]) .pad:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

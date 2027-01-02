@@ -33,6 +33,7 @@ export function Shell() {
     <div
       className={playing ? `${styles.shell} ${styles.playing}` : styles.shell}
       data-game={game === GAME_2048 ? '2048' : 'words'}
+      data-room={/^\/r\//.test(path) || undefined}
     >
       {/* biome-ignore lint/a11y/useValidAnchor: it does lead to a place on the page */}
       <a className={styles.skip} href="#content" onClick={skip}>

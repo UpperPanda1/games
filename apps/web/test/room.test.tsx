@@ -132,7 +132,7 @@ describe('joining by link', () => {
     expect(localStorage.getItem('player-name')).toBe('Ana')
   })
 
-  it.each(['K7MPQ', 'K7MPQ0', 'IIIIII', 'K7MPQ2Z'])('knows that %s is no code', async (code) => {
+  it.each(['K7MPQ', 'K7MPQ0', 'IIIIII', 'K7MPQ2ZZ'])('knows that %s is no code', async (code) => {
     localStorage.setItem('player-name', 'Ana')
     await open(`/r/${code}`)
     expect(await screen.findByRole('heading', { name: 'This room is closed' })).toBeTruthy()

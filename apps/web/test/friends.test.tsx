@@ -175,7 +175,7 @@ describe('the friends page', () => {
     open('/friends')
     const live = (await screen.findByRole('heading', { name: 'Playing now' })).closest('section')
     if (!live) throw new Error('No section')
-    expect(within(live).getByText('In a game, 3 players')).toBeTruthy()
+    expect(within(live).getByText('Words, in a game, 3 people')).toBeTruthy()
     const join = within(live).getByRole('link', { name: 'Join Ben and Cleo' })
     expect(join.getAttribute('href')).toBe('/r/K7MPQ2')
     expect(within(live).getByText('Locked')).toBeTruthy()

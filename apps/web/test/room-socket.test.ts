@@ -1,4 +1,4 @@
-import { ROOM_PROTOCOL, type ServerMessage } from '@games/core'
+import type { ClientMessage, ServerMessage } from '@games/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openRoom, type RoomConnection } from '../src/room/room-socket.ts'
 
@@ -37,7 +37,7 @@ class FakeSocket extends EventTarget {
 }
 
 describe('openRoom', () => {
-  let connection: RoomConnection
+  let connection: RoomConnection<ClientMessage>
   let messages: ServerMessage[]
   let states: string[]
 
@@ -48,9 +48,9 @@ describe('openRoom', () => {
     FakeSocket.all = []
     messages = []
     states = []
-    connection = openRoom(
+    connection = openRoom<ServerMessage, ClientMessage>(
       'ws://games.test/x',
-      { token: 't', name: 'Ana' },
+      { v: 2, token: 't', name: 'Ana' },
       {
         message: (message) => messages.push(message),
         state: (state) => states.push(state),
@@ -65,7 +65,7 @@ describe('openRoom', () => {
   it('says hello first, then passes messages on', () => {
     FakeSocket.last.open()
     expect(FakeSocket.last.sent.map((text) => JSON.parse(text))).toEqual([
-      { type: 'hello', v: ROOM_PROTOCOL, token: 't', name: 'Ana' },
+      { type: 'hello', v: 2, token: 't', name: 'Ana' },
     ])
     FakeSocket.last.receive({ type: 'refused', problem: { kind: 'late' } })
     expect(messages).toEqual([{ type: 'refused', problem: { kind: 'late' } }])
@@ -82,7 +82,8 @@ describe('openRoom', () => {
       vi.advanceTimersByTime(1)
       expect(FakeSocket.all).toHaveLength(before + 1)
     }
-    expect(states).toEqual(['open', 'lost'])
+    // Open is what the room has answered on. Before that nobody knows where the game stands.
+    expect(states).toEqual(['lost'])
   })
 
   it('starts again at 0.5 seconds after the room has answered', () => {

@@ -1,17 +1,16 @@
-import { type BoardView, dayOf, type RoomView } from '@games/core'
+import { type BoardView, type ClientMessage, dayOf, type RoomView } from '@games/core'
 import { longDate } from '../lib/dates.ts'
 import { Board } from '../ui/board.tsx'
 import controls from '../ui/controls.module.css'
 import { Seconds } from './clock.tsx'
 import styles from './room.module.css'
 import { Standings } from './standings.tsx'
-import type { LiveRoom } from './use-room.ts'
 
 interface Props {
   view: RoomView
   until: number
   offset: number
-  send: LiveRoom['send']
+  send(message: ClientMessage): boolean
 }
 
 export function Reveal({ view, until, offset, send }: Props) {

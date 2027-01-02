@@ -1,27 +1,34 @@
-import type { ClientMessage, RoomEnd, RoomProblem, RoomView } from '@games/core'
+import type { RoomEnd } from '@games/core'
 import { useEffect, useRef, useState } from 'react'
 import { playerToken } from './player.ts'
 import { openRoom, type RoomConnection } from './room-socket.ts'
 
-export interface LiveRoom {
-  view: RoomView | null
+export interface LiveRoom<View, Message> {
+  view: View | null
   /** Milliseconds to add to this device's clock to get the server's. */
   offset: number
   lost: boolean
   ended: RoomEnd | null
-  send(message: ClientMessage): boolean
+  send(message: Message): boolean
 }
 
-export function useRoom(
+type Answer<View, Problem> =
+  | ({ type: 'view' } & View)
+  | { type: 'refused'; problem: Problem }
+  | { type: 'end'; reason: RoomEnd }
+
+/** The connection to a room of any game. `v` is the protocol of that game. */
+export function useRoom<View extends { now: number }, Message, Problem>(
   code: string,
   name: string,
-  onRefused: (problem: RoomProblem) => void,
-): LiveRoom {
-  const [view, setView] = useState<RoomView | null>(null)
+  v: number,
+  onRefused: (problem: Problem) => void,
+): LiveRoom<View, Message> {
+  const [view, setView] = useState<View | null>(null)
   const [offset, setOffset] = useState(0)
   const [lost, setLost] = useState(false)
   const [ended, setEnded] = useState<RoomEnd | null>(null)
-  const connection = useRef<RoomConnection | null>(null)
+  const connection = useRef<RoomConnection<Message> | null>(null)
   const refused = useRef(onRefused)
   useEffect(() => {
     refused.current = onRefused
@@ -29,9 +36,9 @@ export function useRoom(
 
   useEffect(() => {
     const url = `${window.location.origin.replace(/^http/, 'ws')}/api/rooms/${code}/socket`
-    const opened = openRoom(
+    const opened = openRoom<Answer<View, Problem>, Message>(
       url,
-      { token: playerToken(), name },
+      { v, token: playerToken(), name },
       {
         message(message) {
           switch (message.type) {
@@ -54,7 +61,7 @@ export function useRoom(
     )
     connection.current = opened
     return () => opened.close()
-  }, [code, name])
+  }, [code, name, v])
 
   return {
     view,

@@ -1,14 +1,19 @@
-import type { PlayerView, RoomView } from '@games/core'
+import type { PlayerView } from '@games/core'
 import { useState } from 'react'
 import { useCircle, useFriendChange } from '../lib/friends.ts'
 import controls from '../ui/controls.module.css'
 import { Initial } from '../ui/initial.tsx'
 import styles from './room.module.css'
-import type { LiveRoom } from './use-room.ts'
 
 interface Props {
-  view: RoomView
-  send: LiveRoom['send']
+  /** The part of a view that is about people. Every game has it. */
+  view: {
+    you: number
+    host: number | null
+    locked: boolean
+    players: (PlayerView & { watching?: boolean })[]
+  }
+  send(message: { type: 'lock'; locked: boolean } | { type: 'remove'; who: number }): boolean
 }
 
 /** Everyone in the room. The host can send people away and close the door from here. */
@@ -62,12 +67,13 @@ function AddFriend({ username, name }: { username: string; name: string }) {
   )
 }
 
-function Person({ player, view, send }: Props & { player: PlayerView }) {
+function Person({ player, view, send }: Props & { player: Props['view']['players'][number] }) {
   const [sure, setSure] = useState(false)
-  const { seat, name, username, here } = player
+  const { seat, name, username, here, watching } = player
   const notes = [
     seat === view.you && 'you',
     seat === view.host && 'host',
+    watching && 'watching',
     !here && 'connection lost',
   ].filter(Boolean)
   const removable = view.host === view.you && seat !== view.you

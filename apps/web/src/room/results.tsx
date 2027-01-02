@@ -1,13 +1,12 @@
-import { MIN_PLAYERS, type RoomView } from '@games/core'
+import { type ClientMessage, MIN_PLAYERS, type RoomView } from '@games/core'
 import controls from '../ui/controls.module.css'
 import styles from './room.module.css'
 import { Standings } from './standings.tsx'
-import type { LiveRoom } from './use-room.ts'
 
 interface Props {
   view: RoomView
   cutShort: boolean
-  send: LiveRoom['send']
+  send(message: ClientMessage): boolean
 }
 
 export function Results({ view, cutShort, send }: Props) {

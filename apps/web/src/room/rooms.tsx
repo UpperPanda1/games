@@ -7,6 +7,7 @@ import { useCircle } from '../lib/friends.ts'
 import { request } from '../lib/queries.ts'
 import { Choices } from '../ui/choices.tsx'
 import controls from '../ui/controls.module.css'
+import { JoinForm } from './join-form.tsx'
 import { NameField } from './name-field.tsx'
 import { savedName, saveName } from './player.ts'
 import styles from './rooms.module.css'
@@ -23,7 +24,6 @@ const DEFAULTS: RoomConfig = { words: 'past', rounds: 5, seconds: 180, hard: fal
 export function Rooms() {
   const [config, setConfig] = useState(DEFAULTS)
   const [name, setName] = useState(savedName)
-  const [code, setCode] = useState('')
   const navigate = useNavigate()
   const circle = useCircle({ live: true }).data
   const change = (part: Partial<RoomConfig>) => setConfig((now) => ({ ...now, ...part }))
@@ -46,13 +46,6 @@ export function Rooms() {
     saveName(name.trim())
     create.mutate()
   }
-  const join = (event: FormEvent) => {
-    event.preventDefault()
-    // People paste the whole link as often as the code.
-    const typed = /([^/]+)\/*$/.exec(code.trim().replace(/[?#].*$/, ''))?.[1]
-    if (typed) navigate(`/r/${encodeURIComponent(typed.toUpperCase())}`)
-  }
-
   return (
     <main className={styles.page}>
       <title>Rooms</title>
@@ -63,24 +56,7 @@ export function Rooms() {
         </p>
       </div>
       <FriendRooms circle={circle} />
-      <form className={`${controls.panel} ${styles.join}`} onSubmit={join}>
-        <label htmlFor="code">Have a code or a link?</label>
-        <div className={styles.line}>
-          <input
-            id="code"
-            className={controls.input}
-            value={code}
-            placeholder="K7MPQ2"
-            autoComplete="off"
-            autoCapitalize="characters"
-            enterKeyHint="go"
-            onChange={(event) => setCode(event.target.value)}
-          />
-          <button type="submit" className={controls.button}>
-            Join
-          </button>
-        </div>
-      </form>
+      <JoinForm />
       <form className={`${controls.panel} ${styles.form}`} onSubmit={submit}>
         <h2>New room</h2>
         <NameField value={name} onChange={setName} />

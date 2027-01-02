@@ -66,6 +66,14 @@ export const routes: RouteObject[] = [
             lazy: async () => ({ Component: (await import('../2048/play.tsx')).Play2048 }),
           },
           {
+            path: 'rooms',
+            lazy: async () => ({ Component: (await import('../2048/room/rooms.tsx')).Rooms2048 }),
+          },
+          {
+            path: 'r/:code',
+            lazy: async () => ({ Component: (await import('../2048/room/room.tsx')).Room2048Page }),
+          },
+          {
             path: 'stats',
             lazy: async () => ({ Component: (await import('../2048/stats.tsx')).Stats2048 }),
           },

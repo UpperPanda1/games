@@ -149,7 +149,8 @@
 
 /* A game with a keyboard needs the whole phone, and has its own way back. */
 @media (max-width: 639px), (max-height: 760px) {
-  .playing[data-game="words"] .bar {
+  .playing[data-game="words"] .bar,
+  .playing[data-room] .bar {
     display: none;
   }
 }

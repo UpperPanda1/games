@@ -1,6 +1,6 @@
-import type { RoomProblem } from '@games/core'
+import type { RoomProblem, RoomProblem2048 } from '@games/core'
 
-export function problemText(problem: RoomProblem): string {
+export function problemText(problem: RoomProblem | RoomProblem2048): string {
   switch (problem.kind) {
     case 'short':
       return 'Not enough letters'
@@ -16,6 +16,8 @@ export function problemText(problem: RoomProblem): string {
       return 'This game is over'
     case 'late':
       return 'Too late for that guess'
+    case 'behind':
+      return 'Your board was brought up to date'
     case 'full':
       return 'Room is full'
     case 'locked':

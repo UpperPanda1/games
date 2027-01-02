@@ -23,6 +23,7 @@ export interface Game {
 }
 
 const FRIENDS: Section = { name: 'Friends', to: '/friends', own: /^\/friends/ }
+const ROOMS: Section = { name: 'Rooms', to: '/rooms', own: /^\/(rooms$|r\/)/ }
 const STATS: Section = { name: 'Stats', to: '/stats', own: /^\/stats$/ }
 
 export const WORDS: Game = {
@@ -31,7 +32,7 @@ export const WORDS: Game = {
   sections: [
     { name: 'Play', to: '/', own: /^\/(play\/|$)/ },
     { name: 'Archive', to: '/archive', own: /^\/archive$/ },
-    { name: 'Rooms', to: '/rooms', own: /^\/(rooms$|r\/)/ },
+    ROOMS,
     FRIENDS,
     STATS,
   ],
@@ -42,9 +43,8 @@ export const WORDS: Game = {
 export const GAME_2048: Game = {
   name: '2048',
   base: '/2048',
-  // Rooms of 2048 would be one more line here.
-  sections: [{ name: 'Play', to: '/', own: /^\/$/ }, FRIENDS, STATS],
-  playing: /^\/$/,
+  sections: [{ name: 'Play', to: '/', own: /^\/$/ }, ROOMS, FRIENDS, STATS],
+  playing: /^\/($|r\/)/,
   lasting: /^\/$/,
 }
 
@@ -69,7 +69,7 @@ export function useGame() {
 }
 
 /** Pages that every game has. */
-const SHARED = /^\/(friends|stats|settings|account|about|privacy)$/
+const SHARED = /^\/(rooms|friends|stats|settings|account|about|privacy)$/
 
 /** Where each game was played last, as long as this tab is open. */
 const lastPlayed = new Map<Game, string>()

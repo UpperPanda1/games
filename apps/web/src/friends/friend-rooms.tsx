@@ -1,5 +1,6 @@
-import { type Circle, type FriendRoom, MAX_PLAYERS } from '@games/core'
+import { type Circle, type FriendRoom, MAX_PEOPLE_2048, MAX_PLAYERS } from '@games/core'
 import { Link } from 'react-router'
+import { roomPath } from '../room/code.ts'
 import controls from '../ui/controls.module.css'
 import { Initial } from '../ui/initial.tsx'
 import styles from './friends.module.css'
@@ -23,8 +24,9 @@ export function FriendRooms({ circle }: { circle: Circle | undefined }) {
               <span className={styles.who}>
                 <strong>{joined.format(names)}</strong>
                 <span className={styles.muted}>
-                  {room.playing ? 'In a game' : 'In the lobby'}, {room.players}{' '}
-                  {room.players === 1 ? 'player' : 'players'}
+                  {room.game === '2048' ? '2048' : 'Words'},{' '}
+                  {room.playing ? 'in a game' : 'in the lobby'}, {room.players}{' '}
+                  {room.players === 1 ? 'person' : 'people'}
                 </span>
               </span>
               <Way room={room} names={joined.format(names)} />
@@ -36,11 +38,12 @@ export function FriendRooms({ circle }: { circle: Circle | undefined }) {
   )
 }
 
-function Way({ room: { code, players }, names }: { room: FriendRoom; names: string }) {
+function Way({ room: { code, game, players }, names }: { room: FriendRoom; names: string }) {
   if (code === null) return <span className={styles.muted}>Locked</span>
-  if (players >= MAX_PLAYERS) return <span className={styles.muted}>Full</span>
+  if (players >= (game === '2048' ? MAX_PEOPLE_2048 : MAX_PLAYERS))
+    return <span className={styles.muted}>Full</span>
   return (
-    <Link className={controls.primary} to={`/r/${code}`} aria-label={`Join ${names}`}>
+    <Link className={controls.primary} to={roomPath(code)} aria-label={`Join ${names}`}>
       Join
     </Link>
   )
