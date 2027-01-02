@@ -4,16 +4,21 @@ const PORT = 4173
 const OWNER = 'owner.spec.ts'
 const SPEED = 'speed.spec.ts'
 
-/** The engines of Safari and Firefox. Apart, because few computers have them. */
+/**
+ * The engines of Safari and Firefox. Apart, because few computers have them, and with more time,
+ * because both are slower here than Chromium.
+ */
 const OTHERS = [
   {
     name: 'safari',
     testIgnore: [OWNER, SPEED],
+    timeout: 60_000,
     use: { ...devices['iPhone 15'], viewport: { width: 360, height: 640 } },
   },
   {
     name: 'firefox',
     testIgnore: [OWNER, SPEED],
+    timeout: 60_000,
     use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 } },
   },
 ]

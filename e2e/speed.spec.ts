@@ -160,21 +160,39 @@ interface TraceEvent {
   name: string
   ph: string
   dur?: number
-  args?: { data?: { compositeFailed?: number; unsupportedProperties?: string[] } }
+  args?: unknown
 }
 
-test('moves are quick and animate without the main thread', async ({ page, browser }) => {
+interface Seen {
+  events: { shown: number; script: number }[]
+  frames: number[]
+}
+
+/** Opens a game of 500 moves, and returns the next ones. */
+async function openGame(page: Page): Promise<string> {
   const moves = goodMoves(LONG_GAME, 700)
-  const start = 500
   await page.addInitScript(([key, game]) => localStorage.setItem(key, game), [
     `2048:${LONG_GAME}`,
-    savedGame(LONG_GAME, moves.slice(0, start), Date.now()),
+    savedGame(LONG_GAME, moves.slice(0, 500), Date.now()),
   ] as const)
   await page.goto('/2048')
   await expect(board(page)).toBeVisible()
-  const cdp = await slowPhone(page)
+  return moves.slice(500, 620)
+}
+
+async function playMoves(page: Page, moves: string) {
+  for (const move of moves) {
+    await page.keyboard.press(KEYS[move as Direction])
+    // Long enough for the whole animation.
+    await page.waitForTimeout(260)
+  }
+}
+
+test('a move shows at once, and no frame is lost', async ({ page }) => {
+  const moves = await openGame(page)
+  await slowPhone(page)
   await page.evaluate(() => {
-    const seen = { events: [] as { shown: number; script: number }[], frames: [] as number[] }
+    const seen: Seen = { events: [], frames: [] }
     Object.assign(window, { seen })
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries() as PerformanceEventTiming[])
@@ -192,52 +210,51 @@ test('moves are quick and animate without the main thread', async ({ page, brows
     }
     requestAnimationFrame(tick)
   })
+  await playMoves(page, moves)
+  const { events, frames } = await page.evaluate(() => (window as unknown as { seen: Seen }).seen)
+  report('moves', {
+    keyToPaintMs: spread(events.map(({ shown }) => shown)),
+    scriptMs: spread(events.map(({ script }) => script)),
+    frameMs: spread(frames),
+    framesOver20ms: frames.filter((ms) => ms > 20).length,
+    frames: frames.length,
+  })
+})
+
+test('the animation leaves the main thread alone', async ({ page, browser }) => {
+  const moves = await openGame(page)
+  const cdp = await slowPhone(page)
   const before = await metricsOf(cdp)
   await browser.startTracing(page, {
-    categories: ['devtools.timeline', 'blink.animations', 'disabled-by-default-devtools.timeline'],
+    categories: [
+      'devtools.timeline',
+      'blink.animations',
+      'benchmark',
+      'rail',
+      'disabled-by-default-devtools.timeline',
+    ],
   })
-  const some = moves.slice(start, start + 120)
-  for (const move of some) {
-    await page.keyboard.press(KEYS[move as Direction])
-    await page.waitForTimeout(140)
-  }
+  await playMoves(page, moves)
   const trace: { traceEvents: TraceEvent[] } = JSON.parse(`${await browser.stopTracing()}`)
   const after = await metricsOf(cdp)
-  const seen = await page.evaluate(
-    () =>
-      (
-        window as unknown as {
-          seen: { events: { shown: number; script: number }[]; frames: number[] }
-        }
-      ).seen,
-  )
   const each = (name: string) =>
-    Math.round((10_000 * ((after[name] ?? 0) - (before[name] ?? 0))) / some.length) / 10
-  const animations = trace.traceEvents.filter(
-    ({ name, args }) => name === 'Animation' && args?.data?.compositeFailed !== undefined,
-  )
-  const onMain = animations.filter(({ args }) => args?.data?.compositeFailed !== 0)
+    Math.round((10_000 * ((after[name] ?? 0) - (before[name] ?? 0))) / moves.length) / 10
   const count = (name: string) =>
-    trace.traceEvents.filter((event) => event.name === name && event.ph === 'X').length /
-    some.length
-  report('moves', {
-    keyToPaintMs: spread(seen.events.map(({ shown }) => shown)),
-    scriptMs: spread(seen.events.map(({ script }) => script)),
-    frameMs: spread(seen.frames),
-    framesOver20ms: seen.frames.filter((ms) => ms > 20).length,
-    frames: seen.frames.length,
-    eachMove: {
-      scriptMs: each('ScriptDuration'),
-      layoutMs: each('LayoutDuration'),
-      styleMs: each('RecalcStyleDuration'),
-      taskMs: each('TaskDuration'),
-      paints: count('Paint'),
-      layouts: count('Layout'),
-      styles: count('UpdateLayoutTree'),
-    },
-    animations: animations.length,
-    onMainThread: onMain.length,
-    why: [...new Set(onMain.map(({ args }) => JSON.stringify(args?.data)))].slice(0, 6),
+    Math.round((10 * trace.traceEvents.filter((e) => e.name === name).length) / moves.length) / 10
+  const animations = trace.traceEvents.filter(({ name }) => name === 'Animation')
+  report('work for each move', {
+    scriptMs: each('ScriptDuration'),
+    layoutMs: each('LayoutDuration'),
+    styleMs: each('RecalcStyleDuration'),
+    taskMs: each('TaskDuration'),
+    paints: count('Paint'),
+    layouts: count('Layout'),
+    styles: count('UpdateLayoutTree'),
+    animations: count('Animation'),
+    samples: [...new Set(animations.map(({ args }) => JSON.stringify(args)))].slice(0, 12),
+    names: [
+      ...new Set(trace.traceEvents.filter(({ name }) => /nimat/.test(name)).map((e) => e.name)),
+    ],
   })
 })
 
