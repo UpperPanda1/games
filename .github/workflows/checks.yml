@@ -43,6 +43,25 @@ jobs:
         if: failure()
         with: { name: browser-report, path: playwright-report }
 
+  # The engines of Safari and Firefox.
+  other-browsers:
+    # Until the first results are in.
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps webkit firefox
+      - run: pnpm e2e
+        env: { OTHER_BROWSERS: 1 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: other-screens, path: test-results/screens }
+
   # Keeps pictures of every screen on the `screens` branch, so a change of look is easy to see.
   screens:
     needs: browser
