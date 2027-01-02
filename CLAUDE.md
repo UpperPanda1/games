@@ -4,16 +4,16 @@ Read this first in every session. It holds the facts, decisions and rules that a
 
 ## What this is
 
-A public website where anyone can play every past Wordle puzzle, keep a record, compare with friends, and play live rooms on past puzzles or dictionary words. Dark mode by default, no account needed to play.
+A public website where anyone can play every past Wordle puzzle, keep a record, compare with friends, and play live rooms on past puzzles or dictionary words. Dark mode by default, no account needed to play. Beside it, at `/2048`, stands the game 2048 as a site of its own, with the same accounts and friends.
 
 It is independent and unofficial. The New York Times owns the Wordle trademark.
 
 ## Current state
 
-- **Phase:** 0, 1, 2 and 5 are built and tested, and phase 3 in part: a fuller puzzle screen, accounts with a username and a password, host controls, and friends with a leaderboard (once phase 4). What is left for rooms is in the checklist below.
-- **Works now:** the site opens on the latest puzzle, which shows as soon as the site has it. The calendar with filters, the solo game with a zoom for desktops, statistics with trend, first words and repeated letters, offline play, settings, live rooms from lobby to rematch, accounts with sync, export and deletion, friends with requests, live rooms and one leaderboard with six figures, the About and privacy pages, and the owner's page at `/admin`. A job on GitHub adds new days every hour. All of it runs locally with `pnpm dev`. The site is online at https://rgames.rsource.workers.dev.
+- **Phase:** 0, 1, 2, 5 and 6 are built and tested, and phase 3 in part: a fuller puzzle screen, accounts with a username and a password, host controls, and friends with a leaderboard (once phase 4). What is left for rooms is in the checklist below.
+- **Works now:** the site opens on the latest puzzle, which shows as soon as the site has it. The calendar with filters, the solo game with a zoom for desktops, statistics with trend, first words and repeated letters, offline play, settings, live rooms from lobby to rematch, accounts with sync, export and deletion, friends with requests, live rooms and one leaderboard with six figures, the About and privacy pages, and the owner's page at `/admin`. 2048 with zoom, settings, statistics and its own leaderboard, and a switch between the two games. A job on GitHub adds new days every hour. All of it runs locally with `pnpm dev`. The site is online at https://rgames.rsource.workers.dev.
 - **Not there yet:** everything in `docs/phase-5.md` and `docs/phase-6.md` waits for the owner's release. It needs a migration now: `pnpm live:backup`, `pnpm live:migrate`, then `pnpm live:release`. Turnstile has only been tested with a stand-in.
-- **Next:** the owner releases, then phase 6 (launch) or what is left for rooms, as the owner chooses.
+- **Next:** the owner releases, then phase 7 (launch), rooms for 2048, or what is left for word rooms, as the owner chooses.
 
 Update this section in the same change that finishes a phase or moves the next step.
 
@@ -27,7 +27,7 @@ Update this section in the same change that finishes a phase or moves the next s
 | Where things stand, known gaps, what waits for the owner | `HANDOFF.md` |
 | A ready prompt that starts a new session | `PROMPT.md` |
 | Putting the site online, releases, backups, the off switch | `DEPLOYMENT.md` |
-| What a finished phase decided, measured and left open | `docs/phase-0.md`, `docs/phase-1.md`, `docs/phase-2.md`, `docs/phase-5.md`. `docs/phase-3.md` is under way |
+| What a finished phase decided, measured and left open | `docs/phase-0.md`, `docs/phase-1.md`, `docs/phase-2.md`, `docs/phase-5.md`, `docs/phase-6.md` (2048). `docs/phase-3.md` is under way |
 | How the screens look now | the `screens` branch, renewed by every push to `main` |
 
 Read only the section you need. If code and docs disagree, find out which is right, then fix both in one change. When a phase ends, bring `HANDOFF.md` and `PROMPT.md` up to date.
@@ -75,10 +75,12 @@ For smaller choices, pick the option that fits this file, say which one, and car
 | Leaderboards | `tallies` holds each player's figures with the `rev` of the games they count. `GET /friends` counts again only when that has moved. Never add to a tally when a game is saved |
 | Rooms of friends | Each room writes who is in it to D1 when that changes. Nobody asks the room objects, because that would wake them |
 | Passwords | The browser runs the slow hash (`apps/web/src/lib/password.ts`), because the server has 10 ms. The server stores a salted HMAC of the result (`apps/api/src/passwords.ts`) and never sees the password |
-| Sync | Only through an account, by one route: `POST /api/sync/past` sends what changed here and returns what changed elsewhere. A revision that rises with every write of a player says what is new, never a time |
+| Two games | The address decides which one is open, and nothing else. Everything of 2048 stands under `/2048`. Pages that both have are the same component, and their links go through `GameLink` or `useGame().at`, or they lead into the other game |
+| 2048 | The browser sends the number of the game and its moves, and the server plays them again. Moves are kept while a game is open, then only the result. Tiles follow from the number of the game. Changing how (`scatter`, `addTile`) would void every open game |
+| Sync | Only through an account, by one route for each game: `POST /api/sync/past` (and `/2048`) sends what changed here and returns what changed elsewhere. A revision that rises with every write of a player says what is new, never a time |
 | Solo guesses | Checked in the browser for speed and offline play, then checked again by the server on save |
 | Puzzle source | The database, after the first load. Handed out by `GET /api/packs/:pack`, which checks the on/off switch |
-| Order of work | Archive, accounts, rooms, friends, analytics, launch |
+| Order of work | Archive, accounts, rooms, friends, analytics, 2048, launch |
 | Tile colors | Green `#538d4e`, yellow `#b59f3b` and gray `#3a3a3c` by default, blue and orange as a choice. The owner gave these values. They are close to Wordle's own, so to go back, put `blue` first under `palette` in `settings.ts` |
 | Left out | Chat, ads, badges, coins, native apps, an answer list page |
 
@@ -86,10 +88,11 @@ For smaller choices, pick the option that fits this file, say which one, and car
 
 ```
 apps/web              React app, and the build for everything
-  src/app             Frame, routes, theme.css with every design token
+  src/app             Frame, games.ts (which game is open), switch, routes, theme.css with every design token
   src/archive         Calendar and jump box
   src/play            Solo game
   src/stats           Track record of this device, and its trend
+  src/2048            The game 2048: board, input, statistics, leaderboard
   src/about           About page and report form
   src/account         Sign-in and account page
   src/privacy         Privacy page
@@ -102,13 +105,14 @@ apps/web              React app, and the build for everything
 apps/api              Worker: routes and live rooms
   src/admin.ts        The owner's routes and reports
   src/accounts.ts     Sign-in, account, export, deletion. auth.ts sets up the library
-  src/sync.ts         Saves and returns games
+  src/sync.ts         Saves and returns games. sync-2048.ts does it for 2048
+  src/board-2048.ts   Leaderboard of 2048
   src/friends.ts      Friends and their figures
   src/room-presence.ts  What a room tells the database
   src/room.ts         Durable Object shell: storage, sockets, alarm. No rules here
   migrations          SQL, applied in order
   wrangler.jsonc      Every Cloudflare setting
-packages/core         Pure rules: mark, game, score, dates, stats, analysis, sync, pack, friends, room, room-view
+packages/core         Pure rules: mark, game, score, dates, stats, analysis, sync, pack, friends, room, room-view, and 2048/
 data                  puzzles.csv, word lists, ATTRIBUTION.md, checks, scripts (add-days.ts runs on GitHub)
 e2e                   Playwright tests
 scripts               Local keys
@@ -164,6 +168,14 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - `settle` works out the state of a sent game from its guesses. It corrects and never refuses, or the browser would send the same game forever.
 - Games of a guest are `game:past:N` in local storage, those of an account `game@ID:past:N`. They move only when the player asks.
 
+**2048**
+
+- `replaces2048` in `packages/core/src/2048/sync.ts` and `SAVE_2048` in `apps/api/src/sync-2048.ts` hold the same rule, and so do `counts2048` and `COUNT_2048` (`board-2048.ts`). Change both, and the tests that compare them.
+- What is over stays. Otherwise more moves win, and with equal moves the game that has ended.
+- A game counts when it is over, or was put away with a tile of 128 or more. Averages need 10 games.
+- Games of a guest are `2048:ID` in local storage, those of an account `2048@ACCOUNT:ID`. An open game goes to the server once in a run of the sync, because it changes several times a second.
+- A level is the power of two: 11 is the tile of 2048.
+
 **Statistics** come from `packages/core/src/stats.ts`, and the average over time, first words, repeated letters and words left from `analysis.ts`. Both run in the browser only. A day streak counts the player's own calendar days and survives until the end of the next day. A win streak follows the order of finishing.
 
 **Rooms**
@@ -202,7 +214,7 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - CSS modules with the tokens in `docs/design.md`. No raw hex values, font sizes or spacing in components.
 - No gradients, glow, blurred glass, confetti, emoji or decorative icons. Use `controls.panel` for parts that belong together, with `data-accent` on the one that matters now. Tiles are the ornament of this site. See "Keeping it plain" in `docs/design.md`.
 - Color is never the only signal, with one exception that the owner chose: right and near are both solid by default, in green and yellow. The outline in the settings is the way to tell them apart without color, so keep it working.
-- The game fills the window exactly. `--key` in `theme.css` sets the keys, and `--around` in `play.module.css` and `room.module.css` lists every pixel that is not board. Change a height there and `--around` has to follow, or the page scrolls. `--zoom` multiplies only the largest size of tiles, keys and keyboard, so they never outgrow the window. `checkFit` in `e2e/helpers.ts` catches it.
+- The game fills the window exactly. `--key` in `theme.css` sets the keys, and `--around` in `play.module.css` and `room.module.css` lists every pixel that is not board. Change a height there and `--around` has to follow, or the page scrolls. 2048 has its own in `2048/play.module.css`, and the same number stands in `play.tsx` for its zoom. `--zoom` multiplies only the largest size of tiles, keys and keyboard, so they never outgrow the window. `checkFit` in `e2e/helpers.ts` catches it.
 
 **API and database**
 

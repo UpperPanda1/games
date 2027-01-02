@@ -41,7 +41,7 @@ Test cases, worked out with the same method (R right, N near, dash absent):
 
 ## Database tables
 
-Built: `puzzles`, `packs`, `reports`, `friends`, `players`, `tallies`, `rooms`, `room_players`, and with accounts `user`, `session`, `account` and `verification` (named by Better Auth), `results` and `counts`. **For these the files in `apps/api/migrations` are the truth.** `results` there has `no`, `imported`, `received_at` and `rev` in place of some columns below, and no `profiles` table exists yet, since the name sits in `user`. The username sits in the column `email`, as `ana@name.invalid`, and `verification` is not used.
+Built: `games_2048`, `tallies_2048` (see [phase-6.md](phase-6.md)), `puzzles`, `packs`, `reports`, `friends`, `players`, `tallies`, `rooms`, `room_players`, and with accounts `user`, `session`, `account` and `verification` (named by Better Auth), `results` and `counts`. **For these the files in `apps/api/migrations` are the truth.** `results` there has `no`, `imported`, `received_at` and `rev` in place of some columns below, and no `profiles` table exists yet, since the name sits in `user`. The username sits in the column `email`, as `ana@name.invalid`, and `verification` is not used.
 
 What friends, leaderboards and rooms use is explained in part 3 of [phase-3.md](phase-3.md). It replaced `friendships`, `user_stats`, `daily_scoring`, `weekly_points`, `room_boards` and `invites` below.
 
@@ -203,6 +203,8 @@ All routes start with `/api`. Every write needs an origin check, and those marke
 | `POST /sign-out` | End this session, or with `everywhere` all of them | Self |
 | `PATCH /me` | Change the name | Self |
 | `POST /sync/:pack` | `player`, `since` (a revision) and up to 200 `games`. Answers with the new revision, every game that changed or was sent, in the form of `encodeGames`, and the number of friend requests that wait (`asked`) | Self, 60 a minute and 5,000 games a day |
+| `POST /sync/2048` | The same for 2048, in the forms of `encodeSent2048` and `encodeKept2048`. Up to 100 games and 3,000 moves, or one longer game | Self, 60 a minute with the other sync and 2,000,000 moves a day |
+| `GET /friends/boards/2048` | A `Board2048`: the figures of the player and all friends | Self, with the limit of the friend routes |
 | `GET /puzzles/:pack/:no/stats` | Site average, after 20 finishes | Everyone |
 | `GET /friends` | A `Circle`: friends with all their figures, requests both ways, live rooms. Every change below answers with the same | Self, 60 a minute with all friend routes |
 | `POST /friends` | `username`. Asks someone, or says yes to someone who has asked | Self, 100 a day |

@@ -18,8 +18,10 @@ The site opens on the latest puzzle, by the owner's choice of December 31, 2026,
 | `/settings` | Display and play, for this browser | Everyone |
 | `/account` | Sign-in, or the account: saved or not, old games, name, sign-out, download, deletion | Everyone |
 | `/about`, `/privacy` | Sources, unofficial status, contact, policies | Everyone |
+| `/2048` | The game 2048 | Everyone |
+| `/2048/stats`, `/friends`, `/settings`, `/account`, `/about`, `/privacy` | The same pages inside 2048 | As above |
 
-Five items carry the navigation: Play, Archive, Rooms, Friends and Stats. They sit in a top bar on desktop and a bottom bar on phones. Settings and the account stay at the top right. The number of open friend requests stands next to Friends. On phones both bars hide during play, so the keyboard gets the room, and a menu at the top left of the puzzle leads everywhere.
+The name of the game at the top left opens a list of both games. Switching stays on the same kind of page, or leads to the game that was open last. Five items carry the navigation of the word archive: Play, Archive, Rooms, Friends and Stats. 2048 has three: Play, Friends and Stats. They sit in a top bar on desktop and a bottom bar on phones. Settings and the account stay at the top right. The number of open friend requests stands next to Friends. On phones both bars hide during play, so the keyboard gets the room, and a menu at the top left of the puzzle leads everywhere, with both games at its top. 2048 keeps the bars, except on a phone that lies on its side.
 
 ## Archive
 
@@ -66,6 +68,7 @@ The keyboard sits below the board and is left out of this drawing. The clock and
 | Room results | Final table, then a grid of rounds by players | Final table, then one row per round that expands |
 | Stats | Six figures, guess spread, average over time, first words, repeated letters, a table by year, latest games. The middle three show once there are enough games | Same order in one column |
 | Friends | Requests and live rooms on top, then the leaderboard over the full width, then the list of friends beside adding someone. A press on a heading of the board ranks by that figure, and each figure keeps its own best first | The same order in one column. The board moves sideways, with places and names standing still |
+| 2048 | Score, best and "New game" in one row, one line of text with the zoom, then the board. No part moves when a game ends | The same over the full width. On its side, the scores stand beside the board |
 | Settings | One 560 px column of plain rows. "Back" leads to the screen before | Same, full width |
 
 Every screen also needs its empty, loading, offline and error state. For example: "No friends yet. Add someone by username, or send them your link."
@@ -103,6 +106,8 @@ The other scheme, for `data-palette="blue"`:
 | `absent` | #2A2F35 | #D9DBDD |
 | `on-absent` | #AEB6BF | #454B53 |
 
+**Tiles of 2048** go from gray over yellow to green, or over blue to orange in the other scheme: `--tile-1` to `--tile-11` with `--on-tile-…` in `theme.css`. From 2048 on a tile has the color of the text. A test holds 4.5 to 1 for each number.
+
 **Right and wrong place differ by color.** The owner chose solid tiles, and green and yellow, as the default on December 31, 2026. Players who cannot tell green from yellow have blue and orange, and for anyone who needs a shape there is the outline. Both are in the settings, and screen readers say every state:
 
 | State | Look | Spoken as |
@@ -125,8 +130,9 @@ The calendar uses shapes: solid green for solved, yellow outline for missed, a g
 - **Board and keyboard** stay 8 px apart, 12 px on large windows. Spare height goes above and below them. Messages lie over this gap.
 - **Zoom:** 100, 110, 125, 150, 175 or 200%, for the board and the keyboard only. The control stands at the top right of the game, and keeps its place while the game grows. It shows on windows from 1,024 px with a mouse, and offers only steps at which nothing scrolls. Where no larger step fits, it is not there.
 - **Touch size:** buttons 44 px high. The three above the board are quieter: 36 px, or 32 px in windows up to 720 px high, with 5 px more above and below that also take a tap. Together they are as wide as the board.
+- **Board of 2048:** 460 px at most, times its own zoom, or what the window leaves.
 - **Widths:** the archive stops at 1,120 px and the game at 600 px times the zoom. Layout changes at 640 and 1,024 px.
-- **Motion:** a tile takes 400 ms to show its result, each one 200 ms after the last, 1.2 seconds in all. Typing goes on meanwhile. Sheets take 160 ms. A rejected word shakes once, by 4 px. Nothing else moves. With reduced motion on, results appear at once.
+- **Motion:** a tile takes 400 ms to show its result, each one 200 ms after the last, 1.2 seconds in all. Typing goes on meanwhile. Sheets take 160 ms. A rejected word shakes once, by 4 px. In 2048 tiles slide for 100 ms, then the new and the joined ones grow for 120 ms, by `translate`, `scale` and `opacity` only. Nothing else moves. With reduced motion on, results appear at once and tiles jump.
 
 ## Keeping it plain
 

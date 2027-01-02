@@ -294,7 +294,8 @@ Sizes are relative to each other, not dates.
 | 3. Rooms (owner's wishes and friends came first) | L | Lobby, rounds, scoring, reconnect, rematch, limits on guests and rooms, report button | 50 simulated rooms finish with correct scores despite forced drops |
 | 4. Friends and boards (done with phase 3) | M | Requests, weekly, average and room boards | A stranger cannot read anything private through any route |
 | 5. Analytics (done, with the daily job, the leaderboard and the zoom) | M | Average over time, first words, repeated letters, words left | Totals match a recount from raw results |
-| 6. Launch | M | Domain, load test, accessibility audit, privacy page and terms, light theme polish, optional public board | A stranger can play, sign up, export and delete without help, and the switch-off drill works |
+| 6. 2048 (done, not released) | M | A second game beside the archive, with a switch, its own screens, and the same accounts and friends. See [phase-6.md](phase-6.md) | The server comes to the same score as the browser, and word players notice nothing but the switch |
+| 7. Launch | M | Domain, load test, accessibility audit, privacy page and terms, light theme polish, optional public board | A stranger can play, sign up, export and delete without help, and the switch-off drill works |
 
 Rooms come before friends because they work for guests. They also set the site apart: the Times already has [friend leaderboards](https://www.today.com/popculture/nyt-multi-game-leaderboard-rcna202155), and no live Wordle rooms were found there. The small room test sits in phase 0 because rooms are the hardest part to get right.
 
@@ -345,7 +346,7 @@ A separate reviewer, who had not seen how the plan was made, read all three docu
 
 - **A 30-second cut as soon as one player is left:** taken only when that player has been idle for 45 seconds. Otherwise it would punish someone who is simply thinking.
 - **Printing the guess count on every calendar day:** left as hover, long press and screen reader text. Two numbers in a 20 px square are hard to read. Test this with real players.
-- **Dropping saved room boards as overbuilt:** kept, because results, history and the "played in a room" mark need them. The public profile and public board settings were removed until phase 6.
+- **Dropping saved room boards as overbuilt:** kept, because results, history and the "played in a room" mark need them. The public profile and public board settings were removed until the launch.
 
 **Still unverified**
 

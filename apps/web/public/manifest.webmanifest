@@ -5,6 +5,7 @@
   "description": "Play every past daily word puzzle since June 2021, alone or in a room with friends.",
   "start_url": "/",
   "display": "standalone",
+  "shortcuts": [{ "name": "2048", "url": "/2048" }],
   "background_color": "#0F1113",
   "theme_color": "#0F1113",
   "icons": [

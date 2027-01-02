@@ -27,7 +27,7 @@ Every old address keeps its meaning. `/` still leads to the newest word puzzle.
 **The game screen, from the top:** score, best score and "New game" in one row. Below it one line of text (what to do, that 2048 is reached, that no moves are left) with the zoom beside it, or "Copy result" at the end. Then the board: 460 px at most, times the zoom, or what the window leaves. Nothing moves when the game ends. 2048 needs no keyboard on screen, so on phones both bars stay, and the switch with them. Only in windows below 480 px of height, such as a phone on its side, the bars hide, the score stands beside the board, and the menu leads on.
 
 - **Input:** arrow keys or WASD, a swipe or a drag anywhere on the playing area (it acts as soon as the finger has moved 24 px, once for each touch), or four buttons. The buttons are always there for screen readers and the Tab key, and the settings can show them to everyone. The page does not scroll under a swipe, but two fingers still enlarge it. Keys with Ctrl, Cmd or Alt, and those typed into a field or an open menu, are left alone.
-- **Screen readers:** each row of the board has a label, and one line says what a move did: "Left. Joined 16. New 2 in row 3, column 1. Score 240".
+- **Screen readers:** each row of the board has a label, and one line says what a move did: "Left. Made 16. New 2 in row 3, column 1. Score 240".
 - **Animation:** tiles slide for 100 ms, then a joined tile grows by 8% and back, and a new one appears, each in 120 ms. Only `translate`, `scale` and `opacity`, in CSS, with no timers and no script per frame. A new move during an animation starts at once from where the tiles are. Tiles that were joined stay under the new one until the next move. With reduced motion, or switched off in the settings, tiles jump.
 - **Tiles:** one row of colors from gray over yellow to green (or over blue to orange, in the other color scheme). Every number reaches 4.5 to 1 in dark and light, which a test holds. The number is always there, so color is never the only signal.
 - **Reaching 2048** does not stop the game. The line above the board says so, and play goes on.
@@ -47,7 +47,7 @@ Every old address keeps its meaning. `/` still leads to the newest word puzzle.
 | Trusting a score | The browser sends the number of the game and its moves. The server plays them again and works out score, tile and end | Same rule as for words: the moves are the truth. A made-up score cannot be sent |
 | New tiles | Drawn from the game's own random number (64 bits) and the count of tiles so far, by one pure function in `core` | The server must get the same tiles. It works offline, and a later room can give everyone the same tiles |
 | What it cannot stop | A program that plays well, or that looks ahead because the tiles can be worked out | Nobody can, without a server round trip for each move, which would end offline play. The board is only among friends |
-| Cost of a check | About 0.2 µs for a move on a warm server and 0.5 on a cold one, measured here with a prototype. 1,000 moves (a 2048 tile) take under 1 ms | Below the 10 ms of the free plan. A game ends at 20,000 moves, which is past the 32,768 tile. One request carries 5,000 moves, or one longer game alone. Short games go first, so a long one never holds them up |
+| Cost of a check | On a server that has just started, 1,000 moves (a 2048 tile) take about 2.5 ms, 5,000 about 4 and 20,000 about 8, measured here in Node | Below the 10 ms of the free plan. A game ends at 20,000 moves, which is past the 32,768 tile. One request carries 3,000 moves, or one longer game alone. Short games go first, so a long one never holds them up |
 | Form of the moves | One letter each: `u r d l` | 1 KB for a 2048 tile. Packing them would save two thirds and cost clarity |
 | The number of a game | 16 hexadecimal letters, always as text | As a number it would lose digits in JSON, and two devices would draw different tiles. The way tiles are drawn can never change after the release, so a test holds a known game |
 | What the server keeps | The moves of an open game. Of one that has ended only the result: score, tile, number of moves, time | It judges each game once, when it comes in. So a whole record stays small, and one account cannot fill the database |
@@ -77,18 +77,18 @@ Nothing is built for them, and nothing is in their way:
 
 Each is a commit that leaves the site working. Tests come first.
 
-- [ ] 1. **Rules** (`core`): slide, tiles, replay, end. Checks: known boards, one join per tile and move, the same game twice gives the same tiles, 10% fours, time for 30,000 moves
-- [ ] 2. **Exchange** (`core`): encode, decode, settle, the rule for two copies. Checks: every pair in both orders, damaged lines, impossible moves are cut off
-- [ ] 3. **Figures** (`core`): statistics, moving average, board of friends. `rank` takes any figure
-- [ ] 4. **Server:** migration, sync, board, export, deletion, and the note about the migration in the release steps. Checks: owner, friend, stranger, nobody. The SQL rule against the one in `core`. Rows read
-- [ ] 5. **One sync for both games** (`web`): `sync.ts` takes what differs as an argument. No change in behavior, and the old tests stay as they are
-- [ ] 6. **Saved games of 2048** (`web`), and account page, sign-out and adding old games for both
-- [ ] 7. **The frame:** `games.ts`, the switch, the menu, routes, footer
-- [ ] 8. **The game screen:** board, input, animation, zoom, colors, settings
-- [ ] 9. **Statistics and friends**
-- [ ] 10. **Browser tests and pictures** at 360 and 1,280 px, dark, light and high contrast, by key, swipe and button. The accessibility check on each screen
-- [ ] 11. About, privacy, all documents
-- [ ] 12. A second reader attacks the finished work
+- [x] 1. **Rules** (`core`): slide, tiles, replay, end. Checks: known boards, one join per tile and move, the same game twice gives the same tiles, 10% fours, time for 30,000 moves
+- [x] 2. **Exchange** (`core`): encode, decode, settle, the rule for two copies. Checks: every pair in both orders, damaged lines, impossible moves are cut off
+- [x] 3. **Figures** (`core`): statistics, moving average, board of friends. `rank` takes any figure
+- [x] 4. **Server:** migration, sync, board, export, deletion, and the note about the migration in the release steps. Checks: owner, friend, stranger, nobody. The SQL rule against the one in `core`. Rows read
+- [x] 5. **One sync for both games** (`web`): `sync.ts` takes what differs as an argument. No change in behavior, and the old tests stay as they are
+- [x] 6. **Saved games of 2048** (`web`), and account page, sign-out and adding old games for both
+- [x] 7. **The frame:** `games.ts`, the switch, the menu, routes, footer
+- [x] 8. **The game screen:** board, input, animation, zoom, colors, settings
+- [x] 9. **Statistics and friends**
+- [x] 10. **Browser tests and pictures** at 360 and 1,280 px, dark, light and high contrast, by key, swipe and button. The accessibility check on each screen
+- [x] 11. About, privacy, all documents
+- [x] 12. A second reader attacks the finished work
 
 ## Cost
 
@@ -115,3 +115,35 @@ Twenty points, before any code. The plan above has them in it.
 | Sliding and growing would have fought over `transform`. Reduced motion stopped only one of them | Separate properties, and a rule for both |
 
 **Not taken:** hiding games that other devices left open. They would stay open forever, and one line offers them.
+
+## What the second reader found in the finished work
+
+Fourteen points, tried out on a copy. All are fixed, each with a test where one was possible.
+
+| Finding | What changed |
+| --- | --- |
+| After "New game", the answer of the server put another board in place of the new one | Only a board that the page opened with waits for a game to arrive |
+| The sync sent an open game again and again while the player moved | Once in a run. Its end goes as well |
+| A zoomed board shrank when the game ended | The zoom stays on the page |
+| With a full storage, every second move was taken back | A copy that could not be saved is not looked for |
+| "New game" in a tab that had slept replaced a game that another tab had finished | It looks at the saved game first, as a move does |
+| The switch led back into a room that had been left | It remembers puzzles only |
+| The arrow keys moved tiles while the switch or a sheet was open | Both keep the keys to themselves |
+| Low and narrow windows were too wide | The layout for a phone on its side asks for a wide window |
+| The zoom offered a step that did nothing when the buttons are shown | It counts them |
+| A mouse let go outside the window moved tiles on its return | A move needs a pressed button |
+| "No moves left" was read out twice | Once |
+| The offer to go on with another game made the page scroll | The board leaves room for it |
+| One rule stood twice in the styles | Gone |
+| Nine places in the documents were out of date | Brought up to date |
+
+## How it was checked
+
+- **Rules and server:** unit tests, and tests against a real local database. The rule for two copies is compared in code and SQL for every pair.
+- **Screens:** browser tests on GitHub at 360 and 1,280 px, ten window sizes, dark, light and high contrast, both color schemes, by key, mouse and button, offline, and with an account on two devices. Each screen has an accessibility check.
+- **Cost for word players:** the first load grew by 4 KB (from 127 to 131 KB, compressed). No further request.
+
+## Left open
+
+- Not tried on a real phone, in Safari or Firefox, or with a screen reader.
+- Processor time on Cloudflare itself.

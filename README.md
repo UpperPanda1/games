@@ -1,6 +1,6 @@
 # Word archive
 
-Play every past daily word puzzle since June 2021, alone or in a live room with friends. "Word archive" is a working title.
+Play every past daily word puzzle since June 2021, alone or in a live room with friends. "Word archive" is a working title. Beside it, at `/2048`, is the game 2048 with the same accounts and friends.
 
 This is an independent, unofficial project. The New York Times owns the Wordle trademark.
 
