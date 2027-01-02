@@ -13,23 +13,50 @@ declare const __VERSION__: string
 const PREFIX = 'site-'
 const CACHE = PREFIX + __VERSION__
 
+/**
+ * In the cache of every build since each game has an address of its own. A build without it takes
+ * a link to `/words/…` or `/2048/…` for a mistake, and it is the one that answers at first.
+ */
+const KNOWS_GAMES = '/knows-games'
+const GAMES = /^\/(words|2048)(\/|$)/i
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(store())
+  event.waitUntil(store().then(relieve))
 })
+
+/** Takes over at once from such a build, if somebody has opened an address that it cannot show. */
+async function relieve() {
+  if ((await stranded()).length > 0) await self.skipWaiting()
+}
+
+async function stranded(): Promise<WindowClient[]> {
+  const old = (await caches.keys()).filter((key) => key.startsWith(PREFIX) && key !== CACHE)
+  const known = await Promise.all(
+    old.map(async (key) => (await caches.open(key)).match(KNOWS_GAMES)),
+  )
+  if (old.length === 0 || known.some(Boolean)) return []
+  const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  return tabs.filter(({ url }) => GAMES.test(new URL(url).pathname))
+}
 
 /** All files of this build or none. The browser tries again later if this fails. */
 async function store() {
   const cache = await caches.open(CACHE)
   await cache.addAll(__FILES__.map((path) => new Request(path, { cache: 'no-cache' })))
+  await cache.put(KNOWS_GAMES, new Response())
 }
 
 self.addEventListener('activate', (event) => {
-  const clean = async () => {
+  const takeOver = async () => {
+    const lost = await stranded()
     const old = (await caches.keys()).filter((key) => key.startsWith(PREFIX) && key !== CACHE)
     await Promise.all(old.map((key) => caches.delete(key)))
+    // Also takes on the page of a first visit, so that it works without a network at once.
+    await self.clients.claim()
+    // Not waited for, because a page is only answered once this is done.
+    for (const tab of lost) tab.navigate(tab.url).catch(() => {})
   }
-  // Also takes on the page of a first visit, so that it works without a network at once.
-  event.waitUntil(clean().then(() => self.clients.claim()))
+  event.waitUntil(takeOver())
 })
 
 self.addEventListener('message', ({ data }) => {

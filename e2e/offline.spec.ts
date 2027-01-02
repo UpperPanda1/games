@@ -40,8 +40,11 @@ test('the whole archive works without a network', async ({ page, context }, info
   await checkScreen(page, info, 'offline-rooms')
 })
 
-test('a new version waits until the player reloads', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'The same on every screen size')
+/**
+ * Serves the build as one version after the other, and its pages can say which one they are.
+ * `first` changes the service worker of the first version.
+ */
+async function serveVersions(page: Page, first = (worker: string) => worker) {
   const files = new URL('../apps/web/dist/client/', import.meta.url)
   const types: Record<string, string> = {
     js: 'text/javascript',
@@ -49,7 +52,6 @@ test('a new version waits until the player reloads', async ({ page }, info) => {
     html: 'text/html',
   }
   let version = 1
-  // The same build, but its pages can say which version they are.
   const server = createServer(async (request, response) => {
     const path = request.url === '/' ? 'index.html' : (request.url ?? '').slice(1)
     const type = types[path.split('.').at(-1) ?? '']
@@ -58,29 +60,61 @@ test('a new version waits until the player reloads', async ({ page }, info) => {
     response.writeHead(200, type ? { 'content-type': type } : {})
     if (path === 'index.html')
       return response.end(`${body}`.replace('<body', `<body data-version="${version}"`))
-    if (path === 'sw.js') return response.end(`${body}`.replace(/site-/, `site-${version}-`))
+    if (path === 'sw.js') {
+      const worker = `${body}`.replace(/site-/, `site-${version}-`)
+      return response.end(version === 1 ? first(worker) : worker)
+    }
     response.end(body)
   }).listen(0)
   await new Promise((done) => server.once('listening', done))
-  const showsVersion = (n: string) =>
-    expect(page.locator('body')).toHaveAttribute('data-version', n)
+  return {
+    site: `http://localhost:${(server.address() as AddressInfo).port}`,
+    next: () => {
+      version++
+    },
+    shows: (n: string) => expect(page.locator('body')).toHaveAttribute('data-version', n),
+    close: () => server.close(),
+  }
+}
 
+test('a new version waits until the player reloads', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The same on every screen size')
+  const versions = await serveVersions(page)
   try {
-    await page.goto(`http://localhost:${(server.address() as AddressInfo).port}/`)
+    await page.goto(versions.site)
     await stored(page)
     await page.reload()
     await expect(page.getByText('A new version is ready')).toHaveCount(0)
 
-    version = 2
-    await page.reload()
+    versions.next()
+    await page.goto(`${versions.site}/words/settings`)
     await expect(page.getByText('A new version is ready')).toBeVisible()
-    await showsVersion('1')
-    await expect(page.getByRole('heading', { name: 'Choose a game' })).toBeVisible()
+    await versions.shows('1')
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
     await checkScreen(page, info, 'new-version')
     await page.getByRole('button', { name: 'Reload' }).click()
-    await showsVersion('2')
+    await versions.shows('2')
     await expect(page.getByText('A new version is ready')).toHaveCount(0)
   } finally {
-    server.close()
+    versions.close()
+  }
+})
+
+test('a version from before /words makes way for a link to there', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'The same on every screen size')
+  // Without the mark it looks like one of those to the next version.
+  const versions = await serveVersions(page, (worker) =>
+    worker.replaceAll('/knows-games', '/knows-nothing'),
+  )
+  try {
+    await page.goto(versions.site)
+    await stored(page)
+    versions.next()
+    await page.goto(`${versions.site}/words/settings`)
+    await versions.shows('2')
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+    await expect(page.getByText('A new version is ready')).toHaveCount(0)
+  } finally {
+    versions.close()
   }
 })
