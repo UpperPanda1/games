@@ -4,16 +4,16 @@ Read this first in every session. It holds the facts, decisions and rules that a
 
 ## What this is
 
-A public website where anyone can play every past Wordle puzzle, keep a record, compare with friends, and play live rooms on past puzzles or dictionary words. Dark mode by default, no account needed to play. Beside it, at `/2048`, stands the game 2048 as a site of its own, with the same accounts and friends, and rooms of its own.
+A public website where anyone can play every past Wordle puzzle, keep a record, compare with friends, and play live rooms on past puzzles or dictionary words. Dark mode by default, no account needed to play. The word game stands at `/words`, and the game 2048 at `/2048`, each like a site of its own, with the same accounts and friends. A landing page at `/` leads to both.
 
 It is independent and unofficial. The New York Times owns the Wordle trademark.
 
 ## Current state
 
-- **Phase:** 0, 1, 2, 5, 6 and 7 are built and tested, and phase 3 in part: a fuller puzzle screen, accounts with a username and a password, host controls, and friends with a leaderboard (once phase 4). What is left for rooms is in the checklist below.
-- **Works now:** the site opens on the latest puzzle, which shows as soon as the site has it. The calendar with filters, the solo game with a zoom for desktops, statistics with trend, first words and repeated letters, offline play, settings, live rooms from lobby to rematch, accounts with sync, export and deletion, friends with requests, live rooms and one leaderboard with six figures, the About and privacy pages, and the owner's page at `/admin`. 2048 with zoom, settings, statistics and its own leaderboard, rooms in four modes with watching and coming back after days, and a switch between the two games. A job on GitHub adds new days every hour. All of it runs locally with `pnpm dev`. The site is online at https://rgames.rsource.workers.dev.
-- **Not there yet:** everything in `docs/phase-5.md`, `docs/phase-6.md` and `docs/phase-7.md` waits for the owner's release. It needs migrations now, before the new code: `pnpm live:backup`, `pnpm live:migrate`, then `pnpm live:release`. Turnstile has only been tested with a stand-in.
-- **Next:** the owner releases, then phase 8 (launch), or what is left for word rooms, as the owner chooses.
+- **Phase:** 0, 1, 2, 5, 6, 7 and 8 are built and tested, and phase 3 in part: a fuller puzzle screen, accounts with a username and a password, host controls, and friends with a leaderboard (once phase 4). What is left for rooms is in the checklist below.
+- **Works now:** a landing page to choose a game. The word game opens on the latest puzzle, which shows as soon as the site has it. The calendar with filters, the solo game with a zoom for desktops, statistics with trend, first words and repeated letters, offline play, settings, live rooms from lobby to rematch, accounts with sync, export and deletion, friends with requests, live rooms and one leaderboard with six figures, the About and privacy pages, and the owner's page at `/admin`. 2048 with zoom, settings, statistics and its own leaderboard, rooms in four modes with watching and coming back after days, and a switch between the two games. A job on GitHub adds new days every hour. All of it runs locally with `pnpm dev`. The site is online at https://rgames.rsource.workers.dev.
+- **Not there yet:** everything in `docs/phase-5.md` to `docs/phase-8.md` waits for the owner's release. It needs migrations now, before the new code: `pnpm live:backup`, `pnpm live:migrate`, then `pnpm live:release`. Turnstile has only been tested with a stand-in.
+- **Next:** the owner releases, then phase 9 (launch), or what is left for word rooms, as the owner chooses.
 
 Update this section in the same change that finishes a phase or moves the next step.
 
@@ -27,7 +27,7 @@ Update this section in the same change that finishes a phase or moves the next s
 | Where things stand, known gaps, what waits for the owner | `HANDOFF.md` |
 | A ready prompt that starts a new session | `PROMPT.md` |
 | Putting the site online, releases, backups, the off switch | `DEPLOYMENT.md` |
-| What a finished phase decided, measured and left open | `docs/phase-0.md`, `docs/phase-1.md`, `docs/phase-2.md`, `docs/phase-5.md`, `docs/phase-6.md` (2048), `docs/phase-7.md` (its rooms). `docs/phase-3.md` is under way |
+| What a finished phase decided, measured and left open | `docs/phase-0.md`, `docs/phase-1.md`, `docs/phase-2.md`, `docs/phase-5.md`, `docs/phase-6.md` (2048), `docs/phase-7.md` (its rooms), `docs/phase-8.md` (landing page, addresses, speed and battery). `docs/phase-3.md` is under way |
 | How the screens look now | the `screens` branch, renewed by every push to `main` |
 
 Read only the section you need. If code and docs disagree, find out which is right, then fix both in one change. When a phase ends, bring `HANDOFF.md` and `PROMPT.md` up to date.
@@ -60,7 +60,7 @@ For smaller choices, pick the option that fits this file, say which one, and car
 | --- | --- |
 | Hosting | One Cloudflare Worker with static files, D1 and Durable Objects. Not Pages, which cannot create a Durable Object. Page loads are free either way |
 | Front end | React single-page app with Vite. No server rendering |
-| API | Hono on one Worker. `/api/*` reaches the Worker, and so does the first visit to an address like `/play/past/5` (`pages.ts`). Later page loads come from the service worker |
+| API | Hono on one Worker. `/api/*` reaches the Worker, and so does the first visit to an address like `/words/play/past/5` (`pages.ts`). Later page loads come from the service worker |
 | Rooms | One Durable Object per room, sleeping WebSockets, alarms for every deadline. After each change every player gets one full view, never a small update |
 | Database | D1 with hand-written SQL migrations, because the tables use `WITHOUT ROWID` and checks that Drizzle cannot generate |
 | Packs | Every answer of a pack sits in one `packs` row, rebuilt from `puzzles` by `REBUILD_PACK` after each change. Only rooms cut it by date |
@@ -69,19 +69,21 @@ For smaller choices, pick the option that fits this file, say which one, and car
 | Owner's page | One secret, `ADMIN_KEY`, sent with each request. Without the secret the routes answer 404. An owner account could replace it later |
 | Pages that are not files | The Worker answers them with `index.html`, and a missing file with 404 (`src/pages.ts`). Cloudflare's own fallback would answer a missing script with a page |
 | Sign-in | A username and a password, nothing else, by the owner's choice of December 31, 2026. No email address, so no reset. Better Auth looks after sessions, and its own routes stay closed. `accounts.ts` holds the site's routes and limits. Guests have no account on the server |
-| First page | `/` leads to the newest puzzle, by the owner's choice. The calendar is at `/archive`, and old links to `/?m=` still work |
+| First page | `/` is the landing page with one icon for each game, by the owner's choice of January 2, 2027. It asks the server for nothing. `/words` leads to the newest puzzle |
+| Old addresses | The word game stood at the top of the site until phase 8. `MOVED` in `routes.tsx` leads every old address to the same page under `/words`. Never drop one: people have links |
 | Room history | None, by the owner's choice. A word room and a time game are deleted when everyone has gone. A game of 2048 without a clock stays 7 days after the last visit, its results 1 day. After that only two numbers for each account remain, for each game: games in rooms, and wins |
 | Two kinds of rooms | `Room` and `Room2048` are classes of their own on the shell `LiveRoom`. Codes of 6 letters are word rooms, of 7 are 2048 (`gameOfCode`), so a code alone leads to the right game |
 | Friends | One row in `friends` for what one player wants with another. Both `yes` means friends, `no` turns down for good. Asking and accepting are the same write |
 | Leaderboards | `tallies` holds each player's figures with the `rev` of the games they count. `GET /friends` counts again only when that has moved. Never add to a tally when a game is saved |
 | Rooms of friends | Each room writes who is in it to D1 when that changes. Nobody asks the room objects, because that would wake them |
 | Passwords | The browser runs the slow hash (`apps/web/src/lib/password.ts`), because the server has 10 ms. The server stores a salted HMAC of the result (`apps/api/src/passwords.ts`) and never sees the password |
-| Two games | The address decides which one is open, and nothing else. Everything of 2048 stands under `/2048`. Pages that both have are the same component, and their links go through `GameLink` or `useGame().at`, or they lead into the other game |
+| Two games | The address decides which one is open, and nothing else. The word game stands under `/words`, 2048 under `/2048`. The landing page and `/admin` belong to neither. Pages that both have are the same component, and their links go through `GameLink` or `useGame().at`, or they lead into the other game |
 | 2048 | The browser sends the number of the game and its moves, and the server plays them again. Moves are kept while a game is open, then only the result. Tiles follow from the number of the game. Changing how (`scatter`, `addTile`) would void every open game |
 | Sync | Only through an account, by one route for each game: `POST /api/sync/past` (and `/2048`) sends what changed here and returns what changed elsewhere. A revision that rises with every write of a player says what is new, never a time |
 | Solo guesses | Checked in the browser for speed and offline play, then checked again by the server on save |
 | Puzzle source | The database, after the first load. Handed out by `GET /api/packs/:pack`, which checks the on/off switch |
-| Order of work | Archive, accounts, rooms, friends, analytics, 2048, its rooms, launch |
+| Order of work | Archive, accounts, rooms, friends, analytics, 2048, its rooms, landing page, launch |
+| Battery | A page that nobody touches does nothing: no timer, no frame, no request. A clock wakes the page once a second, a room sends a sign of life every 50 seconds. Tiles move by `translate` in lengths, never in percent. `e2e/speed.spec.ts` holds this |
 | Tile colors | Green `#538d4e`, yellow `#b59f3b` and gray `#3a3a3c` by default, blue and orange as a choice. The owner gave these values. They are close to Wordle's own, so to go back, put `blue` first under `palette` in `settings.ts` |
 | Left out | Chat, ads, badges, coins, native apps, an answer list page |
 
@@ -90,6 +92,7 @@ For smaller choices, pick the option that fits this file, say which one, and car
 ```
 apps/web              React app, and the build for everything
   src/app             Frame, games.ts (which game is open), switch, routes, theme.css with every design token
+  src/home            Landing page
   src/archive         Calendar and jump box
   src/play            Solo game
   src/stats           Track record of this device, and its trend
@@ -133,13 +136,14 @@ docs                  Plan, design, build reference
 | `pnpm check` | Biome, then `tsc` across the workspace. `pnpm fix` repairs what it can |
 | `pnpm test` | Every unit, Worker and screen test, in under half a minute. `pnpm test <path>` runs one file, `--project core`, `data`, `api` or `web` one part |
 | `pnpm e2e` | Builds, then Playwright at 360 px and 1280 px. Needs `pnpm exec playwright install chromium` once |
+| `OTHER_BROWSERS=1 pnpm e2e` | The same in the engines of Safari and Firefox. Needs `pnpm exec playwright install webkit firefox` once |
 | `pnpm db:new <name>` | Makes an empty migration |
 | `pnpm db:migrate`, `pnpm db:seed` | Applies migrations, loads `data/puzzles.csv`. Both local, both safe to repeat |
 | `pnpm data:check` | Checks the puzzle file and the word lists |
 | `pnpm build` | Browser files and Worker in `apps/web/dist` |
 | `pnpm live:release`, `live:migrate`, `live:seed`, `live:backup` | Act on the live site. Only when the owner asks for that step |
 
-Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen or flow changed. GitHub runs all three on every push. If you cannot run a browser, push and read the result there, then look at the `screens` branch.
+Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen or flow changed. GitHub runs all of them on every push, the other engines too. If you cannot run a browser, push and read the result there, then look at the `screens` branch.
 
 ## Domain facts
 
@@ -252,7 +256,8 @@ Run `pnpm check && pnpm test` before every commit. Run `pnpm e2e` when a screen 
 - `core`: unit tests for every rule and edge case. Write the test first when fixing a bug.
 - `api`: run against real local D1 and Durable Objects, not mocks. For each route test the owner, a friend, a stranger and nobody signed in.
 - Rooms: simulate dropping, returning, sending twice, sending late and everyone leaving. One test must assert that no message before the reveal contains the answer, number or date.
-- Screens: Playwright at 360 px and 1280 px, plus an automated accessibility check.
+- Screens: Playwright at 360 px and 1280 px, plus an automated accessibility check, in Chromium, WebKit and Firefox.
+- Speed: `e2e/speed.spec.ts` plays on a processor four times slower. It prints times, which differ from run to run, and holds counts, which do not.
 - Use made-up answers for fixtures in unit tests, so that a data fix never breaks a rule test. `data/data.test.ts` is the place that checks the real file.
 - Component tests drive `LocalRoom` in `apps/web/test/room.test.tsx`: the real rules without a network. Use it for new room screens.
 

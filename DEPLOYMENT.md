@@ -68,7 +68,8 @@ pnpm --filter @games/api exec wrangler secret put ADMIN_KEY
 **6. Look at it.** Everything in this list has passed on a local copy, but never yet on Cloudflare itself.
 
 - [ ] The calendar opens, and a game can be played to the end
-- [ ] `/play/past/1062` opens directly
+- [ ] `/` shows both games, and each icon leads to its game
+- [ ] `/words/play/past/1062` opens directly, and the old `/play/past/1062` leads there
 - [ ] A room works between a phone on mobile data and a computer
 - [ ] In airplane mode, after one visit, the site still opens
 - [ ] `/admin` opens with the key. Switch the puzzles off, check in a private window, and switch them on again

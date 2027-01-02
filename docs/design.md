@@ -2,28 +2,35 @@
 
 The drawings here came before the build. Pictures of the real screens are on the `screens` branch, renewed by every push.
 
-The site opens on the latest puzzle, by the owner's choice of December 31, 2026, and the archive is one step away. A game fills the screen with nothing but the board and keyboard. There is no marketing page.
+The site opens on a landing page with one big icon for each game, by the owner's choice of January 2, 2027. The word game opens on the latest puzzle, and the archive is one step away. A game fills the screen with nothing but the board and keyboard. There is no marketing page.
 
 ## Site map
 
 | Address | Screen | Who can see it |
 | --- | --- | --- |
-| `/` | Leads to the latest puzzle | Everyone |
-| `/archive` | Archive calendar | Everyone |
-| `/play/past/1062` | One puzzle, by pack and number | Everyone |
-| `/rooms` | Create or join a room, rooms of friends | Everyone |
-| `/r/K7MPQ2` | Lobby, rounds and results of one room | Anyone with the link |
-| `/stats` | Track record and analytics | You (guests see this device's games) |
-| `/friends`, `/friends?add=ana_b` | Rooms, leaderboard, list of friends, requests. The second one offers to add that player | Signed in. Guests see what it does and a sign-in button |
-| `/settings` | Display and play, for this browser | Everyone |
-| `/account` | Sign-in, or the account: saved or not, old games, name, sign-out, download, deletion | Everyone |
-| `/about`, `/privacy` | Sources, unofficial status, contact, policies | Everyone |
+| `/` | Landing page: choose a game | Everyone |
+| `/words` | Leads to the latest puzzle | Everyone |
+| `/words/archive` | Archive calendar | Everyone |
+| `/words/play/past/1062` | One puzzle, by pack and number | Everyone |
+| `/words/rooms` | Create or join a room, rooms of friends | Everyone |
+| `/words/r/K7MPQ2` | Lobby, rounds and results of one room | Anyone with the link |
+| `/words/stats` | Track record and analytics | You (guests see this device's games) |
+| `/words/friends`, `/words/friends?add=ana_b` | Rooms, leaderboard, list of friends, requests. The second one offers to add that player | Signed in. Guests see what it does and a sign-in button |
+| `/words/settings` | Display and play, for this browser | Everyone |
+| `/words/account` | Sign-in, or the account: saved or not, old games, name, sign-out, download, deletion | Everyone |
+| `/words/about`, `/words/privacy` | Sources, unofficial status, contact, policies | Everyone |
 | `/2048` | The game 2048 | Everyone |
 | `/2048/rooms` | Open games, rooms of friends, join or create a room | Everyone |
 | `/2048/r/K7MPQ2Z` | Lobby, rounds, watching and results of one room | Anyone with the link |
 | `/2048/stats`, `/friends`, `/settings`, `/account`, `/about`, `/privacy` | The same pages inside 2048 | As above |
 
-The name of the game at the top left opens a list of both games. Switching stays on the same kind of page, or leads to the game that was open last. Five items carry the navigation of the word archive: Play, Archive, Rooms, Friends and Stats. 2048 has four: Play, Rooms, Friends and Stats. They sit in a top bar on desktop and a bottom bar on phones. Settings and the account stay at the top right. The number of open friend requests stands next to Friends. On phones both bars hide during play, so the keyboard gets the room, and a menu at the top left of the puzzle leads everywhere, with both games at its top. 2048 keeps the bars, except in a room and on a phone that lies on its side.
+Addresses without `/words` from before January 2, 2027 lead to the same pages. The name of the game at the top left opens a list of both games, with "All games" below them, which leads to the landing page. Switching stays on the same kind of page, or leads to the game that was open last. Five items carry the navigation of the word archive: Play, Archive, Rooms, Friends and Stats. 2048 has four: Play, Rooms, Friends and Stats. They sit in a top bar on desktop and a bottom bar on phones. Settings and the account stay at the top right. The number of open friend requests stands next to Friends. On phones both bars hide during play, so the keyboard gets the room, and a menu at the top left of the puzzle leads everywhere, with both games at its top. 2048 keeps the bars, except in a room and on a phone that lies on its side.
+
+## Landing page
+
+- "Choose a game", then two squares with the names below them. Under each other on a phone, side by side where the window is wider than high. Up to 320 px, or what the window leaves. Nothing scrolls.
+- Each icon is four tiles: W O R D in the colors that a guess would have, and 2 0 4 8 in the colors of those tiles. They are drawn from the color tokens, so they follow the theme, the color scheme and the contrast.
+- The square and its name are one link. No bars, no account, no scores, only "About this site" and "Privacy" at the bottom.
 
 ## Archive
 
@@ -52,7 +59,7 @@ The keyboard sits below the board and is left out of this drawing. The clock and
 
 ## Main flows
 
-1. **First visit:** the latest puzzle opens. Play, see the result under the board, then the next one. No sign-up prompt appears until three games are finished, and then only as one line under the result.
+1. **First visit:** pick a game. In the word game the latest puzzle opens. Play, see the result under the board, then the next one. No sign-up prompt appears until three games are finished, and then only as one line under the result.
 2. **Find a date:** type it in the jump box, or tap the month, year and day.
 3. **Join a room:** open the link, type a name, wait in the lobby, play. No account.
 4. **Create a room:** Rooms, then "New room". Defaults are already set, so the next tap is "Copy link".

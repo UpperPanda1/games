@@ -244,7 +244,7 @@ Later: `configure` for the host.
 - **One full view after every change.** A view is about 2 KB for eight players, and outgoing messages are free. There are no small updates to lose or to apply in the wrong order.
 - **Sending twice is safe.** A guess is identified by round and index, so a repeat gets the same view again, costs no write and is not announced.
 - **The clock:** every view carries the deadline and the server's time. The browser shows the difference and never decides.
-- **Reconnecting:** wait 0.5, 1, 2, 4, then 8 seconds with a little randomness, or at once when the tab or the network comes back. The browser sends `ping` every 20 seconds, which the platform answers without waking the room.
+- **Reconnecting:** wait 0.5, 1, 2, 4, then 8 seconds with a little randomness, or at once when the tab or the network comes back. The browser sends `ping` every 50 seconds, which the platform answers without waking the room, and along with a message if the room has been quiet for 10 seconds. Without a sign for 150 seconds the room takes someone for gone.
 - **Nothing secret is sent early.** While a round runs, others are a guess count, and colors once the viewer has finished. The answer, the puzzle number and the letters come with the reveal. Tests check this in the rules and over a real connection.
 - **Versions:** `hello` carries `ROOM_PROTOCOL`. An old tab is asked to reload.
 
