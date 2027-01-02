@@ -22,7 +22,7 @@ export const ACCOUNT_HEADER = 'x-room-account'
 const MAX_SOCKETS = 32
 /** Nobody types or swipes more messages than this, so it only stops a script. */
 const MAX_MESSAGES_PER_SECOND = 10
-/** A tab pings every 20 seconds, or once a minute while hidden. */
+/** A tab pings every 50 seconds, or once a minute while hidden. */
 const SILENT_AFTER = 150_000
 
 /**
@@ -150,8 +150,10 @@ export abstract class LiveRoom<
   private async dropSilent(): Promise<void> {
     for (const socket of this.ctx.getWebSockets()) {
       const seat = seatOf(socket)
-      const heard = this.ctx.getWebSocketAutoResponseTimestamp(socket)
-      if (seat === null || !heard || Date.now() - heard.getTime() < SILENT_AFTER) continue
+      const pinged = this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? 0
+      // Someone can vanish before the first ping, and a message is as good a sign as one.
+      const heard = Math.max(pinged, attached(socket).second * 1000)
+      if (seat === null || Date.now() - heard < SILENT_AFTER) continue
       detach(socket)
       socket.close(1001, 'silent')
       await this.apply({ type: 'drop', seat })

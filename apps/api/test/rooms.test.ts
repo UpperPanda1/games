@@ -282,23 +282,42 @@ describe('a live game', () => {
 })
 
 describe('a phone that vanished', () => {
-  it('counts as gone at the next alarm, and its player can return', async () => {
-    const { code, ana, ben } = await startedRoom()
-    await runInDurableObject(stubOf(code), async (room, ctx) => {
-      const long = new Date(Date.now() - 200_000)
-      const heard = vi.spyOn(ctx, 'getWebSocketAutoResponseTimestamp')
-      heard.mockImplementation((socket) =>
-        socket.deserializeAttachment()?.seat === 0 ? long : new Date(),
+  // Null is a phone that vanished before its first ping.
+  it.each([200_000, null])(
+    'counts as gone at the next alarm, and its player can return: %s',
+    async (ago) => {
+      const { code, ana, ben } = await startedRoom()
+      await runInDurableObject(stubOf(code), async (room, ctx) => {
+        for (const socket of ctx.getWebSockets()) {
+          const second = Math.floor(Date.now() / 1000) - 200
+          socket.serializeAttachment({ ...socket.deserializeAttachment(), second })
+        }
+        const heard = vi.spyOn(ctx, 'getWebSocketAutoResponseTimestamp')
+        heard.mockImplementation((socket) => {
+          if (socket.deserializeAttachment()?.seat !== 0) return new Date()
+          return ago === null ? null : new Date(Date.now() - ago)
+        })
+        await room.alarm()
+        heard.mockRestore()
+      })
+      const gone = await ben.until((m) =>
+        m.type === 'view' && m.players.some((p) => !p.here) ? m : undefined,
       )
+      expect(gone.players.map((p) => p.here)).toEqual([false, true])
+      const back = await tab(code, 'Ana', ana.token)
+      expect((await back.view('playing')).players.every((p) => p.here)).toBe(true)
+    },
+  )
+
+  it('is not one that plays on and has not pinged', async () => {
+    const { code } = await startedRoom()
+    await runInDurableObject(stubOf(code), async (room, ctx) => {
+      const heard = vi.spyOn(ctx, 'getWebSocketAutoResponseTimestamp').mockReturnValue(null)
       await room.alarm()
       heard.mockRestore()
+      const state = ctx.storage.kv.get<RoomState>('state')
+      expect(state?.players.map(({ goneAt }) => goneAt)).toEqual([null, null])
     })
-    const gone = await ben.until((m) =>
-      m.type === 'view' && m.players.some((p) => !p.here) ? m : undefined,
-    )
-    expect(gone.players.map((p) => p.here)).toEqual([false, true])
-    const back = await tab(code, 'Ana', ana.token)
-    expect((await back.view('playing')).players.every((p) => p.here)).toBe(true)
   })
 
   it('does not keep a lobby alive', async () => {

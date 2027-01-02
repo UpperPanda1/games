@@ -100,12 +100,41 @@ describe('openRoom', () => {
 
   it('notices a dead connection that never closed', () => {
     FakeSocket.last.open()
-    vi.advanceTimersByTime(20_000)
+    vi.advanceTimersByTime(50_000)
     expect(FakeSocket.last.sent.at(-1)).toBe('ping')
     FakeSocket.last.receive('pong')
-    vi.advanceTimersByTime(20_000)
+    vi.advanceTimersByTime(50_000)
     expect(FakeSocket.all).toHaveLength(1)
     vi.advanceTimersByTime(10_000)
+    expect(states.at(-1)).toBe('lost')
+  })
+
+  it('leaves the radio of a phone alone while nothing happens', () => {
+    FakeSocket.last.open()
+    FakeSocket.last.receive({ type: 'view' })
+    for (let i = 0; i < 600; i++) {
+      vi.advanceTimersByTime(1000)
+      if (FakeSocket.last.sent.at(-1) === 'ping') FakeSocket.last.receive('pong')
+    }
+    // The room takes a phone for gone after 150 seconds without a sign.
+    const pings = FakeSocket.last.sent.filter((text) => text === 'ping')
+    expect(pings).toHaveLength(12)
+    expect(states).toEqual(['open'])
+  })
+
+  it('notices a dead connection soon when something was sent', () => {
+    FakeSocket.last.open()
+    FakeSocket.last.receive({ type: 'view' })
+    // While the room talks there is no doubt.
+    connection.send({ type: 'start' })
+    expect(FakeSocket.last.sent.at(-1)).not.toBe('ping')
+    vi.advanceTimersByTime(15_000)
+    connection.send({ type: 'start' })
+    expect(FakeSocket.last.sent.at(-1)).toBe('ping')
+    // A second message must not put the answer off.
+    vi.advanceTimersByTime(9000)
+    connection.send({ type: 'start' })
+    vi.advanceTimersByTime(1000)
     expect(states.at(-1)).toBe('lost')
   })
 

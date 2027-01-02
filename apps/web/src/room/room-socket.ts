@@ -10,7 +10,13 @@ interface Handlers<In> {
 }
 
 const WAITS = [500, 1000, 2000, 4000, 8000]
-const PING_EVERY = 20_000
+/**
+ * A phone keeps its radio on for some ten seconds after each of these. The room takes someone for
+ * gone after 150 seconds of silence, so two can get lost on the way.
+ */
+const PING_EVERY = 50_000
+/** After this long without a word from the room, a message of one's own also asks for a sign. */
+const QUIET = 10_000
 const PONG_WITHIN = 10_000
 /** After a pause the connection is often dead, and the round is still running. */
 const PONG_WITHIN_ON_RETURN = 3000
@@ -32,6 +38,7 @@ export function openRoom<In extends { type: string }, Out>(
   let beat: ReturnType<typeof setInterval> | undefined
   let silence: ReturnType<typeof setTimeout> | undefined
   let check: (within: number) => void = () => {}
+  let heardAt = 0
 
   const setState = (next: 'open' | 'lost') => {
     if (state !== next) on.state(next)
@@ -43,6 +50,7 @@ export function openRoom<In extends { type: string }, Out>(
     clearInterval(beat)
     clearTimeout(silence)
     retry = undefined
+    silence = undefined
   }
 
   const connect = () => {
@@ -61,6 +69,8 @@ export function openRoom<In extends { type: string }, Out>(
     })
     mine.addEventListener('message', ({ data }) => {
       clearTimeout(silence)
+      silence = undefined
+      heardAt = Date.now()
       if (data === 'pong') return
       const message: In = JSON.parse(data)
       tries = 0
@@ -103,6 +113,7 @@ export function openRoom<In extends { type: string }, Out>(
     send(message) {
       if (socket.readyState !== WebSocket.OPEN) return false
       socket.send(JSON.stringify(message))
+      if (silence === undefined && Date.now() - heardAt > QUIET) check(PONG_WITHIN)
       return true
     },
     close() {
