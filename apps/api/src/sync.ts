@@ -63,33 +63,57 @@ FROM (
   WHERE user_id = ?1 AND pack = ?2 AND no IN (SELECT value ->> 0 FROM json_each(?4))
 )`
 
-/** More than twice the whole archive. Each game can cost two of the 100,000 rows of a day. */
-const SAVED_IN_A_DAY = { hours: 24, limit: 5000 }
-
-/** Takes the games that changed in a browser, and gives back what changed elsewhere. */
-export async function sync(c: Context<App>) {
-  const { id } = c.var.account
-  if (!fromThisSite(c)) return fail(c, 403, 'wrong_origin', 'Not allowed from another site')
-  const { success } = await c.env.SYNC.limit({ key: id })
-  if (!success) return fail(c, 429, 'slow_down', 'Too many changes at once. Wait a minute')
-  const body = syncRequest.safeParse(await readJson(c))
-  const games = body.success ? decodeGames(body.data.games) : null
-  if (!body.success || !games || games.length > SYNC_LIMIT) {
-    return fail(c, 400, 'bad_request', 'These games cannot be read')
-  }
-
-  if (body.data.player !== id) {
-    return fail(c, 409, 'other_account', 'Someone else has signed in here')
-  }
-  if (games.length > 0 && !(await allowed(c.env.DB, `games ${id}`, SAVED_IN_A_DAY, games.length))) {
-    return fail(c, 429, 'slow_down', 'Too many games in one day. The rest waits until tomorrow')
-  }
-  c.header('cache-control', 'no-store')
-  const { since } = body.data
-  return c.json(await exchange(c.env.DB, id, c.req.param('pack') ?? '', since, games))
+interface Rules<Game> {
+  decode(text: string): Game[] | null
+  /** Whether a browser sends this many at once. */
+  fits(games: readonly Game[]): boolean
+  /** The name of the count, for one account and day. */
+  count: string
+  limit: number
+  /** What the games add to the count. */
+  weigh(games: readonly Game[]): number
+  exchange(db: D1Database, player: string, since: number, games: readonly Game[]): Promise<Exchange>
 }
 
-interface Exchange {
+/** Takes the games that changed in a browser, and gives back what changed elsewhere. */
+export const syncRoute =
+  <Game>({ decode, fits, count, limit, weigh, exchange }: Rules<Game>) =>
+  async (c: Context<App>) => {
+    const { id } = c.var.account
+    if (!fromThisSite(c)) return fail(c, 403, 'wrong_origin', 'Not allowed from another site')
+    const { success } = await c.env.SYNC.limit({ key: id })
+    if (!success) return fail(c, 429, 'slow_down', 'Too many changes at once. Wait a minute')
+    const body = syncRequest.safeParse(await readJson(c))
+    const games = body.success ? decode(body.data.games) : null
+    if (!body.success || !games || !fits(games)) {
+      return fail(c, 400, 'bad_request', 'These games cannot be read')
+    }
+
+    if (body.data.player !== id) {
+      return fail(c, 409, 'other_account', 'Someone else has signed in here')
+    }
+    const day = { hours: 24, limit }
+    if (games.length > 0 && !(await allowed(c.env.DB, `${count} ${id}`, day, weigh(games)))) {
+      return fail(c, 429, 'slow_down', 'Too many games in one day. The rest waits until tomorrow')
+    }
+    c.header('cache-control', 'no-store')
+    return c.json(await exchange(c.env.DB, id, body.data.since, games))
+  }
+
+/** For the packs of words. */
+export const sync = (c: Context<App>) =>
+  syncRoute<SyncedGame>({
+    decode: decodeGames,
+    fits: ({ length }) => length <= SYNC_LIMIT,
+    count: 'games',
+    // More than twice the whole archive. Each game can cost two of the 100,000 rows of a day.
+    limit: 5000,
+    weigh: ({ length }) => length,
+    exchange: (db, player, since, games) =>
+      exchange(db, player, c.req.param('pack') ?? '', since, games),
+  })(c)
+
+export interface Exchange {
   /** Ask with this number next time. */
   rev: number
   games: string

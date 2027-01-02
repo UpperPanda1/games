@@ -61,9 +61,9 @@ export class Browser {
     (await response.json<{ error: { code: string } }>()).error.code
 
   /** Sends and asks for games as the page does. */
-  async sync(since: number, games: string) {
+  async sync(since: number, games: string, what = 'past') {
     const player = (await this.me()).account?.id ?? ''
-    return this.post('/sync/past', { player, since, games })
+    return this.post(`/sync/${what}`, { player, since, games })
   }
 
   signUp = (username: string, password = `${username} password`) =>

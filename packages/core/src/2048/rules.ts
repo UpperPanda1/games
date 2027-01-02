@@ -14,7 +14,7 @@ export const GOAL_2048 = 11
 export const MOST_MOVES_2048 = 20_000
 
 export interface Position2048 {
-  cells: Uint8Array
+  cells: readonly number[]
   score: number
   /** One letter for each move so far. */
   moves: string
@@ -24,51 +24,57 @@ export interface Step2048 {
   position: Position2048
   gained: number
   /** Where the tile of each cell went. */
-  to: Uint8Array
+  to: readonly number[]
   /** The cell of the new tile. */
   added: number
 }
 
-/** The cells of each row or column, starting at the edge that the tiles move to. */
-const LINES: Record<Direction, Uint8Array> = {
+/** The cells of each row or column, one after the other, from the edge that the tiles move to. */
+const LINES: Record<Direction, readonly number[]> = {
   u: lines((line, i) => i * SIDE + line),
   d: lines((line, i) => (SIDE - 1 - i) * SIDE + line),
   l: lines((line, i) => line * SIDE + i),
   r: lines((line, i) => line * SIDE + SIDE - 1 - i),
 }
 
-function lines(cell: (line: number, i: number) => number): Uint8Array {
-  return Uint8Array.from({ length: CELLS }, (_, k) => cell(Math.floor(k / SIDE), k % SIDE))
+function lines(cell: (line: number, i: number) => number): readonly number[] {
+  return Array.from({ length: CELLS }, (_, k) => cell(Math.floor(k / SIDE), k % SIDE))
 }
 
-/** Moves and joins the tiles in place. Returns the points, or -1 if nothing could move. */
-function slide(cells: Uint8Array, direction: Direction, to?: Uint8Array): number {
+/**
+ * Moves and joins the tiles in place. Returns the points, or -1 if nothing could move. One flat
+ * loop, because a server that has just started has to check thousands of moves with it.
+ */
+function slide(cells: number[], direction: Direction, to?: number[]): number {
   const line = LINES[direction]
   let gained = 0
   let moved = false
-  for (let start = 0; start < CELLS; start += SIDE) {
-    let free = start
-    /** The level of the last tile, unless it was just made. */
-    let open = 0
-    for (let i = start; i < start + SIDE; i++) {
-      const from = line[i] ?? 0
-      const level = cells[from] ?? 0
-      if (level === 0) continue
-      const joins = level === open
-      const target = line[joins ? free - 1 : free] ?? 0
-      if (to) to[from] = target
-      if (joins) {
-        gained += 2 ** (level + 1)
-        open = 0
-      } else {
-        free++
-        open = level
-      }
-      if (target === from) continue
-      cells[from] = 0
-      cells[target] = joins ? level + 1 : level
-      moved = true
+  /** Where the next tile of this line goes. */
+  let free = 0
+  /** The level of the last tile, unless it was just made. */
+  let open = 0
+  for (let i = 0; i < CELLS; i++) {
+    if (i % SIDE === 0) {
+      free = i
+      open = 0
     }
+    const from = line[i] ?? 0
+    const level = cells[from] ?? 0
+    if (level === 0) continue
+    const joins = level === open
+    const target = line[joins ? free - 1 : free] ?? 0
+    if (to) to[from] = target
+    if (joins) {
+      gained += 2 << level
+      open = 0
+    } else {
+      free++
+      open = level
+    }
+    if (target === from) continue
+    cells[from] = 0
+    cells[target] = joins ? level + 1 : level
+    moved = true
   }
   return moved ? gained : -1
 }
@@ -88,17 +94,19 @@ function scatter(a: number, b: number, n: number): number {
   return (x ^ (x >>> 16)) >>> 0
 }
 
+/** The empty cells, kept between calls so that a long game makes no garbage. */
+const empty = new Array<number>(CELLS).fill(0)
+
 /** Puts tile `n` of the game on an empty cell, of which there has to be one. Returns the cell. */
-function addTile(cells: Uint8Array, [a, b]: Seed, n: number): number {
-  let empty = 0
-  for (let cell = 0; cell < CELLS; cell++) if (cells[cell] === 0) empty++
-  let skip = scatter(a, b, n) % empty
-  for (let cell = 0; cell < CELLS; cell++) {
-    if (cells[cell] !== 0 || skip-- > 0) continue
-    cells[cell] = scatter(b, a, n) % 10 === 0 ? 2 : 1
-    return cell
-  }
-  return -1
+function addTile(cells: number[], seed: Seed, n: number): number {
+  // Not taken apart in the line above, which costs a cold server a third of its time here.
+  const a = seed[0]
+  const b = seed[1]
+  let count = 0
+  for (let cell = 0; cell < CELLS; cell++) if (cells[cell] === 0) empty[count++] = cell
+  const cell = empty[scatter(a, b, n) % count] ?? 0
+  cells[cell] = scatter(b, a, n) % 10 === 0 ? 2 : 1
+  return cell
 }
 
 /** Tiles that are there before the first move. */
@@ -107,7 +115,7 @@ const FIRST = 2
 /** One move, or null if it would change nothing. */
 export function move2048(id: string, before: Position2048, direction: Direction): Step2048 | null {
   const cells = before.cells.slice()
-  const to = new Uint8Array(CELLS)
+  const to = new Array<number>(CELLS).fill(0)
   const gained = slide(cells, direction, to)
   if (gained < 0) return null
   const added = addTile(cells, seedOf(id), before.moves.length + FIRST)
@@ -118,7 +126,7 @@ export function move2048(id: string, before: Position2048, direction: Direction)
 /** The board after these moves. Stops before the first that is not possible. */
 export function replay2048(id: string, moves: string): Position2048 {
   const seed = seedOf(id)
-  const cells = new Uint8Array(CELLS)
+  const cells = new Array<number>(CELLS).fill(0)
   for (let n = 0; n < FIRST; n++) addTile(cells, seed, n)
   let score = 0
   let n = 0
@@ -131,7 +139,7 @@ export function replay2048(id: string, moves: string): Position2048 {
   return { cells, score, moves: moves.slice(0, n) }
 }
 
-export function canMove2048(cells: Uint8Array): boolean {
+export function canMove2048(cells: readonly number[]): boolean {
   return cells.some(
     (level, cell) =>
       level === 0 ||
@@ -144,7 +152,7 @@ export function isOver2048({ cells, moves }: Position2048): boolean {
   return moves.length >= MOST_MOVES_2048 || !canMove2048(cells)
 }
 
-export function highestTile(cells: Uint8Array): number {
+export function highestTile(cells: readonly number[]): number {
   return cells.reduce((best, level) => Math.max(best, level), 0)
 }
 

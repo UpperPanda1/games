@@ -12,7 +12,7 @@ It is independent and unofficial. The New York Times owns the Wordle trademark.
 
 - **Phase:** 0, 1, 2 and 5 are built and tested, and phase 3 in part: a fuller puzzle screen, accounts with a username and a password, host controls, and friends with a leaderboard (once phase 4). What is left for rooms is in the checklist below.
 - **Works now:** the site opens on the latest puzzle, which shows as soon as the site has it. The calendar with filters, the solo game with a zoom for desktops, statistics with trend, first words and repeated letters, offline play, settings, live rooms from lobby to rematch, accounts with sync, export and deletion, friends with requests, live rooms and one leaderboard with six figures, the About and privacy pages, and the owner's page at `/admin`. A job on GitHub adds new days every hour. All of it runs locally with `pnpm dev`. The site is online at https://rgames.rsource.workers.dev.
-- **Not there yet:** everything in `docs/phase-5.md` waits for the owner's `pnpm live:release`. It needs no migration. Turnstile has only been tested with a stand-in.
+- **Not there yet:** everything in `docs/phase-5.md` and `docs/phase-6.md` waits for the owner's release. It needs a migration now: `pnpm live:backup`, `pnpm live:migrate`, then `pnpm live:release`. Turnstile has only been tested with a stand-in.
 - **Next:** the owner releases, then phase 6 (launch) or what is left for rooms, as the owner chooses.
 
 Update this section in the same change that finishes a phase or moves the next step.

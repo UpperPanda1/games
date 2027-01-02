@@ -15,11 +15,11 @@ const ID = '00c0ffee12345678'
 
 /** A board from the numbers on its tiles, row by row. */
 const board = (...numbers: number[]): Position2048 => ({
-  cells: Uint8Array.from(numbers, (number) => (number === 0 ? 0 : Math.log2(number))),
+  cells: numbers.map((number) => (number === 0 ? 0 : Math.log2(number))),
   score: 0,
   moves: '',
 })
-const numbers = (cells: Uint8Array) => Array.from(cells, (level) => (level === 0 ? 0 : 2 ** level))
+const numbers = (cells: readonly number[]) => cells.map((level) => (level === 0 ? 0 : 2 ** level))
 
 /** What a move makes of one row, before the new tile comes. */
 function row(direction: Direction, ...tiles: number[]) {

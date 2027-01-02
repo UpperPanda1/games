@@ -13,6 +13,7 @@ import { page } from './pages.ts'
 import { randomBelow } from './random.ts'
 import { ACCOUNT_HEADER } from './room.ts'
 import { sync, syncBody } from './sync.ts'
+import { sync2048, syncBody2048 } from './sync-2048.ts'
 
 export { Room } from './room.ts'
 
@@ -37,6 +38,8 @@ app.get('/packs/:pack', async (c) => {
   return c.text(encodePack([pack.answers]))
 })
 
+// Before the packs, whose address would take it.
+app.post('/sync/2048', syncBody2048, signedIn, sync2048)
 app.post('/sync/:pack', syncBody, signedIn, sync)
 
 app.route('/friends', friends)

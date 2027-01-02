@@ -10,7 +10,7 @@ Last updated January 1, 2027, after phase 5: the latest puzzle at once, the hour
 - **What works:** everything in phases 0, 1, 2 and 5, and what the owner asked for since: the puzzle screen, password accounts, host controls, friends and the leaderboard. See the list below.
 - **Rooms already work,** from the lobby to the rematch. Phase 3 adds to them.
 - **What does not exist yet:** the launch (6), and a few options for rooms. Past rooms are not wanted. **The site is online** at https://rgames.rsource.workers.dev.
-- **What comes next:** the owner runs `pnpm live:release`, which needs no migration this time, and starts "Add puzzle days" once by hand on GitHub. Then the launch, or the rest for rooms.
+- **What comes next:** the owner runs `pnpm live:backup`, `pnpm live:migrate` and `pnpm live:release`, and starts "Add puzzle days" once by hand on GitHub. Then the launch, or the rest for rooms.
 
 ```
 pnpm install
@@ -50,7 +50,7 @@ The owner's page is at `/admin`. On your own computer the key is in `apps/api/.d
 ## Waiting for the owner
 
 - [x] First deploy ([DEPLOYMENT.md](DEPLOYMENT.md))
-- [ ] Release of phase 5: `pnpm live:release`
+- [ ] Release of phases 5 and 6, in this order: `pnpm live:backup`, `pnpm live:migrate` (adds two tables for 2048), `pnpm live:release`
 - [ ] Check that the repository has the variable `SITE_URL` and the secret `ADMIN_KEY`, then start "Add puzzle days" once by hand under Actions. "Looking after it" in [DEPLOYMENT.md](DEPLOYMENT.md) says how
 - [ ] The check for robots, before many people come. Free, two keys
 - [ ] Site name. "Word archive" is a working title, in `apps/web/src/site.ts`, `index.html` and `manifest.webmanifest`

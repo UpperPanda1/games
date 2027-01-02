@@ -56,6 +56,12 @@ export interface Friend2048 extends Person {
   played: number
 }
 
+/** What the leaderboard is made of. */
+export interface Board2048 {
+  you: Friend2048
+  friends: Friend2048[]
+}
+
 export const RANKINGS_2048 = ['week', 'best', 'top', 'average', 'played'] as const
 export type Ranking2048 = (typeof RANKINGS_2048)[number]
 

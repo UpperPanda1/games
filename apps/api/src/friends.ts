@@ -13,6 +13,8 @@ import {
 import { type Context, Hono, type MiddlewareHandler } from 'hono'
 import { signedIn } from './accounts.ts'
 import { addressFor, usernameOf } from './auth.ts'
+import { readBoard2048 } from './board-2048.ts'
+import { CIRCLE, FRIENDS } from './circle.ts'
 import { allowed } from './counts.ts'
 import { type App, fail, fromThisSite, readJson, smallBody } from './http.ts'
 import { friendRequest, roomsSwitch } from './messages.ts'
@@ -22,15 +24,6 @@ import { forgottenSince } from './room-presence.ts'
 const ASKED_IN_A_DAY = { hours: 24, limit: 100 }
 /** Longer lists of requests than this are the work of a script. */
 const MOST_REQUESTS = 50
-
-/** Both want it, so they are friends. `?1` is the player. */
-const FRIENDS = `
-SELECT mine.friend_id AS id, max(mine.at, theirs.at) AS since
-FROM friends mine JOIN friends theirs
-  ON theirs.user_id = mine.friend_id AND theirs.friend_id = mine.user_id
-WHERE mine.user_id = ?1 AND mine.state = 'yes' AND theirs.state = 'yes'`
-
-const CIRCLE = `SELECT ?1 AS id UNION ALL SELECT id FROM (${FRIENDS})`
 
 /** People whose figures are counted in one go. The rest follows at the next look. */
 const COUNTED_AT_ONCE = 20
@@ -306,6 +299,10 @@ friends.delete('/:username', async (c) => {
   ])
   return answerWithCircle(c)
 })
+
+friends.get('/boards/2048', async (c) =>
+  c.json(await readBoard2048(c.env.DB, c.var.account.id, Date.now())),
+)
 
 /** How friends did on one puzzle. */
 friends.get('/puzzles/:no', async (c) => {

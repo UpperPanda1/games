@@ -31,7 +31,7 @@ export interface Kept2048 {
 const STATES = ['open', 'left', 'over'] as const
 
 /** What one request holds at most, unless it is a single game that is longer. */
-export const SYNC_MOVES_2048 = 5000
+export const SYNC_MOVES_2048 = 3000
 export const SYNC_GAMES_2048 = 100
 
 /** Below a tile of 128, a game that was put away was a false start. */

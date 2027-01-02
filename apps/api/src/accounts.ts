@@ -243,6 +243,13 @@ accounts.get('/me/export', signedIn, async (c) => {
   )
     .bind(account.id)
     .all()
+  const { results: games2048 } = await c.env.DB.prepare(
+    `SELECT id, CASE state WHEN 0 THEN 'open' WHEN 1 THEN 'left' ELSE 'over' END AS state, score,
+       1 << top AS highestTile, n AS moves, imported, played_at AS playedAt, moves AS openMoves
+     FROM games_2048 WHERE user_id = ? ORDER BY played_at`,
+  )
+    .bind(account.id)
+    .all()
   const { results: wishes } = await c.env.DB.prepare(
     `SELECT email, state FROM friends JOIN user ON user.id = friend_id WHERE user_id = ?
      ORDER BY email`,
@@ -264,6 +271,7 @@ accounts.get('/me/export', signedIn, async (c) => {
     declined: people('no'),
     rooms: own,
     games: results,
+    games2048,
   })
 })
 
@@ -276,9 +284,10 @@ accounts.delete('/me', signedIn, async (c) => {
   // Sessions, the password, games and friends go with it.
   await c.env.DB.batch([
     c.env.DB.prepare('DELETE FROM user WHERE id = ?').bind(account.id),
-    c.env.DB.prepare('DELETE FROM counts WHERE what IN (?, ?)').bind(
+    c.env.DB.prepare('DELETE FROM counts WHERE what IN (?, ?, ?)').bind(
       `ask ${account.id}`,
       `games ${account.id}`,
+      `2048 ${account.id}`,
     ),
   ])
   return c.json({ deleted: true })
