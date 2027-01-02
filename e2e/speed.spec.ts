@@ -156,13 +156,6 @@ function spread(values: readonly number[]) {
 const report = (what: string, figures: unknown) =>
   console.log(`SPEED ${what}: ${JSON.stringify(figures)}`)
 
-interface TraceEvent {
-  name: string
-  ph: string
-  dur?: number
-  args?: unknown
-}
-
 interface Seen {
   events: { shown: number; script: number }[]
   frames: number[]
@@ -221,69 +214,21 @@ test('a move shows at once, and no frame is lost', async ({ page }) => {
   })
 })
 
-const PLACE = '[style*="--column"][style*="--row"]'
-const VARIANTS: Record<string, string> = {
-  now: '',
-  percent: `${PLACE} { translate: calc(var(--column) * (100% + var(--gap))) calc(var(--row) * (100% + var(--gap))) }`,
-  promoted: `${PLACE} { will-change: translate }`,
-  'slide only': `${PLACE} > [data-state] { animation: none }`,
-  'nothing moves': `${PLACE} { transition: none } ${PLACE} > [data-state] { animation: none }`,
-}
-for (const [variant, css] of Object.entries(VARIANTS))
-  test(`work of the animation: ${variant}`, async ({ page, browser }) => {
-    const moves = await openGame(page)
-    await page.evaluate((css) => {
-      const sheet = new CSSStyleSheet()
-      sheet.replaceSync(css)
-      document.adoptedStyleSheets = [sheet]
-    }, css)
-    const cdp = await slowPhone(page)
-    const before = await metricsOf(cdp)
-    await browser.startTracing(page, {
-      categories: [
-        'devtools.timeline',
-        'blink.animations',
-        'benchmark',
-        'rail',
-        'disabled-by-default-devtools.timeline',
-      ],
-    })
-    await playMoves(page, moves)
-    const trace: { traceEvents: TraceEvent[] } = JSON.parse(`${await browser.stopTracing()}`)
-    const after = await metricsOf(cdp)
-    const each = (name: string) =>
-      Math.round((10_000 * ((after[name] ?? 0) - (before[name] ?? 0))) / moves.length) / 10
-    const named = (name: string) => trace.traceEvents.filter((e) => e.name === name)
-    const count = (name: string) => Math.round((10 * named(name).length) / moves.length) / 10
-    const failed: Record<string, number> = {}
-    for (const { args } of named('Animation')) {
-      const { data } = (args ?? {}) as { data?: { compositeFailed?: number } }
-      const why = String(data?.compositeFailed)
-      if (data && 'compositeFailed' in data) failed[why] = (failed[why] ?? 0) + 1
-    }
-    const sizes = named('UpdateLayoutTree').map(
-      ({ args }) => (args as { elementCount?: number } | undefined)?.elementCount ?? -1,
-    )
-    const names: Record<string, number> = {}
-    for (const { name, ph } of trace.traceEvents)
-      if (ph === 'X' || ph === 'b' || ph === 'B') names[name] = (names[name] ?? 0) + 1
-    report(`work, ${variant}`, {
-      scriptMs: each('ScriptDuration'),
-      layoutMs: each('LayoutDuration'),
-      styleMs: each('RecalcStyleDuration'),
-      taskMs: each('TaskDuration'),
-      mainFrames: count('AnimationFrame'),
-      paints: count('Paint'),
-      layouts: count('Layout'),
-      styles: count('UpdateLayoutTree'),
-      elements: spread(sizes),
-      failed,
-      names: Object.entries(names)
-        .sort(([, a], [, b]) => b - a)
-        .slice(0, 30)
-        .map(([name, n]) => `${name}:${Math.round((10 * n) / moves.length) / 10}`),
-    })
+test('the work of one move', async ({ page }) => {
+  const moves = await openGame(page)
+  const cdp = await slowPhone(page)
+  const before = await metricsOf(cdp)
+  await playMoves(page, moves)
+  const after = await metricsOf(cdp)
+  const each = (name: string) =>
+    Math.round((10_000 * ((after[name] ?? 0) - (before[name] ?? 0))) / moves.length) / 10
+  report('work for each move', {
+    scriptMs: each('ScriptDuration'),
+    layoutMs: each('LayoutDuration'),
+    styleMs: each('RecalcStyleDuration'),
+    allMs: each('TaskDuration'),
   })
+})
 
 test('a very long game stays quick and small', async ({ page }) => {
   const moves = goodMoves(LONG_GAME, 5000)
@@ -335,14 +280,24 @@ test('a very long game stays quick and small', async ({ page }) => {
   report('long game, 2,000 moves after the 3,000th', { scriptMs: spread(times), before, after })
 })
 
-test('nothing runs while nobody plays', async ({ page }) => {
-  await watchWakeUps(page)
-  await page.goto('/2048')
-  await expect(board(page)).toBeVisible()
-  const cdp = await slowPhone(page)
-  for (const key of Object.values(KEYS)) await page.keyboard.press(key)
-  report('idle, 2048', await idle(page, cdp, 8))
-})
+for (const path of ['/', '/2048'])
+  test(`nothing runs while nobody touches the page: ${path}`, async ({ page }) => {
+    await watchWakeUps(page)
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 })).toBeAttached()
+    const cdp = await slowPhone(page)
+    for (const key of Object.values(KEYS)) await page.keyboard.press(key)
+    const figures = await idle(page, cdp, 8)
+    report(`idle, ${path}`, figures)
+    const { timers, frames, sent, requests, styles } = figures
+    expect({ timers, frames, sent, requests, styles }).toEqual({
+      timers: 0,
+      frames: 0,
+      sent: 0,
+      requests: [],
+      styles: 0,
+    })
+  })
 
 /** A room with others in it, who have a connection but no page. */
 async function roomFor(page: Page, mode: string, others = ['Ben']) {
@@ -368,12 +323,20 @@ async function roomFor(page: Page, mode: string, others = ['Ben']) {
   await expect(board(page)).toBeVisible()
 }
 
-for (const mode of ['Best score in time', 'Long game'])
+// One a second for the clock, and one sign of life at most.
+for (const [mode, most] of [
+  ['Best score in time', 24 + 2],
+  ['Long game', 1],
+] as const)
   test(`a room that waits costs little: ${mode}`, async ({ page }) => {
     await watchWakeUps(page)
     await roomFor(page, mode)
     const cdp = await slowPhone(page)
-    report(`idle, room, ${mode}`, await idle(page, cdp, 24))
+    const figures = await idle(page, cdp, 24)
+    report(`idle, room, ${mode}`, figures)
+    expect(figures.timers).toBeLessThanOrEqual(most)
+    expect(figures.sent).toBeLessThanOrEqual(1)
+    expect(figures.frames).toBe(0)
   })
 
 test('a move in a full room is as quick as alone', async ({ page }) => {

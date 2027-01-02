@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { checkScreen } from './helpers.ts'
 
 const SIZES = [
+  [320, 480, 96],
   [320, 568, 120],
   [360, 640, 180],
   [375, 553, 140],

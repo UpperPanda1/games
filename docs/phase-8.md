@@ -27,7 +27,7 @@ Phone                     Desktop
 ```
 
 - Each icon is four tiles in the colors of its game. Tiles are the ornament of this site, and nothing else is drawn. They follow the theme and the color scheme, because they are made of the page's own colors and not of a picture.
-- The whole square with its name is one link. It is as large as the window allows, up to 280 px, and nothing scrolls at 360 x 640.
+- The whole square with its name is one link. It is as large as the window allows, up to 320 px, and nothing scrolls from 320 x 480 on.
 - It has no bars. The name at the top left of each game leads back, under "All games".
 - It asks the server for nothing.
 

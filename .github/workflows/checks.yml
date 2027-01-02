@@ -45,8 +45,6 @@ jobs:
 
   # The engines of Safari and Firefox.
   other-browsers:
-    # Until the first results are in.
-    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

@@ -83,7 +83,7 @@ For smaller choices, pick the option that fits this file, say which one, and car
 | Solo guesses | Checked in the browser for speed and offline play, then checked again by the server on save |
 | Puzzle source | The database, after the first load. Handed out by `GET /api/packs/:pack`, which checks the on/off switch |
 | Order of work | Archive, accounts, rooms, friends, analytics, 2048, its rooms, landing page, launch |
-| Battery | A page that nobody touches does nothing: no timer, no frame, no request. A clock wakes the page once a second, a room sends a sign of life every 50 seconds. Tiles move by `translate` in lengths, never in percent. `e2e/speed.spec.ts` holds this |
+| Battery | The landing page and 2048 do nothing while nobody touches them: no timer, no frame, no request. A clock wakes the page once a second, and a room sends a sign of life every 50 seconds. `e2e/speed.spec.ts` holds this |
 | Tile colors | Green `#538d4e`, yellow `#b59f3b` and gray `#3a3a3c` by default, blue and orange as a choice. The owner gave these values. They are close to Wordle's own, so to go back, put `blue` first under `palette` in `settings.ts` |
 | Left out | Chat, ads, badges, coins, native apps, an answer list page |
 
