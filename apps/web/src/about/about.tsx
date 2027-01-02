@@ -62,7 +62,8 @@ function AboutWords() {
         <h1>About {SITE_NAME}</h1>
         <p>
           Every daily five-letter word puzzle since June 19, 2021, to play in any order, alone or in
-          a live room with friends. A new one comes every day.
+          a live room with friends. A new one comes every day. Beside it stands 2048, with the same
+          account and the same friends.
         </p>
         <p>
           This is an independent, unofficial site. It is not linked to The New York Times, which

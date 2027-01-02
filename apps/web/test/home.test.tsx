@@ -1,8 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { GAME_2048, isIn, WORDS } from '../src/app/games.ts'
 import { routes } from '../src/app/routes.tsx'
 import { setAccount } from '../src/lib/account.ts'
 import { createQueryClient } from '../src/lib/queries.ts'
@@ -62,6 +63,21 @@ describe('the landing page', () => {
     expect(router.state.location.pathname).toBe('/')
   })
 
+  it('opens at its top, and the way back finds the place on the page before', async () => {
+    const scrolled = vi.spyOn(window, 'scrollTo')
+    const router = open('/words/settings')
+    await screen.findByRole('heading', { name: 'Settings' })
+    vi.stubGlobal('scrollY', 400)
+    await act(() => router.navigate('/'))
+    await screen.findByRole('heading', { name: 'Choose a game' })
+    expect(scrolled).toHaveBeenLastCalledWith(0, 0)
+    vi.stubGlobal('scrollY', 0)
+    await act(() => router.navigate(-1))
+    await screen.findByRole('heading', { name: 'Settings' })
+    expect(scrolled).toHaveBeenLastCalledWith(0, 400)
+    vi.restoreAllMocks()
+  })
+
   it('offers a new version', async () => {
     vi.spyOn(updates, 'ready').mockReturnValue(true)
     const apply = vi.spyOn(updates, 'apply').mockResolvedValue()
@@ -96,6 +112,20 @@ describe('addresses from before the word game had its own', () => {
     // No entry of its own, or the way back would lead here again and again.
     expect(router.state.historyAction).toBe('REPLACE')
   })
+
+  // The router does not care about capitals, so nothing else may.
+  it.each(['/Words/settings', '/Settings', '/2048/Settings'])(
+    '%s belongs to its game too',
+    async (path) => {
+      open(path)
+      await screen.findByRole('heading', { name: 'Settings' })
+      const [here] = screen.getAllByRole('link', { current: 'page' })
+      expect(here?.textContent).toBe('Settings')
+      expect(isIn(path.startsWith('/2048') ? GAME_2048 : WORDS, '/WORDS/x')).toBe(
+        !path.startsWith('/2048'),
+      )
+    },
+  )
 
   it('an address that never was says so', async () => {
     open('/nothing')

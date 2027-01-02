@@ -1,7 +1,7 @@
 /* Two squares as large as the window allows, under each other or side by side. Nothing scrolls.
    The numbers are what is not icon: the heading, the names, the footer and the gaps. */
 .page {
-  --icon: clamp(120px, min(100vw - 64px, (100dvh - 270px) / 2), 320px);
+  --icon: clamp(96px, min(100vw - 64px, (100dvh - 270px) / 2), 320px);
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
@@ -126,7 +126,7 @@
 /* Side by side where the window is wider than high. */
 @media (min-aspect-ratio: 1 / 1) {
   .page {
-    --icon: clamp(120px, min((100vw - 96px) / 2, 100dvh - 226px), 320px);
+    --icon: clamp(96px, min((100vw - 96px) / 2, 100dvh - 226px), 320px);
   }
   .games {
     flex-direction: row;

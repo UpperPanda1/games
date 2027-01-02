@@ -5,7 +5,7 @@ export interface Section {
   name: string
   /** Inside the game. See `at`. */
   to: string
-  /** Addresses that belong to it. */
+  /** Addresses that belong to it. Without regard to capitals, as in the router. */
   own: RegExp
 }
 
@@ -24,23 +24,23 @@ export interface Game {
   lasting: RegExp
 }
 
-const FRIENDS: Section = { name: 'Friends', to: '/friends', own: /^\/friends/ }
-const ROOMS: Section = { name: 'Rooms', to: '/rooms', own: /^\/(rooms$|r\/)/ }
-const STATS: Section = { name: 'Stats', to: '/stats', own: /^\/stats$/ }
+const FRIENDS: Section = { name: 'Friends', to: '/friends', own: /^\/friends/i }
+const ROOMS: Section = { name: 'Rooms', to: '/rooms', own: /^\/(rooms$|r\/)/i }
+const STATS: Section = { name: 'Stats', to: '/stats', own: /^\/stats$/i }
 
 export const WORDS: Game = {
   name: SITE_NAME,
   base: '/words',
   icon: 'WORD',
   sections: [
-    { name: 'Play', to: '/', own: /^\/(play\/|$)/ },
-    { name: 'Archive', to: '/archive', own: /^\/archive$/ },
+    { name: 'Play', to: '/', own: /^\/(play\/|$)/i },
+    { name: 'Archive', to: '/archive', own: /^\/archive$/i },
     ROOMS,
     FRIENDS,
     STATS,
   ],
-  playing: /^\/(play|r)\//,
-  lasting: /^\/play\//,
+  playing: /^\/(play|r)\//i,
+  lasting: /^\/play\//i,
 }
 
 export const GAME_2048: Game = {
@@ -48,7 +48,7 @@ export const GAME_2048: Game = {
   base: '/2048',
   icon: '2048',
   sections: [{ name: 'Play', to: '/', own: /^\/$/ }, ROOMS, FRIENDS, STATS],
-  playing: /^\/($|r\/)/,
+  playing: /^\/($|r\/)/i,
   lasting: /^\/$/,
 }
 
@@ -56,7 +56,7 @@ export const GAMES = [WORDS, GAME_2048]
 
 /** Whether this is a page of the game. The landing page and the owner's page are of none. */
 export const isIn = ({ base }: Game, pathname: string): boolean =>
-  pathname === base || pathname.startsWith(`${base}/`)
+  `${pathname.toLowerCase()}/`.startsWith(`${base}/`)
 
 /** A page that belongs to no game looks like one of the word game. */
 export const gameAt = (pathname: string): Game =>
@@ -77,7 +77,7 @@ export function useGame() {
 }
 
 /** Pages that every game has. */
-const SHARED = /^\/(rooms|friends|stats|settings|account|about|privacy)$/
+const SHARED = /^\/(rooms|friends|stats|settings|account|about|privacy)$/i
 
 /** Where each game was played last, as long as this tab is open. */
 const lastPlayed = new Map<Game, string>()

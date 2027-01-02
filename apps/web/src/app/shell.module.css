@@ -141,7 +141,7 @@
 
 /* A swipe that begins above the board would pull the page down and load it again. */
 :global(html):has(.playing) {
-  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 
 .playing .foot {

@@ -1,5 +1,5 @@
 import { type MouseEvent, useEffect } from 'react'
-import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 import { useAccount } from '../lib/account.ts'
 import { useWaiting } from '../lib/requests.ts'
 import { wakeWords } from '../lib/sync.ts'
@@ -34,7 +34,7 @@ export function Shell() {
     <div
       className={playing ? `${styles.shell} ${styles.playing}` : styles.shell}
       data-game={game === GAME_2048 ? '2048' : 'words'}
-      data-room={/^\/r\//.test(path) || undefined}
+      data-room={/^\/r\//i.test(path) || undefined}
     >
       {/* biome-ignore lint/a11y/useValidAnchor: it does lead to a place on the page */}
       <a className={styles.skip} href="#content" onClick={skip}>
@@ -55,13 +55,13 @@ export function Shell() {
             </Link>
           ))}
         </nav>
-        <Link className={styles.link} to={at('/settings')} aria-current={here(/^\/settings$/)}>
+        <Link className={styles.link} to={at('/settings')} aria-current={here(/^\/settings$/i)}>
           Settings
         </Link>
         <Link
           className={`${styles.link} ${styles.account}`}
           to={at('/account')}
-          aria-current={here(/^\/account$/)}
+          aria-current={here(/^\/account$/i)}
         >
           {account && !account.ended ? 'Account' : 'Sign in'}
         </Link>
@@ -76,7 +76,6 @@ export function Shell() {
           : 'Unofficial, and not linked to The New York Times, which owns the Wordle name.'}{' '}
         <Link to={at('/about')}>About this site</Link> <Link to={at('/privacy')}>Privacy</Link>
       </footer>
-      <ScrollRestoration />
     </div>
   )
 }
