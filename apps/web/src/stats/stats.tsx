@@ -9,7 +9,7 @@ import {
   statistics,
 } from '@games/core'
 import { type CSSProperties, useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { GameLink } from '../app/game-link.tsx'
 import { PackProblem } from '../app/problem.tsx'
 import { localDayNumber, longDate } from '../lib/dates.ts'
 import { finishedGames } from '../lib/finished-games.ts'
@@ -37,9 +37,9 @@ export function StatsPage() {
       {finished.length === 0 ? (
         <div className={styles.empty}>
           <p>Nothing here yet. Your results appear after the first finished game.</p>
-          <Link className={controls.primary} to="/archive">
+          <GameLink className={controls.primary} to="/archive">
             Pick a puzzle
-          </Link>
+          </GameLink>
         </div>
       ) : (
         <Results finished={finished} count={pack.data.count} />
@@ -200,7 +200,7 @@ function Years({ stats }: { stats: Statistics }) {
           {stats.years.map(({ year, finished, total, average }) => (
             <tr key={year}>
               <th scope="row">
-                <Link to={`/archive?m=${year}-12`}>{year}</Link>
+                <GameLink to={`/archive?m=${year}-12`}>{year}</GameLink>
               </th>
               <td>
                 {finished} of {total}
@@ -225,7 +225,7 @@ function Recent({ finished }: { finished: FinishedGame[] }) {
       <ul className={styles.recent}>
         {finished.slice(0, shown).map(({ no, status, n }) => (
           <li key={no}>
-            <Link to={`/play/past/${no}`}>#{no}</Link>
+            <GameLink to={`/play/past/${no}`}>#{no}</GameLink>
             <span className={styles.muted}>{longDate(dayOf(no))}</span>
             <span>{status === 'won' ? `Solved in ${n}` : 'Not solved'}</span>
           </li>

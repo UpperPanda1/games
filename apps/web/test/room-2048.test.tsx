@@ -388,13 +388,13 @@ describe('leaving and coming back', () => {
 describe('the way to a room', () => {
   it('goes to the right game from any code', async () => {
     room = new LocalRoom(LONG)
-    const router = await open('/rooms')
+    const router = await open('/words/rooms')
     const box = await screen.findByLabelText('Have a code or a link?')
     fireEvent.change(box, { target: { value: `https://games.test/2048/r/${CODE}` } })
     fireEvent.click(screen.getByRole('button', { name: 'Join' }))
     await waitFor(() => expect(router.state.location.pathname).toBe(PATH))
     await act(() => router.navigate('/2048/r/K7MPQ2'))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/r/K7MPQ2'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/words/r/K7MPQ2'))
   })
 
   it('makes a room with the chosen settings', async () => {

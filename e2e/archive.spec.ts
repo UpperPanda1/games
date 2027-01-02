@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { answersFrom, checkFit, checkScreen, guess, openPuzzle } from './helpers.ts'
 
 test('find a day, solve it and see it in the calendar', async ({ page }, info) => {
-  await page.goto('/archive?m=2024-05')
+  await page.goto('/words/archive?m=2024-05')
   await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
   await checkScreen(page, info, 'archive-new')
 
@@ -117,7 +117,7 @@ test('zooming makes the game larger, and nothing else, without scrolling', async
 
 test('the result fits in the place of the keyboard', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'Sets the sizes itself')
-  await page.goto('/')
+  await page.goto('/words')
   const answers = await answersFrom(page)
   // From three finished games on, there is one more link below the result.
   await page.evaluate((words) => {
@@ -125,7 +125,7 @@ test('the result fits in the place of the keyboard', async ({ page }, info) => {
       localStorage.setItem(`game:past:${no}`, JSON.stringify({ g: words[no], h: 0, at: no }))
     }
   }, answers)
-  await page.goto('/play/past/1062')
+  await page.goto('/words/play/past/1062')
   await expect(page.getByRole('link', { name: 'Sign in to sync your games' })).toBeVisible()
   for (const { width, height } of WINDOWS) {
     await test.step(`${width} by ${height}`, async () => {
@@ -167,7 +167,7 @@ test('previous, random and next lead from puzzle to puzzle', async ({ page }, in
   await page.getByRole('button', { name: 'Random' }).click()
   await expect(page.getByRole('heading', { name: '#1062' })).toHaveCount(0)
 
-  await page.goto('/play/past/0')
+  await page.goto('/words/play/past/0')
   await expect(page.getByRole('button', { name: 'Previous' })).toBeDisabled()
   await checkScreen(page, info, 'game-first')
 })
@@ -187,15 +187,15 @@ test('the settings lead back to the puzzle they were opened from', async ({ page
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page.getByRole('heading', { name: '#1062' })).toBeVisible()
 
-  await page.goto('/settings')
+  await page.goto('/words/settings')
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page.getByRole('group', { name: 'Keyboard' })).toBeVisible()
 })
 
-test('the site opens on the latest puzzle, with every part one step away', async ({
+test('the word game opens on the latest puzzle, with every part one step away', async ({
   page,
 }, info) => {
-  await page.goto('/')
+  await page.goto('/words')
   const latest = (await answersFrom(page)).length - 1
   await expect(page.getByRole('heading', { name: `#${latest}` })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled()
@@ -234,7 +234,7 @@ test('a guess turns over slowly, and the keys follow the last tile', async ({ pa
 })
 
 test('the calendar with many games, dark and light', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/words')
   const answers = await answersFrom(page)
   await page.evaluate((words) => {
     for (let no = 1500; no < 1900; no++) {
@@ -245,38 +245,38 @@ test('the calendar with many games, dark and light', async ({ page }, info) => {
       if (no % 5 !== 0) localStorage.setItem(`game:past:${no}`, JSON.stringify(saved))
     }
   }, answers)
-  await page.goto('/archive?m=2026-03')
+  await page.goto('/words/archive?m=2026-03')
   await expect(page.getByRole('link', { name: /Continue #/ })).toBeVisible()
   await checkScreen(page, info, 'archive-played')
 
   await page.getByRole('button', { name: 'Not solved' }).click()
   await expect(page).toHaveURL(/show=lost/)
   await checkScreen(page, info, 'archive-filter')
-  await page.goto('/stats')
+  await page.goto('/words/stats')
   for (const name of ['Guesses needed', 'Average over time', 'First words', 'Repeated letters']) {
     await expect(page.getByRole('heading', { name })).toBeVisible()
   }
   await checkScreen(page, info, 'stats')
 
-  await page.goto('/settings')
+  await page.goto('/words/settings')
   await page.getByText('Light', { exact: true }).click()
   await checkScreen(page, info, 'settings-light')
-  await page.goto('/archive?m=2026-03')
+  await page.goto('/words/archive?m=2026-03')
   await checkScreen(page, info, 'archive-light')
-  await page.goto('/play/past/1674')
+  await page.goto('/words/play/past/1674')
   await checkScreen(page, info, 'game-light')
-  await page.goto('/stats')
+  await page.goto('/words/stats')
   await expect(page.getByRole('heading', { name: 'Guesses needed' })).toBeVisible()
   await checkScreen(page, info, 'stats-light')
 })
 
 test('every display setting at once still fits and reads well', async ({ page }, info) => {
-  await page.goto('/settings')
+  await page.goto('/words/settings')
   for (const name of ['High', 'Outline', 'Large']) {
     await page.getByText(name, { exact: true }).click()
   }
   for (const theme of ['Dark', 'Light']) {
-    await page.goto('/settings')
+    await page.goto('/words/settings')
     await page.getByText(theme, { exact: true }).click()
     await checkScreen(page, info, `settings-contrast-${theme.toLowerCase()}`)
     await openPuzzle(page, theme === 'Dark' ? 1062 : 1064)
@@ -287,7 +287,7 @@ test('every display setting at once still fits and reads well', async ({ page },
 })
 
 test('both color schemes read well, dark and light', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/words')
   const answers = await answersFrom(page)
   await page.evaluate((words) => {
     const lost = Array(6).fill('fuzzy').join()
@@ -299,12 +299,12 @@ test('both color schemes read well, dark and light', async ({ page }, info) => {
   for (const scheme of ['Green and yellow', 'Blue and orange']) {
     for (const theme of ['Dark', 'Light']) {
       const name = `${scheme.split(' ')[0]}-${theme}`.toLowerCase()
-      await page.goto('/settings')
+      await page.goto('/words/settings')
       await page.getByText(scheme, { exact: true }).click()
       await page.getByText(theme, { exact: true }).click()
-      await page.goto('/archive?m=2024-05')
+      await page.goto('/words/archive?m=2024-05')
       await checkScreen(page, info, `archive-${name}`)
-      await page.goto('/play/past/1062')
+      await page.goto('/words/play/past/1062')
       const row = page.getByRole('img', { name: /^Guess 1/ })
       if (name.startsWith('green')) {
         const colors = await row
@@ -320,7 +320,7 @@ test('both color schemes read well, dark and light', async ({ page }, info) => {
 })
 
 test('report a problem from a finished game', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/words')
   const answers = await answersFrom(page)
   await openPuzzle(page, 241)
   await guess(page, answers[241] ?? '')
@@ -336,7 +336,7 @@ test('report a problem from a finished game', async ({ page }, info) => {
 })
 
 test('works by keyboard alone', async ({ page }) => {
-  await page.goto('/archive?m=2023-01')
+  await page.goto('/words/archive?m=2023-01')
   await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
   await page.keyboard.press('/')
   await page.keyboard.type('yesterday 12')
@@ -352,7 +352,7 @@ test('works by keyboard alone', async ({ page }) => {
 })
 
 test('addresses that lead nowhere say so', async ({ page }) => {
-  await page.goto('/play/past/99999')
+  await page.goto('/words/play/past/99999')
   await expect(page.getByRole('heading', { name: 'There is no puzzle here' })).toBeVisible()
   await page.goto('/nowhere')
   await expect(page.getByRole('heading', { name: 'There is no such page' })).toBeVisible()

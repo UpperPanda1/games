@@ -1,0 +1,133 @@
+/* Two squares as large as the window allows, under each other or side by side. Nothing scrolls.
+   The numbers are what is not icon: the heading, the names, the footer and the gaps. */
+.page {
+  --icon: clamp(120px, min(100vw - 64px, (100dvh - 262px) / 2), 280px);
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-24);
+  padding: var(--space-16);
+}
+
+.games {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+
+.game {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-8);
+  border-radius: var(--corner-panel);
+  font-size: var(--size-20);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.game:focus-visible {
+  outline-offset: 6px;
+}
+
+/* Everything in the icon follows from its side. */
+.icon {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--icon) * 0.04);
+  width: var(--icon);
+  height: var(--icon);
+  padding: calc(var(--icon) * 0.1);
+  border: 1px solid var(--line);
+  border-radius: var(--corner-panel);
+  background: var(--surface);
+}
+
+.game:hover .icon {
+  border-color: var(--control);
+}
+
+.game:active .icon {
+  background: var(--raised);
+}
+
+.icon span {
+  display: grid;
+  place-items: center;
+  border: 2px solid transparent;
+  border-radius: var(--corner-button);
+  font-size: calc(var(--icon) * 0.24);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* As after a guess: right, wrong place, not in the word, right. */
+.icon[data-game="WORD"] span {
+  background: var(--right);
+  color: var(--on-right);
+}
+
+.icon[data-game="WORD"] span:nth-child(2) {
+  border-color: var(--near-edge);
+  background: var(--near-fill);
+  color: var(--on-near);
+}
+
+.icon[data-game="WORD"] span:nth-child(3) {
+  background: var(--absent);
+  color: var(--on-absent);
+}
+
+.icon[data-game="2048"] span:nth-child(1) {
+  background: var(--tile-2);
+  color: var(--on-tile-2);
+}
+
+.icon[data-game="2048"] span:nth-child(2) {
+  background: var(--tile-4);
+  color: var(--on-tile-4);
+}
+
+.icon[data-game="2048"] span:nth-child(3) {
+  background: var(--tile-6);
+  color: var(--on-tile-6);
+}
+
+.icon[data-game="2048"] span:nth-child(4) {
+  background: var(--tile-9);
+  color: var(--on-tile-9);
+}
+
+.foot {
+  padding: 0 var(--space-16) calc(var(--space-8) + env(safe-area-inset-bottom));
+  color: var(--muted);
+  font-size: var(--size-14);
+  text-align: center;
+}
+
+.foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-8);
+}
+
+/* Side by side where the window is wider than high. */
+@media (min-aspect-ratio: 1 / 1) {
+  .page {
+    --icon: clamp(120px, min((100vw - 96px) / 2, 100dvh - 214px), 280px);
+  }
+  .games {
+    flex-direction: row;
+    gap: var(--space-48);
+  }
+}

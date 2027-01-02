@@ -23,7 +23,7 @@ const offline = () => {
 }
 
 /** Opens the site as a new page load does: nothing in memory, only what the device kept. */
-function open(path = '/archive') {
+function open(path = '/words/archive') {
   const client = createQueryClient({ retryDelay: 0 })
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   return render(
@@ -110,7 +110,7 @@ describe('when the puzzles are switched off', () => {
   it('leaves a way out of a game', async () => {
     const off = { error: { code: 'pack_off', message: 'These puzzles are not available' } }
     respond = () => Response.json(off, { status: 404 })
-    open('/play/past/1')
+    open('/words/play/past/1')
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Go to the archive' })).toBeTruthy()
   })

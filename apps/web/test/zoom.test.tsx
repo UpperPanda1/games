@@ -36,7 +36,9 @@ describe('zooming the puzzle', () => {
   const open = async () => {
     render(
       <QueryClientProvider client={createQueryClient({ retryDelay: 0 })}>
-        <RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/play/past/5'] })} />
+        <RouterProvider
+          router={createMemoryRouter(routes, { initialEntries: ['/words/play/past/5'] })}
+        />
       </QueryClientProvider>,
     )
     await screen.findByRole('group', { name: 'Keyboard' })

@@ -10,7 +10,7 @@ export async function answersFrom(page: Page): Promise<string[]> {
 
 /** Opens a puzzle, and waits until it takes letters and can judge a word. */
 export async function openPuzzle(page: Page, no: number) {
-  await page.goto(`/play/past/${no}`, { waitUntil: 'networkidle' })
+  await page.goto(`/words/play/past/${no}`, { waitUntil: 'networkidle' })
   await expect(page.getByRole('group', { name: 'Keyboard' })).toBeVisible()
 }
 

@@ -13,7 +13,9 @@ export interface Section {
 export interface Game {
   name: string
   /** Stands in front of every address of the game. */
-  base: '' | '/2048'
+  base: '/words' | '/2048'
+  /** Four letters or digits, the tiles of its icon. */
+  icon: string
   /** The parts of the game, in the order of the bar and the menu. */
   sections: readonly Section[]
   /** Addresses of a game in play, which can need the whole window. */
@@ -28,7 +30,8 @@ const STATS: Section = { name: 'Stats', to: '/stats', own: /^\/stats$/ }
 
 export const WORDS: Game = {
   name: SITE_NAME,
-  base: '',
+  base: '/words',
+  icon: 'WORD',
   sections: [
     { name: 'Play', to: '/', own: /^\/(play\/|$)/ },
     { name: 'Archive', to: '/archive', own: /^\/archive$/ },
@@ -43,6 +46,7 @@ export const WORDS: Game = {
 export const GAME_2048: Game = {
   name: '2048',
   base: '/2048',
+  icon: '2048',
   sections: [{ name: 'Play', to: '/', own: /^\/$/ }, ROOMS, FRIENDS, STATS],
   playing: /^\/($|r\/)/,
   lasting: /^\/$/,
@@ -50,16 +54,20 @@ export const GAME_2048: Game = {
 
 export const GAMES = [WORDS, GAME_2048]
 
+/** Whether this is a page of the game. The landing page and the owner's page are of none. */
+export const isIn = ({ base }: Game, pathname: string): boolean =>
+  pathname === base || pathname.startsWith(`${base}/`)
+
+/** A page that belongs to no game looks like one of the word game. */
 export const gameAt = (pathname: string): Game =>
-  /^\/2048(\/|$)/.test(pathname) ? GAME_2048 : WORDS
+  GAMES.find((game) => isIn(game, pathname)) ?? WORDS
 
 /** The full address of a page of a game. */
-export const at = ({ base }: Game, path: string): string =>
-  base !== '' && path === '/' ? base : base + path
+export const at = ({ base }: Game, path: string): string => (path === '/' ? base : base + path)
 
 /** The part of an address after the game. */
-export const inside = ({ base }: Game, pathname: string): string =>
-  pathname.slice(base.length) || '/'
+export const inside = (game: Game, pathname: string): string =>
+  isIn(game, pathname) ? pathname.slice(game.base.length) || '/' : pathname
 
 /** The game of this page, and the way to other pages in it. Links in shared pages need it. */
 export function useGame() {

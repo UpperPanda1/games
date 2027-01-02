@@ -142,7 +142,7 @@ function Report() {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          page: puzzle ? `/play/past/${puzzle}` : at('/about'),
+          page: puzzle ? at(`/play/past/${puzzle}`) : at('/about'),
           text,
           ...(token && { human: token }),
         }),

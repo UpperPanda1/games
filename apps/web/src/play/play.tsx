@@ -13,7 +13,9 @@ import {
 } from '@games/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
+import { GameLink } from '../app/game-link.tsx'
+import { at, WORDS } from '../app/games.ts'
 import { Menu } from '../app/menu.tsx'
 import { PackProblem, Problem } from '../app/problem.tsx'
 import { useAccount } from '../lib/account.ts'
@@ -120,7 +122,7 @@ function Puzzle({ no, answer, pack, words }: Props) {
 
   const random = () => {
     const to = randomPuzzle(finishedGames(games, pack), pack.count, no)
-    navigate(`/play/past/${to}`, { state })
+    navigate(at(WORDS, `/play/past/${to}`), { state })
   }
 
   const entry = useGuessEntry({ count: guesses.length, open: status === 'playing', submit })
@@ -135,10 +137,10 @@ function Puzzle({ no, answer, pack, words }: Props) {
       <div className={styles.top}>
         <div className={styles.ways}>
           <Menu />
-          <Link className={controls.back} to={`/archive?m=${dayOf(no).slice(0, 7)}${filter}`}>
+          <GameLink className={controls.back} to={`/archive?m=${dayOf(no).slice(0, 7)}${filter}`}>
             <Arrow to="left" />
             Archive
-          </Link>
+          </GameLink>
         </div>
         <div className={styles.title}>
           <h1>#{no}</h1>
@@ -232,7 +234,7 @@ function Step({ no, last, state, children }: StepProps) {
     )
   }
   return (
-    <Link
+    <GameLink
       className={controls.button}
       to={`/play/past/${no}`}
       state={state}
@@ -240,7 +242,7 @@ function Step({ no, last, state, children }: StepProps) {
     >
       {children}
       <span className="sr-only"> puzzle, #{no}</span>
-    </Link>
+    </GameLink>
   )
 }
 
@@ -272,7 +274,7 @@ function Result({ state, finishedCount, no, answer, guesses, hard, words, next }
   const updateReady = useUpdateReady()
 
   const share = async () => {
-    const link = `${window.location.origin}/play/past/${no}`
+    const link = `${window.location.origin}${at(WORDS, `/play/past/${no}`)}`
     const text = shareText({ no, guesses, answer, hard, link, palette })
     try {
       await navigator.clipboard.writeText(text)
@@ -290,9 +292,9 @@ function Result({ state, finishedCount, no, answer, guesses, hard, words, next }
           Copy result
         </button>
         {next !== null && (
-          <Link className={controls.primary} to={`/play/past/${next}`} state={state}>
+          <GameLink className={controls.primary} to={`/play/past/${next}`} state={state}>
             Next: #{next}
-          </Link>
+          </GameLink>
         )}
       </div>
       <p className={`${controls.message} ${styles.copied}`} role="status">
@@ -305,8 +307,10 @@ function Result({ state, finishedCount, no, answer, guesses, hard, words, next }
       )}
       <div className={styles.links}>
         <FriendsResults no={no} answer={answer} />
-        {!account && finishedCount >= 3 && <Link to="/account">Sign in to sync your games</Link>}
-        <Link to={`/about?from=/play/past/${no}#report`}>Report a problem</Link>
+        {!account && finishedCount >= 3 && (
+          <GameLink to="/account">Sign in to sync your games</GameLink>
+        )}
+        <GameLink to={`/about?from=/play/past/${no}#report`}>Report a problem</GameLink>
         {updateReady && (
           <button type="button" onClick={() => updates.apply()}>
             Load the new version

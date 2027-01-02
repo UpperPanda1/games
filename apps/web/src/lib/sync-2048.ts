@@ -1,4 +1,4 @@
-import { GAME_2048, gameAt } from '../app/games.ts'
+import { GAME_2048, isIn } from '../app/games.ts'
 import { createSync } from './create-sync.ts'
 import {
   batch2048,
@@ -13,7 +13,7 @@ import {
 
 const games = createSync<string, Saved2048>({
   path: '/api/sync/2048',
-  active: () => gameAt(window.location.pathname) === GAME_2048,
+  active: () => isIn(GAME_2048, window.location.pathname),
   batch: batch2048,
   encode: encode2048,
   revision: revision2048,

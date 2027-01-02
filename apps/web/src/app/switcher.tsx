@@ -70,6 +70,9 @@ export function Switcher() {
             </Link>
           </li>
         ))}
+        <li>
+          <Link to="/">All games</Link>
+        </li>
       </ul>
     </div>
   )

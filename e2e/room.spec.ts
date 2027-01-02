@@ -16,7 +16,7 @@ test('two people play a room, and a refresh loses nothing', async ({
     line.connectToServer()
     lines.push(line)
   })
-  await ana.goto('/rooms')
+  await ana.goto('/words/rooms')
   await ana.getByLabel('Your name').fill('Ana')
   await ana.getByText('Easy words').click()
   await ana.getByText('3', { exact: true }).click()
@@ -91,7 +91,7 @@ test('two people play a room, and a refresh loses nothing', async ({
 })
 
 test('a room that is not there', async ({ page }) => {
-  await page.goto('/r/ZZZZZZ')
+  await page.goto('/words/r/ZZZZZZ')
   await page.getByLabel('Your name').fill('Ana')
   await page.getByRole('button', { name: 'Join' }).click()
   await expect(page.getByRole('heading', { name: 'This room is closed' })).toBeVisible()

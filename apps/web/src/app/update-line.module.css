@@ -1,0 +1,15 @@
+.update {
+  padding: var(--space-4) var(--space-16);
+  background: var(--raised);
+  text-align: center;
+}
+
+.update button {
+  min-height: 44px;
+  padding: 0 var(--space-8);
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}

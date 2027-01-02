@@ -60,7 +60,7 @@ function News({ news }: { news: { text: string } | null }) {
 const ROOM_POINT = "Join a friend's live room with one tap"
 /** What friends are good for, in each game. */
 const POINTS: Record<Game['base'], readonly string[]> = {
-  '': [
+  '/words': [
     'Compare everyone on one board: this week, averages, streaks, rooms',
     ROOM_POINT,
     'See how they did on a puzzle once you have finished it',
@@ -68,7 +68,7 @@ const POINTS: Record<Game['base'], readonly string[]> = {
   '/2048': [
     'Compare everyone on one board: this week, best scores, highest tiles, averages',
     'The same friends in both games, added only once',
-    `${ROOM_POINT}, for now with words`,
+    ROOM_POINT,
   ],
 }
 

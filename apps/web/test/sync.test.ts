@@ -39,6 +39,7 @@ const accept = ({ since, games }: Sent, extra: SyncedGame[] = []) =>
   Response.json({ rev: since + 1, games: encodeGames([...games, ...extra]) })
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/words')
   setAccount(null)
   window.dispatchEvent(new StorageEvent('storage', { key: null }))
   sent = []

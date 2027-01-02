@@ -276,7 +276,7 @@ function Reports({ adminKey, overview: { reports }, onAnswer }: PartProps) {
           <li key={id}>
             <span className={styles.note}>
               {WHEN.format(sentAt)},{' '}
-              {/^\/play\/past\/\d+$/.test(page) ? <Link to={page}>{page}</Link> : page}
+              {/^(\/words)?\/play\/past\/\d+$/.test(page) ? <Link to={page}>{page}</Link> : page}
             </span>
             <p>{text}</p>
             <button

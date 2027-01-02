@@ -1,6 +1,7 @@
 import { answerAt, dayOf, numberOf, type Pack, statusOf } from '@games/core'
 import { memo } from 'react'
 import { Link } from 'react-router'
+import { at, WORDS } from '../app/games.ts'
 import type { Games } from '../lib/games.ts'
 import styles from './archive.module.css'
 
@@ -91,7 +92,7 @@ export const Month = memo(function Month(props: Props) {
             <li key={iso + i} style={place}>
               <Link
                 className={`${styles.day} ${styles[shown] ?? ''}`}
-                to={`/play/past/${no}`}
+                to={at(WORDS, `/play/past/${no}`)}
                 // The game hands it back, so that the filter is still on afterwards.
                 state={{ show: only }}
                 data-no={no}

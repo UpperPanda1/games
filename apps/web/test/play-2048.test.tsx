@@ -160,6 +160,30 @@ describe('a game of 2048', () => {
     expect(playing()[1]?.n).toBe(21)
   })
 
+  it('takes a flick that is over before the browser has told of any way', async () => {
+    const moves = movesOf(2, 21)
+    save2048(idOf(2), savedOf(2, moves.slice(0, 20)))
+    open()
+    const area = await board()
+    const [x, y] = { u: [0, -40], r: [40, 0], d: [0, 40], l: [-40, 0] }[moves[20] as Letter] ?? []
+    const at = (far: 0 | 1) => ({
+      clientX: 100 + (x ?? 0) * far,
+      clientY: 100 + (y ?? 0) * far,
+      isPrimary: true,
+      button: 0,
+    })
+    // A tap is none, and neither is a touch that the browser took for itself.
+    fireEvent.pointerDown(area, { ...at(0), buttons: 1 })
+    fireEvent.pointerUp(area, at(0))
+    fireEvent.pointerDown(area, { ...at(0), buttons: 1 })
+    fireEvent.pointerCancel(area, at(1))
+    fireEvent.pointerUp(area, at(1))
+    expect(playing()[1]?.n).toBe(20)
+    fireEvent.pointerDown(area, { ...at(0), buttons: 1 })
+    fireEvent.pointerUp(area, at(1))
+    expect(playing()[1]?.n).toBe(21)
+  })
+
   it('has a button for each direction, whatever the settings say', async () => {
     open()
     await board()
@@ -344,34 +368,34 @@ describe('the switch between the games', () => {
   }
 
   it('leads to the other game and back to the puzzle that was open', async () => {
-    const router = open('/play/past/7')
+    const router = open('/words/play/past/7')
     await screen.findByRole('group', { name: 'Keyboard' })
     await change('Word archive', '2048')
     expect(router.state.location.pathname).toBe('/2048')
     await board()
     await change('2048', 'Word archive')
-    expect(router.state.location.pathname).toBe('/play/past/7')
+    expect(router.state.location.pathname).toBe('/words/play/past/7')
   })
 
   it.each(['/stats', '/friends', '/settings', '/account', '/about', '/privacy'])(
     'stays on the same kind of page: %s',
     async (path) => {
       answers['/api/me'] = { account: null, open: true, human: null }
-      const router = open(path)
+      const router = open(`/words${path}`)
       await change('Word archive', '2048')
       expect(router.state.location.pathname).toBe(`/2048${path}`)
       await change('2048', 'Word archive')
-      expect(router.state.location.pathname).toBe(path)
+      expect(router.state.location.pathname).toBe(`/words${path}`)
     },
   )
 
   it('does not lead back into a room that was left', async () => {
-    const router = open('/r/ABCDEF')
-    for (const path of ['/play/past/8', '/r/ABCDEF', '/2048']) {
+    const router = open('/words/r/ABCDEF')
+    for (const path of ['/words/play/past/8', '/words/r/ABCDEF', '/2048']) {
       await act(() => router.navigate(path))
     }
     await change('2048', 'Word archive')
-    expect(router.state.location.pathname).toBe('/play/past/8')
+    expect(router.state.location.pathname).toBe('/words/play/past/8')
   })
 
   it('closes with Escape, and by a click elsewhere', async () => {
@@ -387,7 +411,7 @@ describe('the switch between the games', () => {
   })
 
   it('stands in the menu of a word puzzle too, where a phone hides the bar', async () => {
-    const router = open('/play/past/7')
+    const router = open('/words/play/past/7')
     await screen.findByRole('group', { name: 'Keyboard' })
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
     const games = screen.getByRole('navigation', { name: 'Games' })

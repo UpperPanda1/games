@@ -75,7 +75,7 @@ const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 describe('without an account', () => {
   it('says what friends are for, and comes back here after signing in', async () => {
     setAccount(null)
-    const router = open('/friends?add=ben_1')
+    const router = open('/words/friends?add=ben_1')
     expect(await screen.findByRole('heading', { name: 'ben_1 wants to be friends' })).toBeTruthy()
     expect(calls).toEqual([])
     fireEvent.click(screen.getByRole('link', { name: 'Sign in or create an account' }))
@@ -87,14 +87,14 @@ describe('without an account', () => {
 
   it('asks to sign in again when the session is over', async () => {
     answer = (path) => (path === '/api/friends' ? refusal(401, 'signed_out', 'Sign in') : undefined)
-    open('/friends')
+    open('/words/friends')
     expect(await screen.findByRole('link', { name: 'Sign in or create an account' })).toBeTruthy()
   })
 })
 
 describe('the friends page', () => {
   it('starts with a way to add someone', async () => {
-    open('/friends')
+    open('/words/friends')
     expect(await screen.findByRole('heading', { name: 'No friends yet' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Playing now' })).toBeNull()
     circle = { ...EMPTY, waiting: ['ben_1'] }
@@ -109,7 +109,7 @@ describe('the friends page', () => {
   it('says why someone could not be added, and keeps the name', async () => {
     answer = (_, { method }) =>
       method === 'POST' ? refusal(404, 'no_player', 'Nobody has this username') : undefined
-    open('/friends')
+    open('/words/friends')
     const box = await screen.findByLabelText('Add by username')
     fireEvent.change(box, { target: { value: 'nobody' } })
     press('Add')
@@ -119,7 +119,7 @@ describe('the friends page', () => {
 
   it('shows requests first, and counts them in the bar', async () => {
     circle = { ...EMPTY, asked: [{ username: 'ben_1', name: 'Ben' }] }
-    open('/friends')
+    open('/words/friends')
     expect(await screen.findByRole('heading', { name: 'Someone wants to be friends' })).toBeTruthy()
     expect(screen.getByRole('link', { name: /^Friends\s*1 waiting for an answer$/ })).toBeTruthy()
     circle = { ...EMPTY, friends: [BEN] }
@@ -131,7 +131,7 @@ describe('the friends page', () => {
 
   it('says what became of a request, where the focus goes too', async () => {
     circle = { ...EMPTY, asked: [{ username: 'ben_1', name: 'Ben' }] }
-    open('/friends')
+    open('/words/friends')
     await screen.findByRole('heading', { name: 'Someone wants to be friends' })
     circle = { ...EMPTY, friends: [BEN] }
     press('Accept ben_1')
@@ -141,7 +141,7 @@ describe('the friends page', () => {
 
   it('lists whom you turned down, and lets them back', async () => {
     circle = { ...EMPTY, declined: ['ben_1'] }
-    open('/friends')
+    open('/words/friends')
     expect(await screen.findByRole('heading', { name: 'Turned down' })).toBeTruthy()
     circle = { ...EMPTY, asked: [{ username: 'ben_1', name: 'Ben' }] }
     press('Let ben_1 ask again')
@@ -150,14 +150,14 @@ describe('the friends page', () => {
   })
 
   it('shows no other text from a link than a username', async () => {
-    open(`/friends?add=${encodeURIComponent('Your account is locked. Call us')}`)
+    open(`/words/friends?add=${encodeURIComponent('Your account is locked. Call us')}`)
     await screen.findByRole('heading', { name: 'No friends yet' })
     expect(screen.queryByText(/locked/)).toBeNull()
   })
 
   it('declines', async () => {
     circle = { ...EMPTY, asked: [{ username: 'ben_1', name: 'Ben' }] }
-    open('/friends')
+    open('/words/friends')
     await screen.findByRole('heading', { name: 'Someone wants to be friends' })
     press('Decline ben_1')
     await waitFor(() => expect(calls.at(-1)).toBe('POST /api/friends/ben_1/decline {}'))
@@ -172,18 +172,18 @@ describe('the friends page', () => {
         { code: null, game: 'words', players: 1, playing: false, friends: ['dev'] },
       ],
     }
-    open('/friends')
+    open('/words/friends')
     const live = (await screen.findByRole('heading', { name: 'Playing now' })).closest('section')
     if (!live) throw new Error('No section')
     expect(within(live).getByText('Words, in a game, 3 people')).toBeTruthy()
     const join = within(live).getByRole('link', { name: 'Join Ben and Cleo' })
-    expect(join.getAttribute('href')).toBe('/r/K7MPQ2')
+    expect(join.getAttribute('href')).toBe('/words/r/K7MPQ2')
     expect(within(live).getByText('Locked')).toBeTruthy()
     expect(within(live).getAllByRole('link')).toHaveLength(1)
   })
 
   it('hides the own room on request', async () => {
-    open('/friends')
+    open('/words/friends')
     const box = await screen.findByLabelText('Friends see the room I am in and can join')
     circle = { ...EMPTY, showRooms: false }
     fireEvent.click(box)
@@ -193,7 +193,7 @@ describe('the friends page', () => {
 
   it('says when it cannot load, and can try again', async () => {
     answer = (path) => (path === '/api/friends' ? refusal(500, 'x', 'Something broke') : undefined)
-    open('/friends')
+    open('/words/friends')
     expect(await screen.findByRole('heading', { name: 'Your friends did not load' })).toBeTruthy()
     answer = () => undefined
     press('Try again')
@@ -217,7 +217,7 @@ describe('the leaderboard', () => {
 
   it('sets every figure of everyone side by side, and ranks by the one you choose', async () => {
     circle = { ...EMPTY, friends: [BEN, { ...cleo, roomsPlayed: 3, roomsWon: 2 }] }
-    open('/friends')
+    open('/words/friends')
     await screen.findByRole('heading', { name: 'Leaderboard' })
     expect(sorted()).toEqual(['This week descending'])
     expect(rows()).toEqual([
@@ -245,7 +245,7 @@ describe('the leaderboard', () => {
 
 describe('without friends', () => {
   it('there is no board, only the way to get some', async () => {
-    open('/friends')
+    open('/words/friends')
     expect(await screen.findByRole('heading', { name: 'No friends yet' })).toBeTruthy()
     expect(screen.queryByRole('table')).toBeNull()
   })
@@ -257,7 +257,7 @@ describe('one friend', () => {
   })
 
   it('goes after a second look, from the list and the board', async () => {
-    open('/friends')
+    open('/words/friends')
     await screen.findByRole('button', { name: 'Remove Ben' })
     press('Remove Ben')
     expect(calls.some((call) => call.startsWith('DELETE'))).toBe(false)
@@ -274,7 +274,7 @@ describe('one friend', () => {
 
   it('stays when the server does not answer', async () => {
     answer = (_, { method }) => (method === 'DELETE' ? refusal(500, '', 'Broken') : undefined)
-    open('/friends')
+    open('/words/friends')
     await screen.findByRole('button', { name: 'Remove Ben' })
     press('Remove Ben')
     press('Yes, remove')
@@ -282,14 +282,14 @@ describe('one friend', () => {
   })
 
   it('has no page any more, and an old link leads to everyone', async () => {
-    const router = open('/friends/ben_1')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/friends'))
+    const router = open('/words/friends/ben_1')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/words/friends'))
   })
 })
 
 describe('elsewhere on the site', () => {
   it('a sync brings the number of requests', async () => {
-    open('/archive')
+    open('/words/archive')
     await act(() => syncGames())
     expect(await screen.findByRole('link', { name: /^Friends\s*2 waiting/ })).toBeTruthy()
     act(() => setAccount(null))
@@ -305,7 +305,7 @@ describe('elsewhere on the site', () => {
             { username: 'cleo', name: 'Cleo', guesses: Array(6).fill('crane') },
           ])
         : undefined
-    open('/play/past/90')
+    open('/words/play/past/90')
     fireEvent.click(await screen.findByRole('button', { name: 'How friends did' }))
     const sheet = screen.getByRole('dialog', { name: 'Friends on #90' })
     expect(await within(sheet).findByText('Solved in 2')).toBeTruthy()
@@ -319,7 +319,7 @@ describe('elsewhere on the site', () => {
       friends: [BEN],
       rooms: [{ code: 'K7MPQ2', game: 'words', players: 8, playing: false, friends: ['ben_1'] }],
     }
-    open('/rooms')
+    open('/words/rooms')
     expect(await screen.findByRole('heading', { name: 'Playing now' })).toBeTruthy()
     expect(screen.getByText('Full')).toBeTruthy()
   })

@@ -1,6 +1,8 @@
 import { dayOf, findPuzzles } from '@games/core'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
+import { GameLink } from '../app/game-link.tsx'
+import { at, WORDS } from '../app/games.ts'
 import { longDate, today } from '../lib/dates.ts'
 import controls from '../ui/controls.module.css'
 import styles from './archive.module.css'
@@ -26,7 +28,7 @@ export function Jump({ count }: { count: number }) {
     event.preventDefault()
     const results = findPuzzles(input.current?.value ?? '', { count, today: today() })
     const [only, second] = results
-    if (only !== undefined && second === undefined) navigate(`/play/past/${only}`)
+    if (only !== undefined && second === undefined) navigate(at(WORDS, `/play/past/${only}`))
     else setFound(results)
   }
 
@@ -50,9 +52,9 @@ export function Jump({ count }: { count: number }) {
         {found?.length === 0 && 'No puzzle matches that. Try a number or a date like 2024-05-16.'}
         {found && found.length > 1 && 'Which one? '}
         {found?.map((no) => (
-          <Link key={no} className={controls.button} to={`/play/past/${no}`}>
+          <GameLink key={no} className={controls.button} to={`/play/past/${no}`}>
             {longDate(dayOf(no))}
-          </Link>
+          </GameLink>
         ))}
       </p>
     </>

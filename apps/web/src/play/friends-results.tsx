@@ -1,6 +1,6 @@
 import { type FriendResult, mark, statusOf } from '@games/core'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router'
+import { GameLink } from '../app/game-link.tsx'
 import { useAccount } from '../lib/account.ts'
 import { fetchOwn } from '../lib/friends.ts'
 import controls from '../ui/controls.module.css'
@@ -32,9 +32,9 @@ function Results({ no, answer }: { no: number; answer: string }) {
     return (
       <>
         <p>None of your friends has finished this one yet.</p>
-        <Link className={controls.button} to="/friends">
+        <GameLink className={controls.button} to="/friends">
           Go to your friends
-        </Link>
+        </GameLink>
       </>
     )
   }

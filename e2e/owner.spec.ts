@@ -6,7 +6,7 @@ test('the owner corrects a day and switches the puzzles off and on', async ({
   browser,
 }, info) => {
   const visitor = await (await browser.newContext()).newPage()
-  await visitor.goto('/archive')
+  await visitor.goto('/words/archive')
   await expect(visitor.getByRole('heading', { name: 'Archive' })).toBeVisible()
 
   await page.goto('/admin')
@@ -36,7 +36,7 @@ test('the owner corrects a day and switches the puzzles off and on', async ({
   try {
     // Someone new, and someone whose device has a copy that is due for a refresh.
     const newcomer = await (await browser.newContext()).newPage()
-    await newcomer.goto('/archive')
+    await newcomer.goto('/words/archive')
     await expect(newcomer.getByText('These puzzles are not available.')).toBeVisible()
     await visitor.evaluate(() => {
       const [, body] = localStorage.getItem('pack:past')?.split(' ') ?? []
@@ -46,7 +46,7 @@ test('the owner corrects a day and switches the puzzles off and on', async ({
     await expect(visitor.getByText('These puzzles are not available.')).toBeVisible()
     expect(await visitor.evaluate(() => localStorage.getItem('pack:past'))).toBeNull()
 
-    await newcomer.goto('/rooms')
+    await newcomer.goto('/words/rooms')
     await newcomer.getByLabel('Your name').fill('Ana')
     await newcomer.getByRole('button', { name: 'Create room' }).click()
     await expect(newcomer.getByRole('alert')).toBeVisible()

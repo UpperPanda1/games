@@ -7,6 +7,7 @@ import {
 } from '@games/core'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { at, WORDS } from '../app/games.ts'
 import { problemText } from '../lib/problem-text.ts'
 import { Dialog } from '../ui/dialog.tsx'
 import { Zoom } from '../ui/zoom.tsx'
@@ -62,7 +63,7 @@ function LiveRoomPage({ code, name }: { code: string; name: string }) {
   const { phase } = view
   const leave = () => {
     send({ type: 'leave' })
-    navigate('/rooms')
+    navigate(at(WORDS, '/rooms'))
   }
   const round = 'round' in phase ? `, round ${phase.round + 1} of ${view.config.rounds}` : ''
   return (

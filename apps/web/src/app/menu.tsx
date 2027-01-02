@@ -39,6 +39,11 @@ export function Menu() {
               </Link>
             </li>
           ))}
+          <li>
+            <Link className={styles.game} to="/">
+              All games
+            </Link>
+          </li>
         </ul>
       </nav>
       <nav aria-label="Menu">

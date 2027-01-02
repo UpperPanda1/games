@@ -119,7 +119,7 @@ function Signed({ account, shown }: { account: Account; shown: RefObject<number>
         <p className={styles.muted}>Signed in as {account.username}</p>
         <Saved />
       </div>
-      {typeof back === 'string' && /^(\/2048)?\/friends/.test(back) && (
+      {typeof back === 'string' && /^\/(words|2048)\/friends/.test(back) && (
         <div>
           <Link className={controls.primary} to={back}>
             Go on to your friends

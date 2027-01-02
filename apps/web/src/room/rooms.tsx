@@ -7,6 +7,7 @@ import { useCircle } from '../lib/friends.ts'
 import { request } from '../lib/queries.ts'
 import { Choices } from '../ui/choices.tsx'
 import controls from '../ui/controls.module.css'
+import { roomPath } from './code.ts'
 import { JoinForm } from './join-form.tsx'
 import { NameField } from './name-field.tsx'
 import { savedName, saveName } from './player.ts'
@@ -38,7 +39,7 @@ export function Rooms() {
       const created: { code: string } = await response.json()
       return created.code
     },
-    onSuccess: (created) => navigate(`/r/${created}`),
+    onSuccess: (created) => navigate(roomPath(created)),
   })
 
   const submit = (event: FormEvent) => {

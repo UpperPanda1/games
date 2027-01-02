@@ -60,7 +60,7 @@ const refusal = (status: number, code: string, message: string) => () =>
   Response.json({ error: { code, message } }, { status })
 const called = (path: string) => calls.filter((call) => call.path === path)
 
-function open(path = '/account') {
+function open(path = '/words/account') {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   const client = createQueryClient({ retryDelay: 0 })
   render(
@@ -451,7 +451,7 @@ describe('the account page', () => {
 
 describe('the way to the account', () => {
   it('is at the top of every screen', async () => {
-    open('/')
+    open('/words')
     expect(await screen.findByRole('link', { name: 'Sign in' })).toBeTruthy()
     setAccount(ANA)
     expect(await screen.findByRole('link', { name: 'Account' })).toBeTruthy()
@@ -459,7 +459,7 @@ describe('the way to the account', () => {
 
   it('shows after a few finished games, to guests only', async () => {
     for (const no of [1, 2, 3]) saveGame(no, { guesses: ['zebra'], hard: false, finishedAt: no })
-    open('/play/past/3')
+    open('/words/play/past/3')
     expect(await screen.findByRole('link', { name: /^Sign in to sync your games/ })).toBeTruthy()
   })
 })
@@ -467,7 +467,7 @@ describe('the way to the account', () => {
 describe('a board that went on elsewhere', () => {
   it('says so', async () => {
     saveGame(3, { guesses: ['crane'], hard: false, finishedAt: null })
-    open('/play/past/3')
+    open('/words/play/past/3')
     await screen.findByRole('group', { name: 'Keyboard' })
     expect(screen.queryByText(/another device/)).toBeNull()
     saveGame(3, { guesses: ['crane', 'slate'], hard: false, finishedAt: null })

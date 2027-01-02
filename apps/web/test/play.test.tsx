@@ -65,7 +65,7 @@ async function ready() {
 
 describe('playing a puzzle', () => {
   it('goes from the first letter to the result, by keyboard', async () => {
-    await open('/play/past/10')
+    await open('/words/play/past/10')
     await ready()
     guess('crane')
     expect(screen.getByRole('img', { name: /^Guess 1: C not in word, R wrong place/ })).toBeTruthy()
@@ -73,12 +73,12 @@ describe('playing a puzzle', () => {
     expect(await screen.findByRole('heading', { name: 'Solved in 2' })).toBeTruthy()
     expect(screen.queryByRole('group', { name: 'Keyboard' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Next: #11' }).getAttribute('href')).toBe(
-      '/play/past/11',
+      '/words/play/past/11',
     )
   })
 
   it('says how many words each guess left, once the game is over', async () => {
-    await open('/play/past/10')
+    await open('/words/play/past/10')
     await ready()
     guess('slate')
     expect(screen.queryByText(/^Words left/)).toBeNull()
@@ -88,7 +88,7 @@ describe('playing a puzzle', () => {
   })
 
   it('works by touch, and shows used letters on the keys after the reveal', async () => {
-    await open('/play/past/20')
+    await open('/words/play/past/20')
     await ready()
     for (const letter of 'crane') fireEvent.click(screen.getByRole('button', { name: letter }))
     fireEvent.click(screen.getByRole('button', { name: 'Enter' }))
@@ -98,7 +98,7 @@ describe('playing a puzzle', () => {
   })
 
   it('takes over a second to turn a row, and lets you type meanwhile', async () => {
-    await open('/play/past/21')
+    await open('/words/play/past/21')
     await ready()
     vi.useFakeTimers()
     guess('crane')
@@ -111,7 +111,7 @@ describe('playing a puzzle', () => {
   })
 
   it('tells the result of a guess at once when the next one follows quickly', async () => {
-    await open('/play/past/22')
+    await open('/words/play/past/22')
     await ready()
     vi.useFakeTimers()
     guess('crane')
@@ -126,7 +126,7 @@ describe('playing a puzzle', () => {
   })
 
   it('refuses short and unknown words without using a guess', async () => {
-    await open('/play/past/30')
+    await open('/words/play/past/30')
     await ready()
     guess('cra')
     expect(screen.getByText('Not enough letters')).toBeTruthy()
@@ -141,7 +141,7 @@ describe('playing a puzzle', () => {
   it.each(['ctrlKey', 'metaKey'])(
     'clears only the row being typed with %s and Backspace',
     async (held) => {
-      await open('/play/past/30')
+      await open('/words/play/past/30')
       await ready()
       guess('slate')
       for (const key of 'cran') fireEvent.keyDown(window, { key })
@@ -155,14 +155,14 @@ describe('playing a puzzle', () => {
   )
 
   it('shows the word after six wrong guesses', async () => {
-    await open('/play/past/40')
+    await open('/words/play/past/40')
     await ready()
     for (let i = 0; i < 6; i++) guess('crane')
     expect(await screen.findByRole('heading', { name: 'The word was ZEBRA' })).toBeTruthy()
   })
 
   it('leaves Enter to a focused button, and shortcuts to the browser', async () => {
-    await open('/play/past/50')
+    await open('/words/play/past/50')
     await ready()
     type('crane')
     fireEvent.keyDown(screen.getByRole('button', { name: 'Delete' }), { key: 'Enter' })
@@ -172,7 +172,7 @@ describe('playing a puzzle', () => {
 
   it('brings back an unfinished game, with hard mode as it started', async () => {
     saveGame(60, { guesses: ['crane'], hard: true, finishedAt: null })
-    await open('/play/past/60')
+    await open('/words/play/past/60')
     await ready()
     expect(screen.getByRole('img', { name: /^Guess 1/ })).toBeTruthy()
     const hard = screen.getByRole('button', { name: 'Hard mode on' })
@@ -183,7 +183,7 @@ describe('playing a puzzle', () => {
 
   it('keeps the mark of a game that was added to an account', async () => {
     saveGame(10, { guesses: ['crane'], hard: false, finishedAt: null, imported: true })
-    await open('/play/past/10')
+    await open('/words/play/past/10')
     await ready()
     guess('zebra')
     expect(currentGames().get(10)).toMatchObject({ imported: true, finishedAt: expect.any(Number) })
@@ -192,23 +192,23 @@ describe('playing a puzzle', () => {
   it('ends a game that a corrected word has solved, unless the server judged it', async () => {
     saveGame(10, { guesses: ['zebra'], hard: false, finishedAt: null })
     saveGame(11, { guesses: ['mango'], hard: false, finishedAt: null, sent: true })
-    const { router } = await open('/play/past/10')
+    const { router } = await open('/words/play/past/10')
     await waitFor(() => expect(currentGames().get(10)?.finishedAt).not.toBeNull())
     // Two tabs would otherwise change and send it in turns without end.
-    await act(() => router.navigate('/play/past/11'))
+    await act(() => router.navigate('/words/play/past/11'))
     await screen.findByRole('heading', { name: 'Solved in 1' })
     expect(currentGames().get(11)).toMatchObject({ finishedAt: null, sent: true })
   })
 
   it('does not take the focus when hard mode is switched with a click', async () => {
-    await open('/play/past/61')
+    await open('/words/play/past/61')
     await ready()
     const hard = screen.getByRole('button', { name: /^Hard mode/ })
     expect(fireEvent.pointerDown(hard)).toBe(false)
   })
 
   it('shakes for a refused word only, not for the good one after it', async () => {
-    await open('/play/past/62')
+    await open('/words/play/past/62')
     await ready()
     guess('qqqqq')
     expect(document.querySelectorAll('.shake')).toHaveLength(1)
@@ -218,7 +218,7 @@ describe('playing a puzzle', () => {
   })
 
   it('goes on when a refresh of the puzzles fails, unless they were switched off', async () => {
-    const { client } = await open('/play/past/63')
+    const { client } = await open('/words/play/past/63')
     await ready()
     const refresh = () =>
       act(async () => {
@@ -240,44 +240,44 @@ describe('playing a puzzle', () => {
   it('gets a new day that the copy on this device does not have yet', async () => {
     const copy = encodePack(PACK.slice(0, -1))
     localStorage.setItem('pack:past', `${Date.now()} ${copy}`)
-    await open(`/play/past/${PACK.length - 1}`)
+    await open(`/words/play/past/${PACK.length - 1}`)
     await ready()
     expect(screen.getByRole('heading', { name: `#${PACK.length - 1}` })).toBeTruthy()
   })
 
   it('says so when there is no such day, after asking once', async () => {
     localStorage.setItem('pack:past', `${Date.now()} ${encodePack(PACK)}`)
-    await open(`/play/past/${PACK.length}`)
+    await open(`/words/play/past/${PACK.length}`)
     expect(await screen.findByRole('heading', { name: 'There is no puzzle here' })).toBeTruthy()
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
   it('opens the next puzzle with an empty board', async () => {
-    const { router } = await open('/play/past/70')
+    const { router } = await open('/words/play/past/70')
     await ready()
     guess('zebra')
     fireEvent.click(await screen.findByRole('link', { name: 'Next: #71' }))
-    expect(router.state.location.pathname).toBe('/play/past/71')
+    expect(router.state.location.pathname).toBe('/words/play/past/71')
     expect(await screen.findAllByRole('img', { name: 'Empty row' })).toHaveLength(6)
   })
 
   it('walks through the days, played or not, and keeps the filter of the calendar', async () => {
     saveGame(101, { guesses: ['mango'], hard: false, finishedAt: 1 })
-    const { router } = await open('/play/past/100')
-    await act(() => router.navigate('/play/past/100', { state: { show: 'open' } }))
+    const { router } = await open('/words/play/past/100')
+    await act(() => router.navigate('/words/play/past/100', { state: { show: 'open' } }))
     fireEvent.click(await screen.findByRole('link', { name: 'Next puzzle, #101' }))
     expect(await screen.findByRole('heading', { name: '#101' })).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: 'Previous puzzle, #100' }))
     expect(await screen.findByRole('heading', { name: '#100' })).toBeTruthy()
     const archive = within(screen.getByRole('main')).getByRole('link', { name: 'Archive' })
-    expect(archive.getAttribute('href')).toBe('/archive?m=2021-09&show=open')
+    expect(archive.getAttribute('href')).toBe('/words/archive?m=2021-09&show=open')
   })
 
   it.each([
     [0, 'Previous', 'Next puzzle, #1'],
     [299, 'Next', 'Previous puzzle, #298'],
   ])('has one way to go from #%i', async (no, closed, way) => {
-    await open(`/play/past/${no}`)
+    await open(`/words/play/past/${no}`)
     expect(await screen.findByRole('link', { name: way })).toBeTruthy()
     expect(screen.getByRole('button', { name: closed })).toHaveProperty('disabled', true)
   })
@@ -291,20 +291,20 @@ describe('playing a puzzle', () => {
     saveGame(200, { guesses: ['crane'], hard: false, finishedAt: null })
     // Points at #120 itself, the first unfinished one from there.
     vi.spyOn(Math, 'random').mockReturnValue(119.5 / 300)
-    const { router } = await open('/play/past/120')
+    const { router } = await open('/words/play/past/120')
     fireEvent.click(await screen.findByRole('button', { name: 'Random' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/play/past/200'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/words/play/past/200'))
 
     // Nothing is left to finish, but the button still leads somewhere else.
     saveGame(120, { guesses: ['zebra'], hard: false, finishedAt: 1 })
     saveGame(200, { guesses: ['zebra'], hard: false, finishedAt: 1 })
     vi.spyOn(Math, 'random').mockReturnValue(200.5 / 300)
     fireEvent.click(await screen.findByRole('button', { name: 'Random' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/play/past/201'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/words/play/past/201'))
   })
 
   it('does not give the focus to a button beside the game when it is clicked', async () => {
-    await open('/play/past/61')
+    await open('/words/play/past/61')
     await ready()
     for (const button of [
       screen.getByRole('link', { name: /^Previous/ }),
@@ -319,21 +319,21 @@ describe('playing a puzzle', () => {
     const writeText = vi.fn(async () => {})
     vi.stubGlobal('navigator', { ...navigator, language: 'en', clipboard: { writeText } })
     saveGame(80, { guesses: ['crane', 'zebra'], hard: false, finishedAt: 1 })
-    await open('/play/past/80')
+    await open('/words/play/past/80')
     fireEvent.click(await screen.findByRole('button', { name: 'Copy result' }))
     expect(await screen.findByText('Copied')).toBeTruthy()
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('#80 2/6\n'))
   })
 
   it.each(['300', '-1', 'abc', '1e2', '99999'])('has no puzzle at %s', async (no) => {
-    await open(`/play/past/${no}`)
+    await open(`/words/play/past/${no}`)
     expect(await screen.findByRole('heading', { name: 'There is no puzzle here' })).toBeTruthy()
   })
 })
 
 describe('the archive', () => {
   it('opens on the newest month and offers the next puzzle', async () => {
-    await open('/archive')
+    await open('/words/archive')
     expect(await screen.findByRole('link', { name: '2022', current: true })).toBeTruthy()
     // Number 299 is April 14, 2022.
     const april = screen.getByRole('region', { name: 'April 2022' })
@@ -344,7 +344,7 @@ describe('the archive', () => {
     saveGame(250, { guesses: ['zebra'], hard: false, finishedAt: 1 })
     saveGame(251, { guesses: Array(6).fill('crane'), hard: false, finishedAt: 2 })
     saveGame(252, { guesses: ['crane', 'slate'], hard: false, finishedAt: null })
-    await open('/archive')
+    await open('/words/archive')
     await screen.findByRole('link', { name: /24 February 2022, number 250, solved in 1 guess$/ })
     screen.getByRole('link', { name: /number 251, not solved$/ })
     screen.getByRole('link', { name: /number 252, in progress, 2 guesses$/ })
@@ -352,7 +352,7 @@ describe('the archive', () => {
   })
 
   it('moves by day and month with the keys, across years', async () => {
-    const { router } = await open('/archive?m=2022-01')
+    const { router } = await open('/words/archive?m=2022-01')
     const day = async (no: number) =>
       (await screen.findByRole('link', { name: new RegExp(`number ${no},`) })) as HTMLElement
     const first = await day(196) // January 1, 2022
@@ -368,7 +368,7 @@ describe('the archive', () => {
   })
 
   it('opens a puzzle by date, and asks when a date can mean two days', async () => {
-    const { router } = await open('/archive')
+    const { router } = await open('/words/archive')
     const box = await screen.findByRole('textbox', { name: 'Puzzle number or date' })
     const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Open' }))
     fireEvent.keyDown(window, { key: '/' })
@@ -382,18 +382,18 @@ describe('the archive', () => {
     expect(screen.getByText(/^No puzzle matches that/)).toBeTruthy()
     fireEvent.change(box, { target: { value: '#12' } })
     submit()
-    await waitFor(() => expect(router.state.location.pathname).toBe('/play/past/12'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/words/play/past/12'))
   })
 
   it.each(['?m=1999-01', '?m=2022-13', '?m=x', '?m=2031-01'])('ignores %s', async (search) => {
-    await open(`/archive${search}`)
+    await open(`/words/archive${search}`)
     expect(await screen.findByRole('link', { name: '2022', current: true })).toBeTruthy()
   })
 
   it('says what went wrong and can try again', async () => {
     respond = () =>
       Response.json({ error: { code: 'x', message: 'Down for a moment' } }, { status: 500 })
-    await open('/archive')
+    await open('/words/archive')
     expect(await screen.findByText('Down for a moment.')).toBeTruthy()
     respond = () => new Response(encodePack(PACK))
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -405,7 +405,7 @@ describe('a new version of the site', () => {
   it('waits for the end of a puzzle', async () => {
     vi.spyOn(updates, 'ready').mockReturnValue(true)
     const apply = vi.spyOn(updates, 'apply').mockResolvedValue()
-    await open('/play/past/10')
+    await open('/words/play/past/10')
     await ready()
     expect(screen.queryByRole('button', { name: /new version/ })).toBeNull()
     guess('zebra')
@@ -415,25 +415,19 @@ describe('a new version of the site', () => {
   })
 })
 
-describe('the first page', () => {
+describe('the first page of the word game', () => {
   it('is the latest puzzle, with an address of its own', async () => {
-    const { router } = await open('/')
+    const { router } = await open('/words')
     await ready()
-    expect(router.state.location.pathname).toBe(`/play/past/${PACK.length - 1}`)
-  })
-
-  it('still knows links to a month of the calendar', async () => {
-    const { router } = await open('/?m=2022-01&show=won')
-    expect(await screen.findByRole('heading', { name: 'Archive' })).toBeTruthy()
-    expect(router.state.location.search).toBe('?m=2022-01&show=won')
+    expect(router.state.location.pathname).toBe(`/words/play/past/${PACK.length - 1}`)
   })
 
   it('opens the copy on the device when the server takes too long', async () => {
     localStorage.setItem('pack:past', `1 ${encodePack(PACK.slice(0, -1))}`)
     vi.stubGlobal('fetch', () => new Promise(() => {}))
-    const { router } = await open('/')
+    const { router } = await open('/words')
     await screen.findByRole('group', { name: 'Keyboard' }, { timeout: 3000 })
-    expect(router.state.location.pathname).toBe(`/play/past/${PACK.length - 2}`)
+    expect(router.state.location.pathname).toBe(`/words/play/past/${PACK.length - 2}`)
   })
 
   it('opens a day that came early, when the copy has all that have ended', async () => {
@@ -441,9 +435,9 @@ describe('the first page', () => {
     vi.setSystemTime(Date.parse('2022-04-14T13:00:00Z'))
     try {
       localStorage.setItem('pack:past', `1 ${encodePack(PACK.slice(0, -1))}`)
-      const { router } = await open('/')
+      const { router } = await open('/words')
       await ready()
-      expect(router.state.location.pathname).toBe(`/play/past/${PACK.length - 1}`)
+      expect(router.state.location.pathname).toBe(`/words/play/past/${PACK.length - 1}`)
     } finally {
       vi.useRealTimers()
     }
@@ -452,8 +446,8 @@ describe('the first page', () => {
   // The second copy is a minute old, which is new enough for every other page.
   it.each([1, Date.now() - 60_000])('asks for today before it opens an older copy', async (at) => {
     localStorage.setItem('pack:past', `${at} ${encodePack(PACK.slice(0, -1))}`)
-    const { router } = await open('/')
+    const { router } = await open('/words')
     await ready()
-    expect(router.state.location.pathname).toBe(`/play/past/${PACK.length - 1}`)
+    expect(router.state.location.pathname).toBe(`/words/play/past/${PACK.length - 1}`)
   })
 })

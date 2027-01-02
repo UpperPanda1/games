@@ -13,7 +13,7 @@ const stored = (page: Page) =>
   })
 
 test('the whole archive works without a network', async ({ page, context }, info) => {
-  await page.goto('/archive?m=2024-05')
+  await page.goto('/words/archive?m=2024-05')
   await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
   const answers = await answersFrom(page)
   await stored(page)
@@ -29,11 +29,11 @@ test('the whole archive works without a network', async ({ page, context }, info
   await expect(page.getByRole('heading', { name: 'Solved in 2' })).toBeVisible()
 
   // An address that was never opened, and pages with files of their own.
-  await page.goto('/play/past/5')
+  await page.goto('/words/play/past/5')
   await expect(page.getByRole('heading', { name: '#5', exact: true })).toBeVisible()
-  await page.goto('/stats')
+  await page.goto('/words/stats')
   await expect(page.getByText('Solved in 2', { exact: true })).toBeVisible()
-  await page.goto('/rooms')
+  await page.goto('/words/rooms')
   await page.getByLabel('Your name').fill('Ana')
   await page.getByRole('button', { name: 'Create room' }).click()
   await expect(page.getByRole('alert')).toHaveText('There is no connection')
@@ -75,7 +75,7 @@ test('a new version waits until the player reloads', async ({ page }, info) => {
     await page.reload()
     await expect(page.getByText('A new version is ready')).toBeVisible()
     await showsVersion('1')
-    await expect(page.getByRole('heading', { name: 'The puzzles did not load' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Choose a game' })).toBeVisible()
     await checkScreen(page, info, 'new-version')
     await page.getByRole('button', { name: 'Reload' }).click()
     await showsVersion('2')

@@ -123,7 +123,7 @@ const guess = (word: string) => {
 
 describe('joining by link', () => {
   it('asks for a name once, then opens the lobby', async () => {
-    await open('/r/k7mpq2')
+    await open('/words/r/k7mpq2')
     fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: ' Ana ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Join' }))
     expect(await screen.findByText('K7MPQ2')).toBeTruthy()
@@ -134,14 +134,14 @@ describe('joining by link', () => {
 
   it.each(['K7MPQ', 'K7MPQ0', 'IIIIII', 'K7MPQ2ZZ'])('knows that %s is no code', async (code) => {
     localStorage.setItem('player-name', 'Ana')
-    await open(`/r/${code}`)
+    await open(`/words/r/${code}`)
     expect(await screen.findByRole('heading', { name: 'This room is closed' })).toBeTruthy()
     expect(room.socket).toBeNull()
   })
 
   it('cannot start alone', async () => {
     localStorage.setItem('player-name', 'Ana')
-    await open('/r/K7MPQ2')
+    await open('/words/r/K7MPQ2')
     expect(await screen.findByRole('button', { name: 'Start' })).toHaveProperty('disabled', true)
     room.other({ type: 'join', token: 'b', name: 'Ben' })
     expect(screen.getByRole('button', { name: 'Start' })).toHaveProperty('disabled', false)
@@ -156,7 +156,7 @@ describe('joining by link', () => {
     ['removed', 'You are not in this room any more'],
   ] as const)('explains the ending "%s"', async (reason, title) => {
     localStorage.setItem('player-name', 'Ana')
-    await open('/r/K7MPQ2')
+    await open('/words/r/K7MPQ2')
     await screen.findByText('K7MPQ2')
     act(() => room.tell({ type: 'end', reason }))
     expect(screen.getByRole('heading', { name: title })).toBeTruthy()
@@ -166,7 +166,7 @@ describe('joining by link', () => {
 describe('a game', () => {
   async function started() {
     localStorage.setItem('player-name', 'Ana')
-    await open('/r/K7MPQ2')
+    await open('/words/r/K7MPQ2')
     await screen.findByText('K7MPQ2')
     room.other({ type: 'join', token: 'b', name: 'Ben' })
     fireEvent.click(screen.getByRole('button', { name: 'Start' }))
@@ -275,7 +275,7 @@ describe('a game', () => {
 describe('the host in charge', () => {
   async function lobby() {
     localStorage.setItem('player-name', 'Ana')
-    await open('/r/K7MPQ2')
+    await open('/words/r/K7MPQ2')
     await screen.findByText('K7MPQ2')
     room.other({ type: 'join', token: 'b', name: 'Ben' })
   }
@@ -342,7 +342,7 @@ describe('players with an account', () => {
     const fetch = vi.fn(async (_path: string, _init?: RequestInit) => Response.json(now))
     vi.stubGlobal('fetch', fetch)
     room.account = { id: 'a', username: 'ana' }
-    await open('/r/K7MPQ2')
+    await open('/words/r/K7MPQ2')
     await screen.findByText('K7MPQ2')
     const join = (name: string) =>
       room.other({
@@ -370,13 +370,13 @@ describe('the rooms page', () => {
       Response.json({ code: 'K7MPQ2' }, { status: 201 }),
     )
     vi.stubGlobal('fetch', fetch)
-    const router = await open('/rooms')
+    const router = await open('/words/rooms')
     fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Ana' } })
     fireEvent.click(screen.getByLabelText('Harder words'))
     fireEvent.click(screen.getByLabelText('7'))
     fireEvent.click(screen.getByRole('button', { name: 'Create room' }))
     expect(await screen.findByText('K7MPQ2')).toBeTruthy()
-    expect(router.state.location.pathname).toBe('/r/K7MPQ2')
+    expect(router.state.location.pathname).toBe('/words/r/K7MPQ2')
     expect(JSON.parse(String(fetch.mock.calls[0]?.[1].body))).toEqual({
       words: 'spicy',
       rounds: 7,
@@ -389,17 +389,17 @@ describe('the rooms page', () => {
     const body = { error: { code: 'slow_down', message: 'Too many new rooms' } }
     vi.stubGlobal('fetch', async () => Response.json(body, { status: 429 }))
     localStorage.setItem('player-name', 'Ana')
-    await open('/rooms')
+    await open('/words/rooms')
     fireEvent.click(await screen.findByRole('button', { name: 'Create room' }))
     expect(await screen.findByText('Too many new rooms')).toBeTruthy()
   })
 
   it('joins from a code or a whole link', async () => {
     localStorage.setItem('player-name', 'Ana')
-    const router = await open('/rooms')
+    const router = await open('/words/rooms')
     const box = await screen.findByLabelText('Have a code or a link?')
     fireEvent.change(box, { target: { value: 'https://games.test/r/k7mpq2/?ref=chat' } })
     fireEvent.click(screen.getByRole('button', { name: 'Join' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/r/K7MPQ2'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/words/r/K7MPQ2'))
   })
 })

@@ -21,7 +21,7 @@ async function signIn(page: Page, username: string, password = PASSWORD) {
 async function otherDevice(browser: Browser, username: string): Promise<Page> {
   const context = await browser.newContext({ extraHTTPHeaders: elsewhere() })
   const page = await context.newPage()
-  await page.goto('/account')
+  await page.goto('/words/account')
   await signIn(page, username)
   await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible()
   return page
@@ -31,14 +31,14 @@ const saved = (page: Page) => expect(page.getByText('All your games are saved'))
 
 test('one account on two devices', async ({ page: phone, browser }, info) => {
   const username = nameFor('two', info)
-  await phone.goto('/')
+  await phone.goto('/words')
   const answers = await answersFrom(phone)
   const answer = (no: number) => answers[no] ?? ''
 
   // Played before there was an account, and added only on request.
   await openPuzzle(phone, 1062)
   await guess(phone, answer(1062))
-  await phone.goto('/account')
+  await phone.goto('/words/account')
   await checkScreen(phone, info, 'sign-in')
   await phone.getByRole('button', { name: 'Create an account' }).click()
   await checkScreen(phone, info, 'sign-up')
@@ -47,7 +47,7 @@ test('one account on two devices', async ({ page: phone, browser }, info) => {
   await checkScreen(phone, info, 'account-import')
 
   const laptop = await otherDevice(browser, username)
-  await laptop.goto('/archive?m=2024-05')
+  await laptop.goto('/words/archive?m=2024-05')
   await expect(laptop.getByRole('link', { name: /number 1062, not played/ })).toBeVisible()
   await phone.getByRole('button', { name: 'Add 1 game' }).click()
   await expect(phone.getByText('Added 1 game')).toBeVisible()
@@ -59,20 +59,30 @@ test('one account on two devices', async ({ page: phone, browser }, info) => {
   // A finished game goes over by itself, and a started one when the page is left.
   await openPuzzle(laptop, 1063)
   await guess(laptop, 'stare')
-  await laptop.goto('/account')
+  await laptop.goto('/words/account')
   await saved(laptop)
   await openPuzzle(phone, 1063)
   await expect(phone.getByRole('img', { name: /^Guess 1/ })).toBeVisible()
   const sent = phone.waitForResponse((response) => response.url().endsWith('/api/sync/past'))
   await guess(phone, answer(1063))
   expect((await sent).status()).toBe(200)
-  await laptop.goto('/archive?m=2024-05')
+  await laptop.goto('/words/archive?m=2024-05')
   await expect(laptop.getByRole('link', { name: /number 1063, solved in 2/ })).toBeVisible()
 })
 
 test('playing without a network, then signing out', async ({ page, context }, info) => {
   const username = nameFor('off', info)
-  await page.goto('/archive')
+  // LOOKING: why Firefox does not save here.
+  const log = (text: string) => console.log(`ONLINE ${info.project.name} ${Date.now()} ${text}`)
+  page.on('console', (message) => log(message.text()))
+  page.on('request', (r) => r.url().includes('/api/') && log(`asks ${r.url()}`))
+  page.on('requestfailed', (r) => log(`failed ${r.url()} ${r.failure()?.errorText}`))
+  page.on('response', (r) => r.url().includes('/api/') && log(`${r.status()} ${r.url()}`))
+  await page.addInitScript(() => {
+    for (const type of ['online', 'offline'])
+      window.addEventListener(type, () => console.log(type, navigator.onLine))
+  })
+  await page.goto('/words/archive')
   await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
   const answers = await answersFrom(page)
   await page.evaluate(async () => {
@@ -80,14 +90,14 @@ test('playing without a network, then signing out', async ({ page, context }, in
     if (serviceWorker.controller) return
     await new Promise((done) => serviceWorker.addEventListener('controllerchange', done))
   })
-  await page.goto('/account')
+  await page.goto('/words/account')
   await signUp(page, username)
 
   await context.setOffline(true)
-  await page.goto('/play/past/900')
+  await page.goto('/words/play/past/900')
   await expect(page.getByRole('group', { name: 'Keyboard' })).toBeVisible()
   await guess(page, answers[900] ?? '')
-  await page.goto('/account')
+  await page.goto('/words/account')
   await expect(page.getByText('1 game is waiting to be saved')).toBeVisible()
   await checkScreen(page, info, 'account-offline')
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
@@ -97,19 +107,19 @@ test('playing without a network, then signing out', async ({ page, context }, in
   await saved(page)
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page.getByLabel('Username')).toBeVisible()
-  await page.goto('/stats')
+  await page.goto('/words/stats')
   await expect(page.getByText(/^Nothing here yet/)).toBeVisible()
 
-  await page.goto('/account')
+  await page.goto('/words/account')
   await signIn(page, username)
   await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible()
-  await page.goto('/play/past/900')
+  await page.goto('/words/play/past/900')
   await expect(page.getByRole('heading', { name: 'Solved in 1' })).toBeVisible()
 })
 
 test('downloading and deleting an account', async ({ page }, info) => {
   const username = nameFor('del', info)
-  await page.goto('/account')
+  await page.goto('/words/account')
   await signUp(page, username)
   await page.getByLabel('Name', { exact: true }).fill('Ana')
   await page.getByRole('button', { name: 'Save name' }).click()
@@ -119,9 +129,9 @@ test('downloading and deleting an account', async ({ page }, info) => {
   await page.getByRole('link', { name: 'Download everything' }).click()
   expect((await download).suggestedFilename()).toBe('my-games.json')
 
-  await page.goto('/rooms')
+  await page.goto('/words/rooms')
   await expect(page.getByLabel('Your name')).toHaveValue('Ana')
-  await page.goto('/account')
+  await page.goto('/words/account')
   await page.getByRole('button', { name: 'Delete account' }).click()
   await checkScreen(page, info, 'account-delete')
   await page.getByRole('button', { name: 'Yes, delete everything' }).click()
@@ -136,14 +146,14 @@ test('wrong passwords, a name that is gone, and a new password', async ({
   browser,
 }, info) => {
   const username = nameFor('pw', info)
-  await phone.goto('/account')
+  await phone.goto('/words/account')
   await signUp(phone, username)
   const laptop = await otherDevice(browser, username.toUpperCase())
 
   // Someone else wants the same name, then guesses.
   const context = await browser.newContext({ extraHTTPHeaders: elsewhere() })
   const thief = await context.newPage()
-  await thief.goto('/account')
+  await thief.goto('/words/account')
   await thief.getByRole('button', { name: 'Create an account' }).click()
   await thief.getByLabel('Username').fill(username)
   await thief.getByLabel('Password', { exact: true }).fill('another password')
@@ -175,7 +185,7 @@ test('wrong passwords, a name that is gone, and a new password', async ({
 })
 
 test('the privacy page', async ({ page }, info) => {
-  await page.goto('/archive')
+  await page.goto('/words/archive')
   await page.getByRole('link', { name: 'Privacy' }).click()
   await expect(page.getByRole('heading', { name: 'Privacy', exact: true })).toBeVisible()
   await checkScreen(page, info, 'privacy')

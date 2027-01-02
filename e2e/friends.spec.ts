@@ -14,7 +14,7 @@ test.use({ extraHTTPHeaders: async ({ browserName: _ }, use) => use(elsewhere())
 async function person(browser: Browser, username: string, name: string): Promise<Page> {
   const context = await browser.newContext({ extraHTTPHeaders: elsewhere() })
   const page = await context.newPage()
-  await page.goto('/account')
+  await page.goto('/words/account')
   await signUp(page, username)
   await page.getByLabel('Name', { exact: true }).fill(name)
   await page.getByRole('button', { name: 'Save name' }).click()
@@ -42,15 +42,15 @@ test('two people become friends, share a leaderboard and meet in a room', async 
   const answers = await answersFrom(ana)
   const answer = (no: number) => answers[no] ?? ''
 
-  await ana.goto('/friends')
+  await ana.goto('/words/friends')
   await expect(ana.getByRole('heading', { name: 'No friends yet' })).toBeVisible()
   await checkScreen(ana, info, 'friends-none')
 
   // Ana's link, opened by someone without an account, and then by Ben.
-  await visitor.goto(`/friends?add=${anas}`)
+  await visitor.goto(`/words/friends?add=${anas}`)
   await expect(visitor.getByRole('heading', { name: `${anas} wants to be friends` })).toBeVisible()
   await checkScreen(visitor, info, 'friends-invited')
-  await ben.goto(`/friends?add=${anas}`)
+  await ben.goto(`/words/friends?add=${anas}`)
   await ben.getByRole('button', { name: 'Send request' }).click()
   await expect(ben.getByRole('heading', { name: 'Waiting for an answer' })).toBeVisible()
 
@@ -68,11 +68,11 @@ test('two people become friends, share a leaderboard and meet in a room', async 
   await checkScreen(ben, info, 'friends-result')
 
   // Ben waits in a room, and Ana finds him there.
-  await ben.goto('/rooms')
+  await ben.goto('/words/rooms')
   await ben.getByRole('button', { name: 'Create room' }).click()
   await expect(ben.getByText(/^Your friends see this room/)).toBeVisible()
   await expect(async () => {
-    await ana.goto('/friends')
+    await ana.goto('/words/friends')
     await expect(ana.getByRole('heading', { name: 'Playing now' })).toBeVisible({ timeout: 1000 })
   }).toPass()
   const rows = ana.getByRole('table', { name: 'Leaderboard' }).getByRole('row')
@@ -105,20 +105,20 @@ test('two people become friends, share a leaderboard and meet in a room', async 
   await ana.getByRole('button', { name: 'Leave' }).click()
   await ben.getByRole('button', { name: 'Leave' }).click()
   await expect(async () => {
-    await ana.goto('/friends')
+    await ana.goto('/words/friends')
     await expect(ana.getByRole('heading', { name: 'Leaderboard' })).toBeVisible()
     await expect(ana.getByRole('heading', { name: 'Playing now' })).toHaveCount(0)
   }).toPass()
 
-  await ana.goto('/settings')
+  await ana.goto('/words/settings')
   await ana.getByText('Light', { exact: true }).click()
-  await ana.goto('/friends')
+  await ana.goto('/words/friends')
   await expect(ana.getByRole('heading', { name: 'Leaderboard' })).toBeVisible()
   await checkScreen(ana, info, 'friends-light')
   await ana.getByRole('button', { name: 'Remove Benedetta-Maximilian' }).click()
   await checkScreen(ana, info, 'friends-remove')
   await ana.getByRole('button', { name: 'Yes, remove' }).click()
   await expect(ana.getByRole('heading', { name: 'No friends yet' })).toBeVisible()
-  await ben.goto('/friends')
+  await ben.goto('/words/friends')
   await expect(ben.getByRole('heading', { name: 'No friends yet' })).toBeVisible()
 })

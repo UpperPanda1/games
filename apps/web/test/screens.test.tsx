@@ -44,7 +44,7 @@ describe('the calendar filter', () => {
   beforeEach(() => saveGame(250, { guesses: ['zebra'], hard: false, finishedAt: 1 }))
 
   it('steps the other days back, stays in the address and switches off again', async () => {
-    const router = open('/archive?m=2022-02')
+    const router = open('/words/archive?m=2022-02')
     const solved = await screen.findByRole('link', { name: /number 250, solved/ })
     const other = screen.getByRole('link', { name: /number 251, not played/ })
     const before = other.className
@@ -62,7 +62,7 @@ describe('the calendar filter', () => {
   })
 
   it('is still there after opening a day and going back', async () => {
-    const router = open('/archive?m=2022-02&show=open')
+    const router = open('/words/archive?m=2022-02&show=open')
     fireEvent.click(await screen.findByRole('link', { name: /number 251, not played/ }))
     await screen.findByRole('group', { name: 'Keyboard' })
     fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Archive' }))
@@ -70,7 +70,7 @@ describe('the calendar filter', () => {
   })
 
   it('ignores a filter that does not exist', async () => {
-    open('/archive?m=2022-02&show=nonsense')
+    open('/words/archive?m=2022-02&show=nonsense')
     const day = await screen.findByRole('link', { name: /number 251, not played/ })
     expect(day.className).not.toMatch(/aside/)
   })
@@ -78,7 +78,7 @@ describe('the calendar filter', () => {
 
 describe('the statistics page', () => {
   it('invites a new player to start', async () => {
-    open('/stats')
+    open('/words/stats')
     expect(await screen.findByText(/^Nothing here yet/)).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Pick a puzzle' })).toBeTruthy()
   })
@@ -89,7 +89,7 @@ describe('the statistics page', () => {
     saveGame(2, { guesses: ['crane', 'slate', 'zebra'], hard: false, finishedAt: now - 1 })
     saveGame(3, { guesses: Array(6).fill('crane'), hard: false, finishedAt: now })
     saveGame(4, { guesses: ['crane'], hard: false, finishedAt: null })
-    open('/stats')
+    open('/words/stats')
     const figure = async (name: string) =>
       (await screen.findByText(name)).parentElement?.querySelector('dd')?.textContent
     expect(await figure('Games finished')).toBe('3')
@@ -119,7 +119,7 @@ describe('the statistics page', () => {
       saveGame(no, { guesses: row, hard: false, finishedAt: no + 1 })
     }
     saveGame(40, { guesses: ['crane'], hard: false, finishedAt: null })
-    open('/stats')
+    open('/words/stats')
     const rows = (region: HTMLElement) =>
       within(region)
         .getAllByRole('row')
@@ -152,7 +152,7 @@ describe('the statistics page', () => {
 describe('a word that was corrected after the game', () => {
   it('counts a finished game as going on, everywhere', async () => {
     saveGame(7, { guesses: ['crane'], hard: false, finishedAt: 5 })
-    open('/archive?m=2021-06')
+    open('/words/archive?m=2021-06')
     await screen.findByRole('link', { name: /number 7, in progress/ })
     expect(screen.getByText(/300 to play/)).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Continue #7' })).toBeTruthy()
@@ -160,23 +160,23 @@ describe('a word that was corrected after the game', () => {
 
   it('counts an open game as finished, everywhere, and notes when', async () => {
     saveGame(7, { guesses: ['crane', 'zebra'], hard: false, finishedAt: null })
-    const router = open('/archive?m=2021-06')
+    const router = open('/words/archive?m=2021-06')
     await screen.findByRole('link', { name: /number 7, solved in 2/ })
     expect(screen.getByText(/1 of 300 finished/)).toBeTruthy()
     expect(screen.queryByRole('link', { name: /^Continue/ })).toBeNull()
-    await router.navigate('/play/past/7')
+    await router.navigate('/words/play/past/7')
     await screen.findByRole('heading', { name: 'Solved in 2' })
     await waitFor(() =>
       expect(JSON.parse(localStorage.getItem('game:past:7') ?? '').at).toBeGreaterThan(0),
     )
-    await router.navigate('/stats')
+    await router.navigate('/words/stats')
     expect(await screen.findByText('Games finished')).toBeTruthy()
   })
 })
 
 describe('settings', () => {
   it('keeps what another tab chose', async () => {
-    open('/settings')
+    open('/words/settings')
     await screen.findByRole('radio', { name: 'High' })
     localStorage.setItem('settings', '{"contrast":"high","keyboard":"large"}')
     window.dispatchEvent(new StorageEvent('storage', { key: 'settings' }))
@@ -193,7 +193,7 @@ describe('settings', () => {
   })
 
   it('puts every choice about looks on the page', async () => {
-    open('/settings')
+    open('/words/settings')
     fireEvent.click(await screen.findByRole('radio', { name: 'Outline' }))
     fireEvent.click(screen.getByRole('radio', { name: 'High' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Large' }))
@@ -206,18 +206,18 @@ describe('settings', () => {
   })
 
   it('is green and yellow until another color scheme is chosen, in words too', async () => {
-    const router = open('/settings')
+    const router = open('/words/settings')
     expect(await screen.findByRole('radio', { name: 'Green and yellow' })).toHaveProperty(
       'checked',
       true,
     )
-    await router.navigate('/about')
+    await router.navigate('/words/about')
     expect(await screen.findByText(/a green tile means .* a yellow one/)).toBeTruthy()
 
-    await router.navigate('/settings')
+    await router.navigate('/words/settings')
     fireEvent.click(await screen.findByRole('radio', { name: 'Blue and orange' }))
     expect(document.documentElement.dataset.palette).toBe('blue')
-    await router.navigate('/about')
+    await router.navigate('/words/about')
     expect(await screen.findByText(/a blue tile means .* an orange one/)).toBeTruthy()
   })
 
@@ -225,7 +225,7 @@ describe('settings', () => {
     // What a browser holds after changing only the colors, before solid became the default.
     localStorage.setItem('settings', '{"theme":"light","tiles":"outline","hard":"on"}')
     window.dispatchEvent(new StorageEvent('storage', { key: 'settings' }))
-    open('/settings')
+    open('/words/settings')
     expect(await screen.findByRole('radio', { name: 'Solid' })).toHaveProperty('checked', true)
     expect(document.documentElement.dataset).toMatchObject({ near: 'solid', theme: 'light' })
     expect(screen.getByRole('radio', { name: 'On' })).toHaveProperty('checked', true)
@@ -247,46 +247,46 @@ describe('the way back from the settings', () => {
   const goBack = async () => fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
 
   it('leads to the screen before, with its address', async () => {
-    const router = await openInBrowser('/archive?m=2022-02&show=open')
+    const router = await openInBrowser('/words/archive?m=2022-02&show=open')
     fireEvent.click(await screen.findByRole('link', { name: 'Settings' }))
     await goBack()
-    await waitFor(() => expect(router.state.location.pathname).toBe('/archive'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/words/archive'))
     expect(router.state.location.search).toBe('?m=2022-02&show=open')
     router.dispose()
   })
 
   it('is not lost by skipping to the content', async () => {
-    const router = await openInBrowser('/play/past/100')
+    const router = await openInBrowser('/words/play/past/100')
     fireEvent.click(await screen.findByRole('link', { name: 'Settings' }))
     const skip = await screen.findByRole('link', { name: 'Skip to content' })
     // The browser itself would jump to #content, a new entry that the router knows nothing about.
     expect(fireEvent.click(skip)).toBe(false)
     expect(document.activeElement?.id).toBe('content')
     await goBack()
-    await waitFor(() => expect(router.state.location.pathname).toBe('/play/past/100'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/words/play/past/100'))
     router.dispose()
   })
 
   it('leads to the first page when it was opened directly', async () => {
-    const router = await openInBrowser('/settings')
+    const router = await openInBrowser('/words/settings')
     // A second click on the same link replaces the entry and leaves nothing to go back to.
     fireEvent.click(await screen.findByRole('link', { name: 'Settings' }))
     await goBack()
-    await waitFor(() => expect(router.state.location.pathname).toBe('/play/past/299'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/words/play/past/299'))
     router.dispose()
   })
 })
 
 describe('a day with two answers', () => {
   it('says so after the game, not before', async () => {
-    open('/play/past/241')
+    open('/words/play/past/241')
     await screen.findByRole('group', { name: 'Keyboard' })
     expect(screen.queryByText(/AGORA/)).toBeNull()
   })
 
   it('names the other word once the game is over', async () => {
     saveGame(241, { guesses: ['zebra'], hard: false, finishedAt: 1 })
-    open('/play/past/241')
+    open('/words/play/past/241')
     expect(await screen.findByText(/AGORA/)).toBeTruthy()
   })
 })
@@ -299,20 +299,20 @@ describe('reporting a problem', () => {
       sent.push(JSON.parse(String(init.body)))
       return Response.json({ ok: true }, { status: 201 })
     }
-    open('/about?from=/play/past/62#report')
+    open('/words/about?from=/play/past/62#report')
     const box = await screen.findByRole('textbox', { name: /What is wrong with #62/ })
     expect(document.activeElement).toBe(box)
     fireEvent.change(box, { target: { value: 'Wrong word' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(await screen.findByText('Sent. Thank you')).toBeTruthy()
-    expect(sent).toEqual([{ page: '/play/past/62', text: 'Wrong word' }])
+    expect(sent).toEqual([{ page: '/words/play/past/62', text: 'Wrong word' }])
     expect(box).toHaveProperty('value', '')
   })
 
   it('keeps the words when sending fails', async () => {
     answer = (path) =>
       path === '/api/reports' ? refusal(429, 'slow_down', 'Wait a minute') : undefined
-    open('/about?from=/somewhere')
+    open('/words/about?from=/somewhere')
     const box = await screen.findByRole('textbox', { name: /^Report a problem/ })
     fireEvent.change(box, { target: { value: 'Hello' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -327,7 +327,7 @@ describe('the owner page', () => {
     count: 300,
     next: { no: 300, day: '2022-04-15' },
     due: 2,
-    reports: [{ id: 9, sentAt: 1, page: '/play/past/62', text: 'Wrong <b>word</b>' }],
+    reports: [{ id: 9, sentAt: 1, page: '/words/play/past/62', text: 'Wrong <b>word</b>' }],
   }
   let calls: { path: string; method: string; body: unknown }[]
 
@@ -406,8 +406,8 @@ describe('the owner page', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: 'Save #300' }))
     await screen.findByText('Saved #300')
-    await router.navigate('/')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/play/past/300'))
+    await router.navigate('/words')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/words/play/past/300'))
   })
 
   it('takes a second press to switch the puzzles off', async () => {

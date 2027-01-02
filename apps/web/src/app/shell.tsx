@@ -4,10 +4,11 @@ import { useAccount } from '../lib/account.ts'
 import { useWaiting } from '../lib/requests.ts'
 import { wakeWords } from '../lib/sync.ts'
 import { wake2048 } from '../lib/sync-2048.ts'
-import { updates, useUpdateReady } from '../lib/updates.ts'
+import { useUpdateReady } from '../lib/updates.ts'
 import { GAME_2048, notePlayed, useGame } from './games.ts'
 import styles from './shell.module.css'
 import { Switcher } from './switcher.tsx'
+import { UpdateLine } from './update-line.tsx'
 
 /** Without the browser's own jump, which would add an entry that the router cannot go back over. */
 function skip(event: MouseEvent) {
@@ -65,16 +66,7 @@ export function Shell() {
           {account && !account.ended ? 'Account' : 'Sign in'}
         </Link>
       </header>
-      <div role="status">
-        {updateReady && !playing && (
-          <p className={styles.update}>
-            A new version is ready.{' '}
-            <button type="button" onClick={() => updates.apply()}>
-              Reload
-            </button>
-          </p>
-        )}
-      </div>
+      <div role="status">{updateReady && !playing && <UpdateLine />}</div>
       <div className={styles.content} id="content" tabIndex={-1}>
         <Outlet />
       </div>

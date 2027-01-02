@@ -1,6 +1,8 @@
 import { dayOf, type FinishedGame, numberOf } from '@games/core'
 import { type KeyboardEvent, type ReactNode, useMemo, useRef } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
+import { GameLink } from '../app/game-link.tsx'
+import { at, WORDS } from '../app/games.ts'
 import { PackProblem } from '../app/problem.tsx'
 import { finishedGames, nextUnplayed, randomPuzzle } from '../lib/finished-games.ts'
 import { type Games, useGames } from '../lib/games.ts'
@@ -60,7 +62,8 @@ export function Archive() {
   const only = LOOKS.find(({ look }) => look === params.get('show'))?.look ?? null
 
   // Month and filter are in the address, so they survive opening a game and coming back.
-  const address = (m: string, show = only) => `?m=${m}${show ? `&show=${show}` : ''}`
+  const address = (m: string, show = only) =>
+    at(WORDS, `/archive?m=${m}${show ? `&show=${show}` : ''}`)
   const inYear = (y: number) => {
     const same = `${y}${month.slice(4)}`
     return address(same < FIRST_MONTH ? FIRST_MONTH : same > lastMonth ? lastMonth : same)
@@ -205,15 +208,15 @@ function Actions(props: { games: Games; finished: readonly FinishedGame[]; count
   const next = started ?? nextUnplayed(finished, count, finished[0]?.no ?? null)
   if (next === null) return null
 
-  const random = () => navigate(`/play/past/${randomPuzzle(finished, count)}`)
+  const random = () => navigate(at(WORDS, `/play/past/${randomPuzzle(finished, count)}`))
   return (
     <div className={styles.actions}>
       <button type="button" className={controls.button} onClick={random}>
         Random
       </button>
-      <Link className={controls.primary} to={`/play/past/${next}`}>
+      <GameLink className={controls.primary} to={`/play/past/${next}`}>
         {started === undefined ? `Play #${next}` : `Continue #${next}`}
-      </Link>
+      </GameLink>
     </div>
   )
 }

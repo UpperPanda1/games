@@ -2,10 +2,10 @@
   "id": "/",
   "name": "Word archive",
   "short_name": "Word archive",
-  "description": "Play every past daily word puzzle since June 2021, alone or in a room with friends.",
+  "description": "Two games in the browser: every daily word puzzle since June 2021, and 2048. Alone or in a room with friends.",
   "start_url": "/",
   "display": "standalone",
-  "shortcuts": [{ "name": "2048", "url": "/2048" }],
+  "shortcuts": [{ "name": "Word archive", "url": "/words" }, { "name": "2048", "url": "/2048" }],
   "background_color": "#0F1113",
   "theme_color": "#0F1113",
   "icons": [

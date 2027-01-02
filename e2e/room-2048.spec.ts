@@ -97,7 +97,7 @@ test('a game without a clock: playing, watching, leaving and coming back', async
 
   // The code of this game leads here from the other one too, and into the middle of a round.
   const cleo = await (await browser.newContext({ viewport: ana.viewportSize() })).newPage()
-  await enter(cleo, url.replace('/2048/r/', '/r/'), 'Cleo')
+  await enter(cleo, url.replace('/2048/r/', '/words/r/'), 'Cleo')
   await expect(cleo).toHaveURL(url)
   await expect(cleo.getByText('You are watching, and play from the next game')).toBeVisible()
 
