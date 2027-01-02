@@ -34,28 +34,33 @@ export function useMoves(move: (direction: Direction) => void) {
   }, [])
 
   const start = useRef<{ x: number; y: number } | null>(null)
+  /** Moves once for each touch, as soon as the finger has gone far enough. */
+  const swipe = ({ clientX, clientY }: PointerEvent) => {
+    if (!start.current) return
+    const x = clientX - start.current.x
+    const y = clientY - start.current.y
+    if (Math.max(Math.abs(x), Math.abs(y)) < FAR_ENOUGH) return
+    start.current = null
+    if (Math.abs(x) > Math.abs(y)) move(x > 0 ? 'r' : 'l')
+    else move(y > 0 ? 'd' : 'u')
+  }
+
   return {
     onPointerDown({ isPrimary, button, clientX, clientY, target }: PointerEvent) {
       // A second finger means that someone enlarges the page.
       const swipes = isPrimary && button === 0 && !(target as Element).closest('button, a')
       start.current = swipes ? { x: clientX, y: clientY } : null
     },
-    /** Acts on the way, not at the end, so that the tiles answer at once. Once for each touch. */
-    onPointerMove({ isPrimary, buttons, clientX, clientY }: PointerEvent) {
-      if (!start.current || !isPrimary) return
+    /** Acts on the way, not at the end, so that the tiles answer at once. */
+    onPointerMove(event: PointerEvent) {
+      if (!event.isPrimary) return
       // A mouse that was let go outside the window comes back with no button pressed.
-      if (buttons === 0) {
-        start.current = null
-        return
-      }
-      const x = clientX - start.current.x
-      const y = clientY - start.current.y
-      if (Math.max(Math.abs(x), Math.abs(y)) < FAR_ENOUGH) return
-      start.current = null
-      if (Math.abs(x) > Math.abs(y)) move(x > 0 ? 'r' : 'l')
-      else move(y > 0 ? 'd' : 'u')
+      if (event.buttons === 0) start.current = null
+      swipe(event)
     },
-    onPointerUp() {
+    /** A quick flick can be over before the browser has told of any way. */
+    onPointerUp(event: PointerEvent) {
+      if (event.isPrimary) swipe(event)
       start.current = null
     },
     onPointerCancel() {
