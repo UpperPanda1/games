@@ -7,8 +7,6 @@
   gap: var(--gap);
   width: var(--side);
   height: var(--side);
-  /* Whatever moves in here never makes the page lay itself out again, or scroll. */
-  contain: size layout style;
 }
 
 .row {
@@ -35,10 +33,7 @@
   left: 0;
   width: var(--cell);
   height: var(--cell);
-  /* In lengths, not in percent: a browser leaves a slide that depends on the size of its box to
-     the main thread. */
-  translate: calc(var(--column) * (var(--cell) + var(--gap)))
-    calc(var(--row) * (var(--cell) + var(--gap)));
+  translate: calc(var(--column) * (100% + var(--gap))) calc(var(--row) * (100% + var(--gap)));
   transition: translate 100ms ease-in-out;
 }
 
