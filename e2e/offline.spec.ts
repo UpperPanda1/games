@@ -61,7 +61,8 @@ async function serveVersions(page: Page, first = (worker: string) => worker) {
     if (path === 'index.html')
       return response.end(`${body}`.replace('<body', `<body data-version="${version}"`))
     if (path === 'sw.js') {
-      const worker = `${body}`.replace(/site-/, `site-${version}-`)
+      // Its version is twelve letters, and the caches are named after it.
+      const worker = `${body}`.replace(/"([0-9a-f]{12})"/, `"$1-${version}"`)
       return response.end(version === 1 ? first(worker) : worker)
     }
     response.end(body)

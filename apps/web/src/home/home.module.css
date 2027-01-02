@@ -136,3 +136,13 @@
     gap: var(--space-32);
   }
 }
+
+/* A phone on its side. */
+@media (max-height: 480px) and (min-aspect-ratio: 1 / 1) {
+  .page {
+    --icon: clamp(96px, min((100vw - 96px) / 2, 100dvh - 178px), 320px);
+  }
+  .main {
+    gap: var(--space-16);
+  }
+}
