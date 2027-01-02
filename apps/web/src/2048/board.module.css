@@ -7,6 +7,8 @@
   gap: var(--gap);
   width: var(--side);
   height: var(--side);
+  /* Whatever moves in here never makes the page lay itself out again, or scroll. */
+  contain: size layout style;
 }
 
 .row {
