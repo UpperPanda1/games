@@ -72,16 +72,6 @@ test('one account on two devices', async ({ page: phone, browser }, info) => {
 
 test('playing without a network, then signing out', async ({ page, context }, info) => {
   const username = nameFor('off', info)
-  // LOOKING: why Firefox does not save here.
-  const log = (text: string) => console.log(`ONLINE ${info.project.name} ${Date.now()} ${text}`)
-  page.on('console', (message) => log(message.text()))
-  page.on('request', (r) => r.url().includes('/api/') && log(`asks ${r.url()}`))
-  page.on('requestfailed', (r) => log(`failed ${r.url()} ${r.failure()?.errorText}`))
-  page.on('response', (r) => r.url().includes('/api/') && log(`${r.status()} ${r.url()}`))
-  await page.addInitScript(() => {
-    for (const type of ['online', 'offline'])
-      window.addEventListener(type, () => console.log(type, navigator.onLine))
-  })
   await page.goto('/words/archive')
   await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
   const answers = await answersFrom(page)
@@ -104,6 +94,10 @@ test('playing without a network, then signing out', async ({ page, context }, in
   await expect(page.getByRole('alert')).toHaveText('There is no connection')
 
   await context.setOffline(false)
+  // Firefox tells the page when a network comes back, but not when Playwright says so.
+  if (info.project.name === 'firefox') {
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  }
   await saved(page)
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page.getByLabel('Username')).toBeVisible()

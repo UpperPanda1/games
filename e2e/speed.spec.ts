@@ -221,21 +221,22 @@ test('a move shows at once, and no frame is lost', async ({ page }) => {
   })
 })
 
-for (const old of [true, false])
-  test(`the animation leaves the main thread alone${old ? ', as it was' : ''}`, async ({
-    page,
-    browser,
-  }) => {
+const PLACE = '[style*="--column"][style*="--row"]'
+const VARIANTS: Record<string, string> = {
+  now: '',
+  percent: `${PLACE} { translate: calc(var(--column) * (100% + var(--gap))) calc(var(--row) * (100% + var(--gap))) }`,
+  promoted: `${PLACE} { will-change: translate }`,
+  'slide only': `${PLACE} > [data-state] { animation: none }`,
+  'nothing moves': `${PLACE} { transition: none } ${PLACE} > [data-state] { animation: none }`,
+}
+for (const [variant, css] of Object.entries(VARIANTS))
+  test(`work of the animation: ${variant}`, async ({ page, browser }) => {
     const moves = await openGame(page)
-    if (old)
-      await page.evaluate(() => {
-        const sheet = new CSSStyleSheet()
-        const far = (way: string) => `calc(var(${way}) * (100% + var(--gap)))`
-        sheet.replaceSync(
-          `[style*="--column"] { translate: ${far('--column')} ${far('--row')} !important }`,
-        )
-        document.adoptedStyleSheets = [sheet]
-      })
+    await page.evaluate((css) => {
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(css)
+      document.adoptedStyleSheets = [sheet]
+    }, css)
     const cdp = await slowPhone(page)
     const before = await metricsOf(cdp)
     await browser.startTracing(page, {
@@ -252,22 +253,35 @@ for (const old of [true, false])
     const after = await metricsOf(cdp)
     const each = (name: string) =>
       Math.round((10_000 * ((after[name] ?? 0) - (before[name] ?? 0))) / moves.length) / 10
-    const count = (name: string) =>
-      Math.round((10 * trace.traceEvents.filter((e) => e.name === name).length) / moves.length) / 10
-    const animations = trace.traceEvents.filter(({ name }) => name === 'Animation')
-    report(`work for each move${old ? ', as it was' : ''}`, {
+    const named = (name: string) => trace.traceEvents.filter((e) => e.name === name)
+    const count = (name: string) => Math.round((10 * named(name).length) / moves.length) / 10
+    const failed: Record<string, number> = {}
+    for (const { args } of named('Animation')) {
+      const { data } = (args ?? {}) as { data?: { compositeFailed?: number } }
+      const why = String(data?.compositeFailed)
+      if (data && 'compositeFailed' in data) failed[why] = (failed[why] ?? 0) + 1
+    }
+    const sizes = named('UpdateLayoutTree').map(
+      ({ args }) => (args as { elementCount?: number } | undefined)?.elementCount ?? -1,
+    )
+    const names: Record<string, number> = {}
+    for (const { name, ph } of trace.traceEvents)
+      if (ph === 'X' || ph === 'b' || ph === 'B') names[name] = (names[name] ?? 0) + 1
+    report(`work, ${variant}`, {
       scriptMs: each('ScriptDuration'),
       layoutMs: each('LayoutDuration'),
       styleMs: each('RecalcStyleDuration'),
       taskMs: each('TaskDuration'),
+      mainFrames: count('AnimationFrame'),
       paints: count('Paint'),
       layouts: count('Layout'),
       styles: count('UpdateLayoutTree'),
-      animations: count('Animation'),
-      samples: [...new Set(animations.map(({ args }) => JSON.stringify(args)))].slice(0, 12),
-      names: [
-        ...new Set(trace.traceEvents.filter(({ name }) => /nimat/.test(name)).map((e) => e.name)),
-      ],
+      elements: spread(sizes),
+      failed,
+      names: Object.entries(names)
+        .sort(([, a], [, b]) => b - a)
+        .slice(0, 30)
+        .map(([name, n]) => `${name}:${Math.round((10 * n) / moves.length) / 10}`),
     })
   })
 
@@ -365,21 +379,21 @@ for (const mode of ['Best score in time', 'Long game'])
 test('a move in a full room is as quick as alone', async ({ page }) => {
   await roomFor(page, 'Long game', ['Ben', 'Cleo', 'Dario', 'Ela', 'Finn', 'Greta', 'Hanna'])
   await slowPhone(page)
-  const times = await page.evaluate(
-    async (keys) => {
-      const times: number[] = []
-      for (let i = 0; i < 60; i++) {
-        const key = keys[i % 2] ?? ''
-        const start = performance.now()
-        window.dispatchEvent(new KeyboardEvent('keydown', { key }))
-        await Promise.resolve()
-        times.push(performance.now() - start)
-        await new Promise((done) => setTimeout(done, 50))
-      }
-      return times
-    },
-    ['ArrowLeft', 'ArrowDown'],
-  )
+  const times = await page.evaluate(async (keys) => {
+    const times: number[] = []
+    const score = () => document.querySelector('main dd')?.textContent
+    for (let i = 0; i < 160; i++) {
+      const [key = '', before] = [keys[i % 4], score()]
+      const start = performance.now()
+      window.dispatchEvent(new KeyboardEvent('keydown', { key }))
+      await Promise.resolve()
+      const spent = performance.now() - start
+      // The others are keys that could not move anything.
+      if (score() !== before) times.push(spent)
+      await new Promise((done) => setTimeout(done, 30))
+    }
+    return times
+  }, Object.values(KEYS))
   report('a move among eight', spread(times))
 })
 
