@@ -39,6 +39,12 @@ const COLUMNS: readonly [Column<Ranking2048, Friend2048>, ...Column<Ranking2048,
     note: 'Games that have ended. One that was put away counts from a tile of 128.',
     show: whole,
   },
+  {
+    by: 'rooms',
+    label: 'Room wins',
+    note: 'Games won in rooms with at least one other account.',
+    show: whole,
+  },
 ]
 
 /** The figures of 2048 come by themselves. Friends and requests are those of the whole site. */

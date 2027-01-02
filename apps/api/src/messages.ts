@@ -1,11 +1,18 @@
 import {
   type ClientMessage,
+  type ClientMessage2048,
   cleanName,
   cleanUsername,
+  LOT_2048,
+  MOST_MINUTES,
+  MOVE_LIMITS,
+  RACE_TILES,
   ROOM_ROUNDS,
   ROOM_SECONDS,
   ROOM_WORDS,
+  ROUNDS_2048,
   type RoomConfig,
+  type RoomConfig2048,
   usernameProblem,
 } from '@games/core'
 import { z } from 'zod'
@@ -16,6 +23,19 @@ export const roomConfig = z.object({
   seconds: z.literal([...ROOM_SECONDS]),
   hard: z.boolean(),
 }) satisfies z.ZodType<RoomConfig>
+
+const rounds2048 = z.literal([...ROUNDS_2048])
+
+export const roomConfig2048 = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('race'), tile: z.literal([...RACE_TILES]), rounds: rounds2048 }),
+  z.object({
+    mode: z.literal('time'),
+    minutes: z.int().min(1).max(MOST_MINUTES),
+    rounds: rounds2048,
+  }),
+  z.object({ mode: z.literal('moves'), moves: z.literal([...MOVE_LIMITS]), rounds: rounds2048 }),
+  z.object({ mode: z.literal('long'), end: z.enum(['first', 'all']) }),
+]) satisfies z.ZodType<RoomConfig2048>
 
 export const syncRequest = z.object({
   /** Whose games these are. The cookie alone could belong to someone who signed in since. */
@@ -72,34 +92,62 @@ const playerName = z.string().max(200).transform(cleanName).pipe(z.string().min(
 
 export const nameChange = z.object({ name: playerName })
 
-const clientMessage = z.discriminatedUnion('type', [
-  z.object({
-    type: z.literal('hello'),
-    v: z.number(),
-    token: z.string().min(16).max(64),
-    name: playerName,
-  }),
+const hello = z.object({
+  type: z.literal('hello'),
+  v: z.number(),
+  token: z.string().min(16).max(64),
+  name: playerName,
+})
+
+/** What everyone can say in a room, whatever is played there. */
+const anyRoom = [
+  hello,
   z.object({ type: z.literal('start') }),
+  z.object({ type: z.literal('next') }),
+  z.object({ type: z.literal('remove'), who: z.int().min(0) }),
+  z.object({ type: z.literal('lock'), locked: z.boolean() }),
+  z.object({ type: z.literal('leave') }),
+] as const
+
+const clientMessage = z.discriminatedUnion('type', [
+  ...anyRoom,
   z.object({
     type: z.literal('guess'),
     round: z.int().min(0),
     index: z.int().min(0),
     word: z.string().max(5),
   }),
-  z.object({ type: z.literal('next') }),
-  z.object({ type: z.literal('remove'), who: z.int().min(0) }),
-  z.object({ type: z.literal('lock'), locked: z.boolean() }),
-  z.object({ type: z.literal('leave') }),
 ]) satisfies z.ZodType<ClientMessage>
+
+const clientMessage2048 = z.discriminatedUnion('type', [
+  ...anyRoom,
+  z.object({
+    type: z.literal('moves'),
+    round: z.int().min(0),
+    from: z.int().min(0),
+    score: z.int().min(0),
+    moves: z
+      .string()
+      .max(LOT_2048)
+      .regex(/^[urdl]+$/),
+  }),
+  z.object({ type: z.literal('watch'), on: z.boolean() }),
+  z.object({ type: z.literal('end') }),
+]) satisfies z.ZodType<ClientMessage2048>
 
 const LONGEST_MESSAGE = 1000
 
 /** The message in a frame, or null for anything a real tab would not send. */
-export function readMessage(frame: string | ArrayBuffer): ClientMessage | null {
-  if (typeof frame !== 'string' || frame.length > LONGEST_MESSAGE) return null
-  try {
-    return clientMessage.safeParse(JSON.parse(frame)).data ?? null
-  } catch {
-    return null
+const reader =
+  <T>(schema: z.ZodType<T>) =>
+  (frame: string | ArrayBuffer): T | null => {
+    if (typeof frame !== 'string' || frame.length > LONGEST_MESSAGE) return null
+    try {
+      return schema.safeParse(JSON.parse(frame)).data ?? null
+    } catch {
+      return null
+    }
   }
-}
+
+export const readMessage = reader<ClientMessage>(clientMessage)
+export const readMessage2048 = reader<ClientMessage2048>(clientMessage2048)

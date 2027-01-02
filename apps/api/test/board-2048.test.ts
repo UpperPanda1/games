@@ -41,6 +41,7 @@ it('shows the figures of a player and all friends, and of nobody else', async ()
     top: Math.max(...first.cells, ...second.cells),
     total: first.score + second.score,
     played: 2,
+    rooms: 0,
   })
   expect(board.friends).toMatchObject([{ username: 'ben', best: third.score, played: 1 }])
   expect((await cleo.board()).friends).toEqual([])

@@ -6,9 +6,9 @@ import {
   type RoomEvent,
   type RoomState,
   type RoomWord,
-  seatFor,
   step,
 } from '../src/room.ts'
+import { seatFor } from '../src/room-people.ts'
 import { tally, viewFor } from '../src/room-view.ts'
 
 const WORDS: RoomWord[] = [

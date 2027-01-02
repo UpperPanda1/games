@@ -1,4 +1,4 @@
-import type { Position2048, Step2048 } from '@games/core'
+import type { Grid2048, Turn2048 } from '@games/core'
 
 /** One tile as the board draws it. It keeps its key while it slides, so that CSS can follow it. */
 export interface Tile {
@@ -18,17 +18,17 @@ const CELLS = 16
 const keyOf = (moves: number, cell: number) => moves * CELLS + cell
 
 /** A board that stands still. */
-export function tilesOf({ cells, moves }: Position2048): Tile[] {
+export function tilesOf({ cells, n }: Pick<Grid2048, 'cells' | 'n'>): Tile[] {
   return cells.flatMap((level, cell) =>
-    level === 0 ? [] : [{ key: keyOf(moves.length, cell), cell, level, state: 'here' as const }],
+    level === 0 ? [] : [{ key: keyOf(n, cell), cell, level, state: 'here' as const }],
   )
 }
 
 /** The tiles after a move. Those that stay keep their order, or the browser would restart them. */
-export function tilesAfter(tiles: readonly Tile[], { position, to, added }: Step2048): Tile[] {
-  const { cells, moves } = position
+export function tilesAfter(tiles: readonly Tile[], { grid, to, added }: Turn2048): Tile[] {
+  const { cells, n } = grid
   const fresh = (cell: number, state: 'made' | 'new'): Tile => ({
-    key: keyOf(moves.length, cell),
+    key: keyOf(n, cell),
     cell,
     level: cells[cell] ?? 0,
     state,

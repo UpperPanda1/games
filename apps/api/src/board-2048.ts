@@ -39,9 +39,10 @@ ON CONFLICT DO UPDATE SET rev = excluded.rev, played = excluded.played, best = e
 const READ_BOARD = `
 SELECT circle.id = ?1 AS you, email, name, coalesce(played, 0) AS played, coalesce(best, 0) AS best,
   coalesce(top, 0) AS top, coalesce(total, 0) AS total,
-  CASE week WHEN ?2 THEN week_best ELSE 0 END AS week
+  CASE week WHEN ?2 THEN week_best ELSE 0 END AS week, coalesce(rooms_won, 0) AS rooms
 FROM (${CIRCLE}) circle JOIN user ON user.id = circle.id
-LEFT JOIN tallies_2048 ON user_id = circle.id
+LEFT JOIN tallies_2048 ON tallies_2048.user_id = circle.id
+LEFT JOIN players_2048 ON players_2048.user_id = circle.id
 ORDER BY email`
 
 type Row = Omit<Friend2048, 'username'> & { you: number; email: string }

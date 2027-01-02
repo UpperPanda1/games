@@ -1,3 +1,6 @@
+import type { RoomConfig2048 } from './2048/room.ts'
+import type { RoomGame } from './room-code.ts'
+
 const DAY = 86_400_000
 
 /** Friends and open requests of one player, together. */
@@ -29,10 +32,22 @@ export interface Friend extends Tally, Person {}
 export interface FriendRoom {
   /** Null while the host lets nobody new in. */
   code: string | null
+  game: RoomGame
   players: number
   playing: boolean
   /** Usernames of the friends in it. */
   friends: string[]
+}
+
+/** A game of 2048 without a clock that the player can come back to. */
+export interface Open2048 {
+  code: string
+  config: RoomConfig2048
+  players: number
+  /** Whether it is over, and only the results are left to see. */
+  decided: boolean
+  /** Names of the others with an account. */
+  names: string[]
 }
 
 export interface Circle {
@@ -45,6 +60,8 @@ export interface Circle {
   /** Whom you have turned down. */
   declined: string[]
   rooms: FriendRoom[]
+  /** Games in rooms that wait for you. */
+  open: Open2048[]
   /** Whether friends see the room you are in. */
   showRooms: boolean
 }

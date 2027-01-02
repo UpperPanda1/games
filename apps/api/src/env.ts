@@ -1,10 +1,12 @@
 import type { Room } from './room.ts'
+import type { Room2048 } from './room-2048.ts'
 
 export interface AppEnv {
   DB: D1Database
   /** The files of the site. */
   ASSETS: Fetcher
   ROOMS: DurableObjectNamespace<Room>
+  ROOMS_2048: DurableObjectNamespace<Room2048>
   NEW_ROOMS: RateLimit
   REPORTS: RateLimit
   ADMIN: RateLimit

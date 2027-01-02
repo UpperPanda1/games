@@ -1,19 +1,16 @@
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
-import { env, exports } from 'cloudflare:workers'
+import { env } from 'cloudflare:workers'
 import { type ClientMessage, ROOM_PROTOCOL, type RoomState, type ServerMessage } from '@games/core'
 import { describe, expect, it, vi } from 'vitest'
 import { savePresence, saveTally } from '../src/room-presence.ts'
 import { wordPool } from '../src/room-words.ts'
 import { Browser } from './browser.ts'
+import { request, tabs } from './room-tab.ts'
 import { WORDS } from './setup.ts'
 
-const ORIGIN = 'https://games.test'
 const CONFIG = { words: 'past', rounds: 3, seconds: 180, hard: false }
 
-const request = (path: string, init: RequestInit = {}) =>
-  exports.default.fetch(
-    new Request(ORIGIN + path, { ...init, headers: { origin: ORIGIN, ...init.headers } }),
-  )
+const tab = tabs<ServerMessage, ClientMessage>(ROOM_PROTOCOL)
 const create = (body: unknown = CONFIG, headers: Record<string, string> = {}) =>
   request('/api/rooms', {
     method: 'POST',
@@ -34,49 +31,6 @@ async function newRoom(config: unknown = CONFIG): Promise<string> {
 const stubOf = (code: string) => env.ROOMS.get(env.ROOMS.idFromName(code))
 const stateOf = (code: string) =>
   runInDurableObject(stubOf(code), (_, ctx) => ctx.storage.kv.get<RoomState>('state'))
-
-/** A browser tab: keeps every message, and can wait for the next one that fits. */
-async function tab(
-  code: string,
-  name: string,
-  token: string = crypto.randomUUID(),
-  browser?: Browser,
-  more: Record<string, string> = {},
-) {
-  const headers = { upgrade: 'websocket', ...(browser && { cookie: browser.cookie }), ...more }
-  const response = await request(`/api/rooms/${code}/socket`, { headers })
-  const socket = response.webSocket
-  if (!socket) throw new Error(`No socket: ${response.status}`)
-  const got: ServerMessage[] = []
-  const waiting = new Set<() => void>()
-  socket.accept()
-  socket.addEventListener('message', ({ data }) => {
-    got.push(JSON.parse(String(data)))
-    for (const check of waiting) check()
-  })
-  const send = (message: ClientMessage | string) =>
-    socket.send(typeof message === 'string' ? message : JSON.stringify(message))
-  const until = <T>(find: (message: ServerMessage) => T | undefined, from = 0) =>
-    new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`${name} got ${JSON.stringify(got)}`)), 2000)
-      const check = () => {
-        for (const message of got.slice(from)) {
-          const found = find(message)
-          if (found === undefined) continue
-          clearTimeout(timer)
-          waiting.delete(check)
-          resolve(found)
-          return
-        }
-      }
-      waiting.add(check)
-      check()
-    })
-  const view = (phase: string, from = 0) =>
-    until((m) => (m.type === 'view' && m.phase.name === phase ? m : undefined), from)
-  send({ type: 'hello', v: ROOM_PROTOCOL, token, name })
-  return { token, got, send, until, view, close: () => socket.close(1000, 'bye') }
-}
 
 async function startedRoom() {
   const code = await newRoom()

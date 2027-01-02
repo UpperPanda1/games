@@ -20,13 +20,18 @@ export interface Position2048 {
   moves: string
 }
 
-export interface Step2048 {
-  position: Position2048
+/** What one move does to a board. */
+export interface Turn2048 {
+  grid: Grid2048
   gained: number
   /** Where the tile of each cell went. */
   to: readonly number[]
   /** The cell of the new tile. */
   added: number
+}
+
+export interface Step2048 extends Turn2048 {
+  position: Position2048
 }
 
 /** The cells of each row or column, one after the other, from the edge that the tiles move to. */
@@ -112,30 +117,69 @@ function addTile(cells: number[], seed: Seed, n: number): number {
 /** Tiles that are there before the first move. */
 const FIRST = 2
 
+/** A board without the way it came about. That is all it takes to go on with it. */
+export interface Grid2048 {
+  cells: readonly number[]
+  score: number
+  /** How many moves were made. */
+  n: number
+}
+
 /** One move, or null if it would change nothing. */
-export function move2048(id: string, before: Position2048, direction: Direction): Step2048 | null {
+export function turn2048(id: string, before: Grid2048, direction: Direction): Turn2048 | null {
   const cells = before.cells.slice()
   const to = new Array<number>(CELLS).fill(0)
   const gained = slide(cells, direction, to)
   if (gained < 0) return null
-  const added = addTile(cells, seedOf(id), before.moves.length + FIRST)
-  const position = { cells, score: before.score + gained, moves: before.moves + direction }
-  return { position, gained, to, added }
+  const added = addTile(cells, seedOf(id), before.n + FIRST)
+  return { grid: { cells, score: before.score + gained, n: before.n + 1 }, gained, to, added }
+}
+
+/** The same for a game that remembers its moves. */
+export function move2048(id: string, before: Position2048, direction: Direction): Step2048 | null {
+  const { cells, score, moves } = before
+  const turn = turn2048(id, { cells, score, n: moves.length }, direction)
+  if (!turn) return null
+  const { grid } = turn
+  return { ...turn, position: { cells: grid.cells, score: grid.score, moves: moves + direction } }
+}
+
+/** The board of a game before its first move. */
+export function start2048(id: string): Grid2048 {
+  const seed = seedOf(id)
+  const cells = new Array<number>(CELLS).fill(0)
+  for (let n = 0; n < FIRST; n++) addTile(cells, seed, n)
+  return { cells, score: 0, n: 0 }
+}
+
+/**
+ * Goes on with a board. Stops before the first move that is not possible, after move `most`, and
+ * after the one that makes a tile of level `goal`.
+ */
+export function play2048(
+  id: string,
+  before: Grid2048,
+  moves: string,
+  { most = MOST_MOVES_2048, goal = 0 } = {},
+): Grid2048 {
+  const seed = seedOf(id)
+  const cells = before.cells.slice()
+  let score = before.score
+  let n = before.n
+  for (let i = 0; i < moves.length && n < most; i++) {
+    const gained = slide(cells, moves[i] as Direction)
+    if (gained < 0) break
+    score += gained
+    addTile(cells, seed, n + FIRST)
+    n++
+    if (goal > 0 && gained >= 1 << goal && highestTile(cells) >= goal) break
+  }
+  return { cells, score, n }
 }
 
 /** The board after these moves. Stops before the first that is not possible. */
 export function replay2048(id: string, moves: string): Position2048 {
-  const seed = seedOf(id)
-  const cells = new Array<number>(CELLS).fill(0)
-  for (let n = 0; n < FIRST; n++) addTile(cells, seed, n)
-  let score = 0
-  let n = 0
-  for (const end = Math.min(moves.length, MOST_MOVES_2048); n < end; n++) {
-    const gained = slide(cells, moves[n] as Direction)
-    if (gained < 0) break
-    score += gained
-    addTile(cells, seed, n + FIRST)
-  }
+  const { cells, score, n } = play2048(id, start2048(id), moves)
   return { cells, score, moves: moves.slice(0, n) }
 }
 

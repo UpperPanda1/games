@@ -330,6 +330,7 @@ describe('players with an account', () => {
     asked: [],
     waiting: [],
     rooms: [],
+    open: [],
     declined: [],
     showRooms: true,
     ...more,

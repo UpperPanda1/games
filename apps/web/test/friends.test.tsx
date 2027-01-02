@@ -29,6 +29,7 @@ const EMPTY: Circle = {
   asked: [],
   waiting: [],
   rooms: [],
+  open: [],
   declined: [],
   showRooms: true,
 }
@@ -167,8 +168,8 @@ describe('the friends page', () => {
       ...EMPTY,
       friends: [BEN, person('cleo', { name: 'Cleo' }), person('dev', { name: 'Dev' })],
       rooms: [
-        { code: 'K7MPQ2', players: 3, playing: true, friends: ['ben_1', 'cleo'] },
-        { code: null, players: 1, playing: false, friends: ['dev'] },
+        { code: 'K7MPQ2', game: 'words', players: 3, playing: true, friends: ['ben_1', 'cleo'] },
+        { code: null, game: 'words', players: 1, playing: false, friends: ['dev'] },
       ],
     }
     open('/friends')
@@ -316,7 +317,7 @@ describe('elsewhere on the site', () => {
     circle = {
       ...EMPTY,
       friends: [BEN],
-      rooms: [{ code: 'K7MPQ2', players: 8, playing: false, friends: ['ben_1'] }],
+      rooms: [{ code: 'K7MPQ2', game: 'words', players: 8, playing: false, friends: ['ben_1'] }],
     }
     open('/rooms')
     expect(await screen.findByRole('heading', { name: 'Playing now' })).toBeTruthy()

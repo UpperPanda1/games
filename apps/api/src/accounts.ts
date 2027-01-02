@@ -262,6 +262,12 @@ accounts.get('/me/export', signedIn, async (c) => {
   )
     .bind(account.id)
     .first()
+  const rooms2048 = await c.env.DB.prepare(
+    `SELECT rooms_played AS roomsPlayed, rooms_won AS roomsWon FROM players_2048
+     WHERE user_id = ?`,
+  )
+    .bind(account.id)
+    .first()
   const people = (state: string) =>
     wishes.filter((wish) => wish.state === state).map(({ email }) => usernameOf(email))
   c.header('content-disposition', 'attachment; filename="my-games.json"')
@@ -272,6 +278,7 @@ accounts.get('/me/export', signedIn, async (c) => {
     rooms: own,
     games: results,
     games2048,
+    rooms2048,
   })
 })
 
@@ -281,6 +288,15 @@ accounts.delete('/me', signedIn, async (c) => {
   if (Date.now() - signedInAt > FRESH) {
     return fail(c, 403, 'sign_in_again', 'Sign out and in again first, to show that it is you')
   }
+  // First, because the list of rooms goes with the account. The name would stay in them for days.
+  const { results: open } = await c.env.DB.prepare('SELECT code FROM open_2048 WHERE user_id = ?')
+    .bind(account.id)
+    .all<{ code: string }>()
+  const { ROOMS_2048 } = c.env
+  // A room that does not answer keeps the name until it expires. That must not stop the rest.
+  await Promise.allSettled(
+    open.map(({ code }) => ROOMS_2048.get(ROOMS_2048.idFromName(code)).forget(account.id)),
+  )
   // Sessions, the password, games and friends go with it.
   await c.env.DB.batch([
     c.env.DB.prepare('DELETE FROM user WHERE id = ?').bind(account.id),

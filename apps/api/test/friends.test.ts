@@ -356,7 +356,7 @@ describe('the rooms of friends', () => {
     await befriend(ana, cleo)
     await savePresence(env.DB, 'ABCDEF', await room([ben, cleo], { playing: true }))
     expect((await ana.circle()).rooms).toEqual([
-      { code: 'ABCDEF', players: 3, playing: true, friends: ['ben', 'cleo'] },
+      { code: 'ABCDEF', game: 'words', players: 3, playing: true, friends: ['ben', 'cleo'] },
     ])
     // Ben and Cleo do not know each other.
     expect((await ben.circle()).rooms).toEqual([])
@@ -366,7 +366,7 @@ describe('the rooms of friends', () => {
     await befriend(ana, ben)
     await savePresence(env.DB, 'ABCDEF', await room([ben], { locked: true }))
     expect((await ana.circle()).rooms).toEqual([
-      { code: null, players: 2, playing: false, friends: ['ben'] },
+      { code: null, game: 'words', players: 2, playing: false, friends: ['ben'] },
     ])
   })
 

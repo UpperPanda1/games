@@ -59,6 +59,7 @@ describe('the board of friends', () => {
     top: 0,
     total: 0,
     played: 0,
+    rooms: 0,
     ...more,
   })
   const ana = person('ana', { best: 900, top: 7, total: 9000, played: 10, week: 300 })

@@ -39,6 +39,7 @@ export async function cleanUp(db: D1Database, now: number): Promise<void> {
   await db.batch([
     db.prepare('DELETE FROM session WHERE expiresAt < ?').bind(date),
     db.prepare('DELETE FROM rooms WHERE changed_at < ?').bind(forgottenSince(now)),
+    db.prepare('DELETE FROM open_2048 WHERE until < ?').bind(now),
     db.prepare('DELETE FROM counts WHERE period < ?').bind(now / 3_600_000 - 48),
   ])
 }

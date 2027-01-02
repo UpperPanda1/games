@@ -12,7 +12,7 @@ const seen = (tiles: readonly Tile[]) => {
 it('always shows the board of the rules, with a key of its own for each tile', () => {
   const id = idOf(7)
   let position = replay2048(id, '')
-  let tiles: readonly Tile[] = tilesOf(position)
+  let tiles: readonly Tile[] = tilesOf({ cells: position.cells, n: position.moves.length })
   for (const direction of movesOf(7)) {
     const step = move2048(id, position, direction as Direction)
     if (!step) throw new Error('not possible')

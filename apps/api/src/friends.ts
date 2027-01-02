@@ -5,6 +5,7 @@ import {
   type Friend,
   type FriendResult,
   type FriendRoom,
+  gameOfCode,
   MOST_FRIENDS,
   usernameProblem,
   weekPoints,
@@ -18,6 +19,7 @@ import { CIRCLE, FRIENDS } from './circle.ts'
 import { allowed } from './counts.ts'
 import { type App, fail, fromThisSite, readJson, smallBody } from './http.ts'
 import { friendRequest, roomsSwitch } from './messages.ts'
+import { openOf, READ_OPEN } from './open-2048.ts'
 import { forgottenSince } from './room-presence.ts'
 
 /** Tries to add someone. Also keeps a script from asking for one username after the other. */
@@ -155,7 +157,13 @@ function byRoom(rows: readonly RoomRow[]): FriendRoom[] {
     if (known) known.friends.push(usernameOf(email))
     else {
       const friends = [usernameOf(email)]
-      rooms.set(code, { code: locked ? null : code, players, playing: playing === 1, friends })
+      rooms.set(code, {
+        code: locked ? null : code,
+        game: gameOfCode(code) ?? 'words',
+        players,
+        playing: playing === 1,
+        friends,
+      })
     }
   }
   return [...rooms.values()]
@@ -163,12 +171,15 @@ function byRoom(rows: readonly RoomRow[]): FriendRoom[] {
 
 async function readCircle(db: D1Database, id: string, now: number): Promise<Circle> {
   await countAgain(db, id, now)
-  const [circle, requests, rooms, own, declined] = await db.batch<Record<string, unknown>>([
+  const [circle, requests, rooms, own, declined, open2048] = await db.batch<
+    Record<string, unknown>
+  >([
     db.prepare(READ_CIRCLE).bind(id, weekStart(now)),
     db.prepare(READ_REQUESTS).bind(id),
     db.prepare(READ_ROOMS).bind(id, forgottenSince(now)),
     db.prepare('SELECT show_rooms FROM players WHERE user_id = ?').bind(id),
     db.prepare(READ_DECLINED).bind(id),
+    db.prepare(READ_OPEN).bind(id, now),
   ])
   const people = (circle?.results ?? []) as unknown as (FigureRow & { you: number })[]
   const open = (requests?.results ?? []) as { email: string; name: string; incoming: number }[]
@@ -186,6 +197,7 @@ async function readCircle(db: D1Database, id: string, now: number): Promise<Circ
       usernameOf(email),
     ),
     rooms: byRoom((rooms?.results ?? []) as unknown as RoomRow[]),
+    open: openOf(open2048?.results ?? []),
     showRooms: own?.results[0]?.show_rooms !== 0,
   }
 }

@@ -39,7 +39,8 @@ const below = (max: number) => (crypto.getRandomValues(new Uint32Array(1))[0] ??
 function show(id: string, moves: string, notice = ''): View {
   const position = replay2048(id, moves)
   const over = isOver2048(position)
-  return { id, position, tiles: tilesOf(position), step: null, over, notice, waiting: false }
+  const tiles = tilesOf({ cells: position.cells, n: position.moves.length })
+  return { id, position, tiles, step: null, over, notice, waiting: false }
 }
 
 /** Nothing is saved before the first move. */

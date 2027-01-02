@@ -2,7 +2,6 @@ import { statusOf } from './game.ts'
 import { type Mark, mark } from './mark.ts'
 import {
   type Board,
-  isAway,
   isOver,
   type RoomConfig,
   type RoomPhase,
@@ -10,6 +9,7 @@ import {
   type RoomState,
   type RoomWord,
 } from './room.ts'
+import { isAway } from './room-people.ts'
 import { LOSS_AS_GUESSES, roomPoints } from './score.ts'
 
 /** Raise this when an old tab could no longer understand the messages. */

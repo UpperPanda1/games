@@ -454,6 +454,7 @@ describe('pages inside 2048', () => {
       waiting: [],
       declined: [],
       rooms: [],
+      open: [],
       showRooms: true,
     }
     const figures: Board2048 = {
@@ -465,9 +466,19 @@ describe('pages inside 2048', () => {
         top: 9,
         total: 90_000,
         played: 10,
+        rooms: 2,
       },
       friends: [
-        { username: 'ben', name: 'Ben', week: 800, best: 4000, top: 8, total: 4000, played: 1 },
+        {
+          username: 'ben',
+          name: 'Ben',
+          week: 800,
+          best: 4000,
+          top: 8,
+          total: 4000,
+          played: 1,
+          rooms: 0,
+        },
       ],
     }
     answers['/api/friends'] = circle
